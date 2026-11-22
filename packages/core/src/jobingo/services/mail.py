@@ -10,6 +10,7 @@ senders before any call, matching ties a message to an application, and a status
 the message suggests becomes an event on the user's click only."""
 
 import logging
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any, Literal
 
@@ -238,8 +239,19 @@ def _set_hidden(conn: Conn, user_id: int, message_id: int, reason: HiddenReason 
     )
 
 
+def own_addresses(settings: Settings) -> list[str]:
+    """The mailbox's own addresses, redacted like the identity: a quoted reply names them."""
+    found = (settings.mail_from, settings.mail_imap_user, settings.mail_smtp_user)
+    return sorted({address for address in found if "@" in address})
+
+
 def _extract_waiting_alerts(
-    conn: Conn, client: LLMClient, budget: Budget, user_id: int, report: SyncReport
+    conn: Conn,
+    client: LLMClient,
+    budget: Budget,
+    user_id: int,
+    report: SyncReport,
+    mailbox: Sequence[str],
 ) -> list[int]:
     """Alerts from other senders, through `extract_offer`. Stops at a spending cap or a
     failed call: the alert stays waiting, for the next sync."""
@@ -252,7 +264,7 @@ def _extract_waiting_alerts(
     for index, row in enumerate(rows):
         text = f"{row['subject']}\n\n{row['body_text']}"[:_MAX_ALERT_CHARS]
         try:
-            result = offers_service.intake(conn, client, budget, user_id, text, row["id"])
+            result = offers_service.intake(conn, client, budget, user_id, text, row["id"], mailbox)
             stored = [offer.id for offer in result.offers]
         except offers_service.NoOfferFoundError:
             stored = []
@@ -294,7 +306,12 @@ def _stopped(error: LLMCallError | LLMBudgetExceeded, failed: str) -> str:
 
 
 def _classify(
-    conn: Conn, client: LLMClient, budget: Budget, user_id: int, row: dict[str, Any]
+    conn: Conn,
+    client: LLMClient,
+    budget: Budget,
+    user_id: int,
+    row: dict[str, Any],
+    mailbox: Sequence[str],
 ) -> Category:
     """Stored at once, before anything else is tried: a later step that fails is
     retried at the next sync without paying for the classification again."""
@@ -309,7 +326,7 @@ def _classify(
             subject=row["subject"],
             body_text=row["body_text"][:_MAX_MESSAGE_CHARS],
         ),
-        redaction_values=redaction_values(conn, user_id),
+        redaction_values=redaction_values(conn, user_id, mailbox),
     )
     category = output.category
     suggestion = SUGGESTED_EVENT.get(category)
@@ -394,7 +411,12 @@ def match_application(conn: Conn, user_id: int, message_id: int) -> tuple[int, M
 
 
 def _classify_waiting(
-    conn: Conn, client: LLMClient, budget: Budget, user_id: int, report: SyncReport
+    conn: Conn,
+    client: LLMClient,
+    budget: Budget,
+    user_id: int,
+    report: SyncReport,
+    mailbox: Sequence[str],
 ) -> list[int]:
     """Classify each message waiting, read the offers of one that describes a job, and
     tie the others to their application. Stops at a spending cap or a failed call: the
@@ -411,12 +433,14 @@ def _classify_waiting(
         stored: list[int] = []
         try:
             if category is None:
-                category = _classify(conn, client, budget, user_id, row)
+                category = _classify(conn, client, budget, user_id, row, mailbox)
                 report.classified += 1
             if category == "offer":
                 text = f"{row['subject']}\n\n{row['body_text']}"[:_MAX_MESSAGE_CHARS]
                 try:
-                    result = offers_service.intake(conn, client, budget, user_id, text, row["id"])
+                    result = offers_service.intake(
+                        conn, client, budget, user_id, text, row["id"], mailbox
+                    )
                     stored = [offer.id for offer in result.offers]
                 except offers_service.NoOfferFoundError:
                     pass
@@ -492,9 +516,10 @@ def sync(
     alerts_before = _alert_count(conn, user_id)
     offer_ids = _sort_new(conn, user_id, settings, report)
     if client is not None:
-        read = _extract_waiting_alerts(conn, client, budget, user_id, report)
+        mailbox = own_addresses(settings)
+        read = _extract_waiting_alerts(conn, client, budget, user_id, report, mailbox)
         if report.error is None:
-            read += _classify_waiting(conn, client, budget, user_id, report)
+            read += _classify_waiting(conn, client, budget, user_id, report, mailbox)
         offer_ids += [offer_id for offer_id in read if offer_id not in offer_ids]
     report.waiting = waiting_count(conn, user_id)
     report.alerts = _alert_count(conn, user_id) - alerts_before

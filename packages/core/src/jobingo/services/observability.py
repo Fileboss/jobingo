@@ -108,9 +108,9 @@ def usage_report(conn: Conn, user_id: int, settings: Settings, days: int) -> Usa
         tasks=[TaskUsage.model_validate(row) for row in tasks],
         daily=list(per_day.values()),
         budget=BudgetUse(
-            today_usd=spent_since(conn, user_id, _local_midnight(today)),
+            today_usd=spent_since(conn, _local_midnight(today)),
             daily_cap_usd=settings.llm_daily_budget_usd,
-            month_usd=spent_since(conn, user_id, _local_midnight(today.replace(day=1))),
+            month_usd=spent_since(conn, _local_midnight(today.replace(day=1))),
             monthly_cap_usd=settings.llm_monthly_budget_usd,
         ),
     )

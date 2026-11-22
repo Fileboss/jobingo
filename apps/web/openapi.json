@@ -36,6 +36,81 @@
         }
       }
     },
+    "/api/session": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Log In",
+        "description": "Opens a session in an HttpOnly cookie. The same refusal whether the name exists or not.",
+        "operationId": "log_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong username or password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Log Out",
+        "description": "Closes the session, if any: logging out twice is not an error.",
+        "operationId": "log_out",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/me": {
       "get": {
         "tags": [
@@ -49,7 +124,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             }
@@ -174,6 +249,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "No such application"
           },
           "422": {
             "description": "Validation Error",
@@ -2193,6 +2271,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "No such application"
           },
           "422": {
             "description": "Validation Error",
@@ -4493,6 +4574,26 @@
         ],
         "title": "ConvertRequest"
       },
+      "Credentials": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Credentials"
+      },
       "Criteria": {
         "properties": {
           "mission": {
@@ -6563,6 +6664,29 @@
           "suggestions"
         ],
         "title": "MailboxStatus"
+      },
+      "Me": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "mail_enabled": {
+            "type": "boolean",
+            "title": "Mail Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "mail_enabled"
+        ],
+        "title": "Me"
       },
       "Message": {
         "properties": {

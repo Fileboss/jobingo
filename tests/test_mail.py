@@ -487,10 +487,9 @@ def test_an_interview_is_dated_from_the_message(
     client.post(f"/api/mail/messages/{message['id']}/suggestion/accept")
 
     events = client.get(f"/api/applications/{app_id}").json()["events"]
-    assert [(e["type"], e["occurred_at"]) for e in events][0] == (
-        "interview_scheduled",
-        "2026-11-20",
-    )
+    # Found by type: the timeline's order depends on today's date.
+    interviews = [e["occurred_at"] for e in events if e["type"] == "interview_scheduled"]
+    assert interviews == ["2026-11-20"]
 
 
 def test_a_reply_in_a_thread_follows_the_first_message(
@@ -660,3 +659,25 @@ def test_the_candidate_is_redacted_from_the_message(
     assert task == "classify_message"
     assert "Alex" not in prompt.user
     assert "[CANDIDAT]" in prompt.user
+
+
+def test_what_else_the_app_knows_of_the_candidate_is_redacted(
+    client: TestClient, mailbox: Mailbox, fake: FakeLLMClient, settings: Settings
+):
+    """The first name alone, the profile handles and the mailbox's own address: a
+    quoted reply names them all."""
+    identity = {"name": "Alex Moreau", "email": "", "phone": "", "address": "Lyon 3e"}
+    identity |= {"linkedin": "linkedin.com/in/alex-moreau-dev", "github": "", "website": ""}
+    client.put("/api/identity", json=identity)
+    quoted = (
+        f"Bonjour Alex,\n\nLe 3 nov., <{settings.mail_from}> a écrit :\n"
+        "> voir linkedin.com/in/alex-moreau-dev, j'habite Lyon 3e"
+    )
+    mailbox.deliver(_from("rh@volteo.test", "Re: candidature", quoted))
+    fake.queue("classify_message", _classified("recruiter_other"))
+
+    _sync(client)
+
+    [(_, prompt)] = fake.prompts
+    for value in ("Alex", settings.mail_from, "alex-moreau-dev", "Lyon 3e"):
+        assert value not in prompt.user

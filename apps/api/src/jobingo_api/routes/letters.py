@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from jobingo.services import letters
+from jobingo.services.applications import get_application
 from jobingo.services.letters import LetterSummary, LetterTexts, LetterView
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
@@ -34,8 +35,13 @@ def set_company_notes(
     return Response(status_code=204)
 
 
-@router.get("/applications/{application_id}/letters")
+@router.get(
+    "/applications/{application_id}/letters",
+    responses={404: {"description": "No such application"}},
+)
 def list_letters(application_id: int, user: CurrentUser, conn: DbConn) -> list[LetterSummary]:
+    if get_application(conn, user.id, application_id) is None:
+        raise HTTPException(status_code=404, detail=_NO_APPLICATION)
     return letters.list_letters(conn, user.id, application_id)
 
 

@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.accounts import TEST_USERNAME, log_in_as
 
 from jobingo.config import Settings
 from jobingo.db import Conn
@@ -27,7 +28,7 @@ def _save(client: TestClient, draft: dict[str, Any], sha: str | None) -> dict[st
 
 
 def _stored(conn: Conn, settings: Settings) -> str:
-    user = ensure_account(conn, settings.account_username)
+    user = ensure_account(conn, TEST_USERNAME)
     stored = load_cv(conn, user.id, "fr")
     assert stored is not None
     return stored.content
@@ -61,8 +62,10 @@ def test_a_saved_cv_comes_back_in_both_views_without_ids(client: TestClient):
 
 def test_the_stored_cv_survives_a_restart(settings: Settings, conn: Conn):
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
+        log_in_as(first, conn, TEST_USERNAME)
         saved = _save(first, _text(TYPED), None)
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as second:
+        second.cookies = first.cookies  # the session survives the restart too
         assert second.get("/api/cv/fr").json() == saved
 
 
@@ -147,7 +150,7 @@ def test_two_saves_at_once_cannot_both_win(
 ):
     """The hash check passes for both: the version's unique key decides."""
     saved = _save(client, _text(TYPED), None)
-    user = ensure_account(conn, settings.account_username)
+    user = ensure_account(conn, TEST_USERNAME)
     stale = load_cv(conn, user.id, "fr")
     assert stale is not None
     _save(client, _text(TYPED + "\n## Loisirs\n- Vélo\n"), saved["sha256"])

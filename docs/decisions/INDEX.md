@@ -5,7 +5,6 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [Keep Python and FastAPI on the server](2026-11-05-keep-python-backend.md): when choosing the server language, or considering rewriting backend code from the POC
 - [SvelteKit web client, no desktop app](2026-11-05-sveltekit-web-client.md): when choosing client technology or suggesting a desktop client
 - [PostgreSQL from the start](2026-11-05-postgresql.md): when considering the database, or a simpler store for convenience
-- [Multi-account model, one account, no login](2026-11-05-one-account-no-login.md): when working on accounts, authentication, sign-up or hosting
 - [A public portfolio demo, not a SaaS](2026-11-05-portfolio-demo-goal.md): when weighing a feature, its polish or its scope against the project's goal
 - [English in code and docs, French in the UI](2026-11-05-language-convention.md): when choosing the language of any text in the repository
 - [One CV template, `panneau-lateral`](2026-11-05-one-cv-template.md): when working on CV rendering or tempted to add or port another template
@@ -40,3 +39,9 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [A « Langues » section, always on the page](2026-11-12-languages-section-always-on.md): when working on the CV sections, what the model selects, what the side panel keeps, or how languages appear on a CV
 - [Keep select_cv_content v14 with no cap on experiences, at 13/14](2026-11-12-keep-v14-without-experience-cap.md): when weighing select_cv_content against 14/14, or tempted to bring back a cap on experiences
 - [The Offres and Candidatures tables sort, search and filter as in the POC](2026-11-13-sortable-filterable-tables.md): when changing the order, sort, search or filters of the Offres or Candidatures tables, or what they show by default
+- [A private hosted release, with accounts created from the command line](2026-11-22-private-release-invited-accounts.md): when working on accounts, authentication, sign-up, password handling or hosting
+- [No mail in the hosted release](2026-11-22-no-mail-in-the-hosted-release.md): when working on reading or sending mail, the Échanges screen, the approval queue, or what the hosted release offers
+- [One Anthropic key for all accounts, paid by the user](2026-11-22-one-api-key-for-all-accounts.md): when configuring the Anthropic key, the cost caps, or what each account may spend on the model
+- [The server, the domain and backups live in the user's infrastructure repository](2026-11-22-hosting-lives-outside-this-repo.md): when working on deployment, the server, the domain, TLS, the reverse proxy or backups
+- [What the release does for people who are not developers](2026-11-22-release-scope-for-invited-users.md): when weighing onboarding, help, mobile layouts, feedback tools or error messages for the hosted release
+- [The release image is built on GitHub from a release branch, not from main](2026-11-22-release-image-from-a-release-branch.md): when publishing the hosted release's image, changing which branch it is built from, or merging the release work into main

@@ -13,6 +13,7 @@
 	} from '#lib/applications/format.ts';
 	import StatusPill from '#lib/applications/StatusPill.svelte';
 	import Composer from '#lib/actions/Composer.svelte';
+	import { account } from '#lib/account/account.svelte.ts';
 	import { categoryLabels, senderName } from '#lib/mail/format.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
@@ -503,37 +504,38 @@
 					</p>
 				</BristolCard>
 
-				<BristolCard title="Échanges" colour="yellow">
-					<div class="mb-3">
-						<Button onclick={() => (writing_to = true)} disabled={writing_to}>
-							Écrire au contact
-						</Button>
-					</div>
-					{#if application.messages.length}
-						<ul class="grid gap-2">
-							{#each application.messages as message (message.id)}
-								<li>
-									<a
-										href={resolve('/echanges/recus/[id]', { id: String(message.id) })}
-										class="block font-bold break-words text-ink"
-										>{message.subject || '(sans objet)'}</a
-									>
-									<span class="text-sm"
-										>{senderName(message.from_addr)} · {formatDateTime(
-											message.received_at
-										)}{#if message.category}
-											· {categoryLabels[message.category]}{/if}</span
-									>
-								</li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="text-sm">
-							Aucun message rattaché. Un message reçu est rattaché par le fil, l’adresse du contact
-							ou le nom de l’entreprise.
-						</p>
-					{/if}
-				</BristolCard>
+				<!-- Without mail, nothing is read or sent: the card would only stay empty. -->
+				{#if account.mailEnabled}<BristolCard title="Échanges" colour="yellow">
+						<div class="mb-3">
+							<Button onclick={() => (writing_to = true)} disabled={writing_to}>
+								Écrire au contact
+							</Button>
+						</div>
+						{#if application.messages.length}
+							<ul class="grid gap-2">
+								{#each application.messages as message (message.id)}
+									<li>
+										<a
+											href={resolve('/echanges/recus/[id]', { id: String(message.id) })}
+											class="block font-bold break-words text-ink"
+											>{message.subject || '(sans objet)'}</a
+										>
+										<span class="text-sm"
+											>{senderName(message.from_addr)} · {formatDateTime(
+												message.received_at
+											)}{#if message.category}
+												· {categoryLabels[message.category]}{/if}</span
+										>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="text-sm">
+								Aucun message rattaché. Un message reçu est rattaché par le fil, l’adresse du
+								contact ou le nom de l’entreprise.
+							</p>
+						{/if}
+					</BristolCard>{/if}
 
 				<BristolCard title="Notes sur l’entreprise" colour="lilac">
 					<form class="grid gap-2" onsubmit={saveNotes}>

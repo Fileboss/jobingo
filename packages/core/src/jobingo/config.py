@@ -1,8 +1,10 @@
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,16 +12,25 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     database_url: str = "postgresql://jobingo:jobingo@127.0.0.1:5433/jobingo"
-    # The one account, created at startup until accounts can be created in the app.
-    account_username: str = "owner"
+    # The session cookie is sent over HTTPS only. Browsers treat http://localhost as
+    # secure, so local development keeps it on too.
+    session_cookie_secure: bool = True
 
     allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
+    # The address the app is reached at behind a reverse proxy, such as
+    # https://jobingo.example.org: its host is accepted, and writes from it too.
+    # Empty, only the local hosts above are.
+    public_url: str = ""
     # Each worktree has its own (scripts/worktree.sh). WEB_PORT is the Vite dev server's.
     api_port: int = 8000
     web_port: int = 5173
     web_build_dir: Path = Path("apps/web/build")
     # Committed eval results, read by the observability page. Runs are `make eval`.
     evals_results_dir: Path = Path("evals/results")
+
+    # Off on the hosted release: no mailbox is read, nothing is sent, and the mail and
+    # send routes refuse (docs/decisions/2026-11-22-no-mail-in-the-hosted-release.md).
+    mail_enabled: bool = True
 
     # The mailbox the app reads and sends from. The defaults are the local servers of
     # docker-compose.yml (`make mail-up`); the Gmail values in .env replace them. The
@@ -56,10 +67,28 @@ class Settings(BaseSettings):
     llm_daily_budget_usd: Decimal = Decimal(2)
     llm_monthly_budget_usd: Decimal = Decimal(30)
 
+    @field_validator("public_url")
+    @classmethod
+    def _an_https_origin(cls, value: str) -> str:
+        value = value.rstrip("/")
+        if value and not re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?", value):
+            raise ValueError(
+                "PUBLIC_URL is an https:// origin, such as https://jobingo.example.org"
+            )
+        return value
+
+    @property
+    def trusted_hosts(self) -> list[str]:
+        # The host alone: the middleware compares the `Host` header without its port.
+        hostname = urlsplit(self.public_url).hostname if self.public_url else None
+        public = [hostname] if hostname else []
+        return [*self.allowed_hosts, *public]
+
     @property
     def allowed_origins(self) -> list[str]:
-        return [
+        local = [
             f"http://{host}:{port}"
             for host in self.allowed_hosts
             for port in (self.api_port, self.web_port)
         ]
+        return [*local, self.public_url] if self.public_url else local

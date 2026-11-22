@@ -72,7 +72,9 @@
 {:else if status === 'unavailable'}
 	<div role="alert">
 		<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
-		<p class="mt-1 mb-4">Le journal n’a pas pu être lu. Vérifiez que l’API tourne, puis :</p>
+		<p class="mt-1 mb-4">
+			Le journal n’a pas pu être lu. Vérifiez votre connexion à Internet, puis :
+		</p>
 		<Button onclick={() => load(days)}>Réessayer</Button>
 	</div>
 {:else if report && total}
@@ -132,7 +134,10 @@
 
 		<aside class="grid content-start gap-5" aria-label="Plafonds et modèles">
 			<section aria-labelledby="budget-title" class="grid gap-4 bg-bristol-blue/60 px-4 py-4">
-				<h2 id="budget-title" class="font-extrabold text-ink">Plafonds de dépense</h2>
+				<div>
+					<h2 id="budget-title" class="font-extrabold text-ink">Plafonds de dépense</h2>
+					<p class="text-sm text-ink-soft">Tous comptes confondus : une seule clé paie.</p>
+				</div>
 				<BudgetMeter
 					label="Aujourd’hui"
 					spent={report.budget.today_usd}

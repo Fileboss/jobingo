@@ -1,0 +1,45 @@
+# The hosted release: the app and its database, behind a reverse proxy of your own.
+#
+#   cp deploy/.env.example deploy/.env      then fill it in
+#   docker compose -f deploy/compose.example.yml up -d --build
+#   docker compose -f deploy/compose.example.yml exec app python -m jobingo.cli account create alex
+#
+# The proxy terminates TLS (and sets HSTS), forwards PUBLIC_URL to 127.0.0.1:8000 and
+# sets or appends the client's address in X-Forwarded-For (the login throttle uses it).
+# Backups of the `postgres-data` volume are the host's to set up.
+# Not `jobingo`: on a development machine, that project's volume holds the real data.
+name: jobingo-release
+
+services:
+  app:
+    build: ..
+    image: jobingo:latest
+    env_file: ${ENV_FILE:-.env}
+    environment:
+      DATABASE_URL: postgresql://jobingo:${POSTGRES_PASSWORD:?set it in deploy/.env}@postgres:5432/jobingo
+    # Reachable from this machine only: the proxy is the way in.
+    ports:
+      - '127.0.0.1:${APP_PORT:-8000}:8000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # No port published: only the app reaches it, on the compose network.
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: jobingo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in deploy/.env}
+      POSTGRES_DB: jobingo
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U jobingo']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

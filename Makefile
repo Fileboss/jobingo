@@ -4,8 +4,8 @@
 API_PORT ?= 8000
 export
 
-.PHONY: db-up db-down mail-up ats-up ats-down ats api web api-types test lint typecheck check check-guardrails \
-	e2e screenshots eval agent agent-front agent-back pair worktree worktree-rm
+.PHONY: account-create account-password account-list db-up db-down mail-up ats-up ats-down ats api web api-types test lint typecheck check check-guardrails \
+	e2e smoke screenshots eval agent agent-front agent-back pair worktree worktree-rm
 
 db-up:
 	docker compose up -d --wait postgres
@@ -31,6 +31,17 @@ ats:
 # Every container, the ATS check's included. The volumes, and the data in them, stay.
 db-down:
 	docker compose --profile ats down
+
+# Accounts exist only through these: there is no sign-up in the app. The password is
+# asked twice, never passed as an argument.
+account-create:
+	uv run python -m jobingo.cli account create $(NAME)
+
+account-password:
+	uv run python -m jobingo.cli account password $(NAME)
+
+account-list:
+	uv run python -m jobingo.cli account list
 
 api:
 	uv run uvicorn --factory jobingo_api.main:create_app --host 127.0.0.1 --port $(API_PORT) --reload
@@ -65,6 +76,11 @@ check: lint typecheck test check-guardrails
 
 e2e:
 	pnpm --filter @jobingo/web exec playwright test
+
+# The release image, started as deploy/compose.example.yml does and checked end to end:
+# login, isolated accounts, mail off, a PDF, clean logs. Its own project and volume.
+smoke:
+	uv run python scripts/smoke_image.py
 
 # The README's screenshots in docs/images, on fictional data, with no database or model.
 # Needs Google Chrome, whose PDF viewer shows the CV and the letter.

@@ -2,6 +2,7 @@
 text goes to the approval queue, which refuses any gap left in it."""
 
 import logging
+from collections.abc import Sequence
 
 from jobingo.db import Conn
 from jobingo.domain.reply import INTENT_LABELS, ReplyDraft, ReplyRequest, reply_warnings
@@ -27,6 +28,7 @@ def draft_reply(
     message_id: int,
     request: ReplyRequest,
     style: StyleGuide | None = None,
+    mailbox: Sequence[str] = (),
 ) -> ReplyDraft | None:
     """None: no such message. Raises what `run_task` raises. The candidate's name and
     contact details are redacted from everything sent; the signature and the sender's
@@ -63,7 +65,7 @@ def draft_reply(
             style_examples=style.examples,
             style_forbidden=style.forbidden,
         ),
-        redaction_values=redaction_values(conn, user_id),
+        redaction_values=redaction_values(conn, user_id, mailbox),
     )
     sources = f"{message['subject']}\n{message['body_text']}\n{request.instruction}"
     warnings = reply_warnings(output.body, style, sources)

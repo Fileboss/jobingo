@@ -15,7 +15,8 @@ paths:
 - A migration is a new numbered file, and an applied one is never edited. Numbers can collide between branches: the branch merged second renumbers its unmerged migration.
 - Development data is kept. A migration carries existing rows forward, and no step may require resetting the main database or re-entering data. Never suggest `docker compose down -v`.
 - Every business row has a `user_id`, and queries on business tables always filter on it.
-- All access to the current user goes through one FastAPI dependency (`get_current_user`), so real authentication can replace it later.
+- All access to the current user goes through one FastAPI dependency (`get_current_user`), which reads the session cookie. `main.py` puts it on every router but health and the login, and a test asks every route without a session.
+- Accounts and passwords come from the command line only (`jobingo.cli`, `make account-create`): no route creates an account or resets a password.
 - After changing an API route or schema, run `make api-types` and commit the regenerated `apps/web/openapi.json` and `schema.d.ts`. They come from that command only, including when resolving a merge conflict.
 
 ## Dependencies flow one way
@@ -25,7 +26,7 @@ paths:
 - `llm` never reaches identity, `services`, `connectors`, `hitl`, `render` or `api`.
 - Only `hitl.executor` imports the SMTP connector.
 - Code carrying model output cannot write the user's source CV. Only `services.cv_editor` can, and only the API's CV routes import it (`tests/test_architecture.py`).
-- Known name, e-mail and phone values are replaced by `[CANDIDAT]` before each model call. This is best effort, not a guarantee.
+- The identity's known values are replaced by `[CANDIDAT]` before each model call (`services.identity.redaction_values`): the name and its parts, the contact details, the profile handles, and the mailbox's own addresses when mail is read. This is best effort, not a guarantee.
 - Services call the model only through `llm.journal.run_task`, passing `redaction_values` from `services.identity`. Only `llm.factory` builds the real client, and a test checks it.
 
 ## Model calls
@@ -47,11 +48,14 @@ The layer contracts, the SMTP one included, are in `pyproject.toml`.
 - The panel is absolutely positioned, so what runs past its page is cut with no extra page. `verify_cv_pdf` is what detects it, and `X-Missing-Items` tells the client. Render tests skip without Pango: read `pytest -rs`.
 - The template embeds its font (Lato, `fonts/`), so the page count does not depend on the machine. `render_pdf` needs its `FontConfiguration` for that, and a test checks the PDF's fonts.
 
-## Local security without authentication
+## Request security
 
-No login does not mean an open server: any web page in the browser can try to call localhost, and this app can send e-mail.
+The app is reached locally and, on the hosted release, through a reverse proxy over HTTPS. Any web page in the browser can still try to call it.
 
-- Bind `127.0.0.1` only and reject any other `Host`.
-- Mutating routes accept JSON only and check `Origin`.
-- `SMTP_DRY_RUN=1` by default.
-- API responses are `no-store`, and those carrying identity or a PDF are never logged.
+- Every route but health and the login needs a session: an `HttpOnly`, `SameSite=Lax` cookie, `Secure` by default, of which the database keeps only the token's SHA-256.
+- Reject any `Host` but the local ones and `PUBLIC_URL`'s, against DNS rebinding.
+- Mutating routes accept JSON only and check `Origin` against the same list.
+- Locally, bind `127.0.0.1`. In the container the app listens on all interfaces, and the compose file publishes its port on `127.0.0.1` only, for the proxy. HSTS and TLS are the proxy's.
+- Only the login reads the client's address, to throttle failures by name and address. In the image, uvicorn takes it from `X-Forwarded-For` sent by private addresses only (`FORWARDED_ALLOW_IPS`): the proxy must set or append the client's address, as Caddy does by default and nginx with `$proxy_add_x_forwarded_for`.
+- `SMTP_DRY_RUN=1` by default, and `MAIL_ENABLED=false` on the hosted release.
+- API responses are `no-store`, and those carrying identity or a PDF are never logged. The container runs without uvicorn's access log, since a query string can carry what the user typed.

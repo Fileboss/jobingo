@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader
+from tests.accounts import TEST_USERNAME, log_in_as
 from tests.images import jpeg_bytes, png_bytes
 
 from jobingo.config import Settings
@@ -85,11 +86,13 @@ def test_a_saved_identity_replaces_the_previous_and_survives_a_restart(
     settings: Settings, conn: Conn
 ):
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
+        log_in_as(first, conn, TEST_USERNAME)
         assert first.put("/api/identity", json=ALEX).status_code == 200
         replaced = first.put("/api/identity", json={**ALEX, "phone": "  ", "name": "Alex M."})
         assert replaced.json()["phone"] == "" and replaced.json()["name"] == "Alex M."
         assert _upload(first, jpeg_bytes()).json()["has_photo"] is True
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as second:
+        second.cookies = first.cookies
         loaded = second.get("/api/identity").json()
         assert loaded["name"] == "Alex M." and loaded["has_photo"] is True
         assert loaded["website"] == "alexmoreau.example"

@@ -112,7 +112,9 @@
 		{:else if editor.status === 'unavailable'}
 			<div role="alert" class="bg-paper px-5 py-8">
 				<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
-				<p class="mt-1 mb-4">Votre CV n’a pas pu être chargé. Vérifiez que l’API tourne, puis :</p>
+				<p class="mt-1 mb-4">
+					Votre CV n’a pas pu être chargé. Vérifiez votre connexion à Internet, puis :
+				</p>
 				<Button onclick={() => editor.load()}>Réessayer</Button>
 			</div>
 		{:else if editor.isEmpty}

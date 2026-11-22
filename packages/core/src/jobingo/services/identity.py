@@ -1,5 +1,7 @@
 """The identity and the photo, in their own table, apart from the CV."""
 
+from collections.abc import Sequence
+
 from jobingo.db import Conn
 from jobingo.domain.identity import Identity
 from jobingo.services.photo import decode_upload
@@ -17,14 +19,27 @@ def load_identity(conn: Conn, user_id: int) -> Identity:
     return Identity.model_validate(row) if row else Identity()
 
 
-def redaction_values(conn: Conn, user_id: int) -> list[str]:
-    """The values to replace with `[CANDIDAT]` in everything sent to the model.
+# Shorter parts of a name or handle (« Le », « de ») would redact ordinary words.
+_MIN_PART = 3
+
+
+def redaction_values(conn: Conn, user_id: int, mailbox: Sequence[str] = ()) -> list[str]:
+    """The values to replace with `[CANDIDAT]` in everything sent to the model: the
+    name and each of its parts, the contact details, the profile handles as the CV
+    prints them, and `mailbox`, the addresses the app reads and sends mail from.
 
     `llm` cannot import identity, so redaction is decided here, above it, and handed
     down as opaque strings that `llm.journal.run_task` requires.
     """
     identity = load_identity(conn, user_id)
-    return [value for value in (identity.name, identity.email, identity.phone) if value]
+    parts = [part for part in identity.name.split() if len(part) >= _MIN_PART]
+    links = [
+        entry.text
+        for entry in identity.contact_entries()
+        if entry.kind in ("website", "linkedin", "github") and len(entry.text) >= _MIN_PART
+    ]
+    values = [identity.name, *parts, identity.email, identity.phone, identity.address]
+    return [value for value in (*values, *links, *mailbox) if value]
 
 
 def save_identity(conn: Conn, user_id: int, identity: Identity) -> None:

@@ -2,6 +2,7 @@
 or re-enter their CV because the server restarted."""
 
 from fastapi.testclient import TestClient
+from tests.accounts import TEST_USERNAME, log_in_as
 
 from jobingo.config import Settings
 from jobingo.db import Conn, migrate
@@ -9,13 +10,15 @@ from jobingo.services.accounts import ensure_account, get_account
 from jobingo_api.main import create_app
 
 
-def test_a_restart_keeps_existing_accounts(settings: Settings, conn: Conn):
+def test_a_restart_keeps_accounts_and_sessions(settings: Settings, conn: Conn):
     other = ensure_account(conn, "someone-else")
-    configured = ensure_account(conn, settings.account_username)
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
+        logged_in = log_in_as(first, conn, TEST_USERNAME)
 
     for _ in range(2):
         with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
-            assert client.get("/api/me").json()["id"] == configured.id
+            client.cookies = first.cookies
+            assert client.get("/api/me").json()["id"] == logged_in.id
 
     assert get_account(conn, "someone-else") == other
 

@@ -175,6 +175,16 @@ def test_retries_once_and_counts_both_attempts(make_client: Any, first: dict[str
     assert retry.startswith("Note\n\nL'appel précédent a échoué la validation")
 
 
+def test_a_retry_reason_names_the_field_not_what_the_model_wrote(make_client: Any):
+    api = Api(_message('{"score": "Alex Moreau, 12 rue des Lilas"}'), _message('{"score": 3}'))
+    result = make_client(api).run(RATE, Prompt(user="Note"))
+
+    assert result.retry_reason is not None and "score" in result.retry_reason
+    assert "Lilas" not in result.retry_reason
+    # The model itself is told what was wrong, value included, to correct it.
+    assert "Lilas" in api.bodies[1]["messages"][0]["content"]
+
+
 def test_a_second_invalid_answer_fails_with_its_usage(make_client: Any):
     api = Api(_message('{"score": 9}'), _message('{"score": 7}'))
     with pytest.raises(LLMValidationError) as raised:

@@ -63,6 +63,9 @@ class LLMResult[OutT: BaseModel]:
     usage: Usage
     request: dict[str, Any]
     response: dict[str, Any]
+    # Why the first attempt was retried, if it was: field paths and error types only,
+    # never what the model wrote, since it goes in the application log.
+    retry_reason: str | None = None
 
 
 class LLMCallError(Exception):

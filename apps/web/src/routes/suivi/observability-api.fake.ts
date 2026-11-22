@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
+import { installMe } from '../me-api.fake.ts';
 
 type Schemas = components['schemas'];
 type UsageReport = Schemas['UsageReport'];
@@ -134,6 +135,7 @@ export class FakeObservabilityApi {
 	}
 
 	async install(page: Page) {
+		await installMe(page);
 		await page.route('**/api/observability/usage*', async (route) => {
 			const count = Number(new URL(route.request().url()).searchParams.get('days') ?? 30);
 			this.usageDays.push(count);

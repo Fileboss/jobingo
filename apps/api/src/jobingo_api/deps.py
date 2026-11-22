@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request, status
 
 from jobingo.config import Settings
 from jobingo.db import Conn, Pool
@@ -9,7 +9,9 @@ from jobingo.domain.users import User
 from jobingo.llm.client import LLMClient
 from jobingo.llm.factory import budget
 from jobingo.llm.journal import Budget
-from jobingo.services.accounts import get_account
+from jobingo.services.accounts import session_user
+
+SESSION_COOKIE = "jobingo_session"
 
 
 def get_pool(request: Request) -> Pool:
@@ -28,15 +30,24 @@ def get_db(pool: Annotated[Pool, Depends(get_pool)]) -> Iterator[Conn]:
 DbConn = Annotated[Conn, Depends(get_db)]
 
 
-def get_current_user(conn: DbConn, settings: Annotated[Settings, Depends(get_settings)]) -> User:
-    """Who is calling. The only place to change when real authentication arrives."""
-    user = get_account(conn, settings.account_username)
+def get_current_user(request: Request, conn: DbConn) -> User:
+    """Who is calling, from the session cookie. Every route on an account's data uses it."""
+    token = request.cookies.get(SESSION_COOKIE)
+    user = None if token is None else session_user(conn, token)
     if user is None:
-        raise RuntimeError("the account is created at startup")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in")
     return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_mail(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """On the mail and send routes: refused, before anything runs, when mail is off."""
+    if not settings.mail_enabled:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "La messagerie est désactivée sur ce serveur."
+        )
 
 
 def get_llm_client(request: Request) -> LLMClient | None:

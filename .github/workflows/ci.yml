@@ -89,6 +89,17 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @jobingo/web exec playwright test
 
+  image:
+    name: Release image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      # Builds the image, starts it with deploy/compose.example.yml and checks it.
+      - run: make smoke
+
   contract:
     name: API contract
     runs-on: ubuntu-latest

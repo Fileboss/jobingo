@@ -1,4 +1,9 @@
-"""Protections for a server with no login, which any page in the browser can try to call."""
+"""Protections for a server any page in the browser can try to call.
+
+The session cookie is `SameSite=Lax`, so another site's write carries no session. These
+middlewares add the rest: only known hosts (against DNS rebinding), writes from this
+app's own origins only, in JSON, and headers that keep pages from being framed.
+"""
 
 from collections.abc import Collection
 
@@ -9,7 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 _MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
-class LocalRequestsOnlyMiddleware:
+class SameOriginWritesMiddleware:
     """Refuse writes coming from another site.
 
     A browser always sends `Origin` on a cross-site write; a request without it
@@ -62,6 +67,9 @@ class SecurityHeadersMiddleware:
                 headers = MutableHeaders(scope=message)
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["Referrer-Policy"] = "no-referrer"
+                headers["X-Frame-Options"] = "DENY"
+                headers["Cross-Origin-Opener-Policy"] = "same-origin"
+                headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
                 if is_api:
                     headers["Content-Security-Policy"] = (
                         "default-src 'none'; frame-ancestors 'none'"

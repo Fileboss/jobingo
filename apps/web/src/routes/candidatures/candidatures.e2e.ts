@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
+import { installMe } from '../me-api.fake.ts';
 
 type Schemas = components['schemas'];
 type ApplicationView = Schemas['ApplicationView'];
@@ -269,3 +270,25 @@ test('the applications follow the stars first, hide the closed ones, and filter'
 	await page.getByRole('columnheader', { name: 'Adéquation' }).getByRole('button').click();
 	await expect(titles).toHaveText(['Quatre étoiles', 'Deux étoiles', 'Sans note']);
 });
+
+for (const mailEnabled of [true, false]) {
+	test(`with mail ${mailEnabled ? 'on' : 'off'}, the screens offer what the server does`, async ({
+		page
+	}) => {
+		await installMe(page, mailEnabled);
+		await open(page, '/candidatures/5');
+		await expect(page.getByText('alex', { exact: true })).toBeVisible();
+
+		const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+		await expect(nav.getByRole('link', { name: 'Échanges' })).toHaveCount(mailEnabled ? 1 : 0);
+		await expect(page.getByRole('button', { name: 'Écrire au contact' })).toHaveCount(
+			mailEnabled ? 1 : 0
+		);
+		await expect(page.getByRole('heading', { name: 'Échanges' })).toHaveCount(mailEnabled ? 1 : 0);
+
+		if (!mailEnabled) {
+			await page.goto('/echanges');
+			await expect(page.getByText('La messagerie est désactivée ici.')).toBeVisible();
+		}
+	});
+}

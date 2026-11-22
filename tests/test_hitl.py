@@ -108,6 +108,24 @@ def test_a_bad_address_is_refused(client: TestClient):
     assert "Adresse invalide" in response.json()["message"]
 
 
+@pytest.mark.parametrize("subject", ["Ma candidature\nBcc: x@evil.test", "Objet\r"])
+def test_a_subject_with_a_line_break_is_refused(client: TestClient, recipient: str, subject: str):
+    """A header cannot hold one: the model may copy it from a hostile mail."""
+    response = client.post(
+        "/api/actions", json={"to": [recipient], "subject": subject, "body": "y"}
+    )
+    assert response.status_code == 422
+    assert "objet" in response.json()["message"]
+
+
+def test_a_name_with_a_line_break_is_refused(client: TestClient, recipient: str, application: int):
+    identity = client.get("/api/identity").json() | {"name": "Alex\nMoreau"}
+    client.put("/api/identity", json=identity)
+    response = client.post("/api/actions", json={"to": [recipient], "subject": "x", "body": "y"})
+    assert response.status_code == 422
+    assert "nom" in response.json()["message"]
+
+
 def test_approving_another_payload_than_the_one_shown_is_refused(
     client: TestClient, recipient: str
 ):
@@ -213,6 +231,34 @@ def test_the_executor_checks_the_approved_hash(
     assert result is not None
     assert result.status == "failed"
     assert result.error is not None and "approbation" in result.error
+    assert _received(recipient, expected=0) == []
+
+
+def test_a_message_that_cannot_be_built_fails_instead_of_staying_in_sending(
+    client: TestClient, conn: Conn, recipient: str, sending: Settings
+):
+    """Whatever goes wrong once the row is claimed, it ends in `failed`, never stuck."""
+    from jobingo.domain.actions import SendEmailPayload, canonical_json, payload_hash
+    from jobingo.hitl.executor import execute
+
+    action = _propose(client, recipient)
+    # Past the queue's checks, as a row stored before them could be.
+    payload = SendEmailPayload.model_validate(
+        action["payload"] | {"subject": "a\nBcc: x@evil.test"}
+    )
+    digest = payload_hash(payload)
+    stored = conn.execute(
+        "INSERT INTO pending_actions (user_id, kind, payload, payload_hash, status, approved_hash)"
+        " SELECT user_id, kind, %s, %s, 'approved', %s FROM pending_actions WHERE id = %s"
+        " RETURNING id, user_id",
+        (canonical_json(payload), digest, digest, action["id"]),
+    ).fetchone()
+    assert stored is not None
+
+    result = execute(conn, sending, stored["user_id"], stored["id"])
+
+    assert result is not None and result.status == "failed"
+    assert result.error is not None and "mal formé" in result.error
     assert _received(recipient, expected=0) == []
 
 

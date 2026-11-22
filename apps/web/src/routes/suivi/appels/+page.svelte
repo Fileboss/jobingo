@@ -121,7 +121,9 @@
 {:else if phase === 'unavailable'}
 	<div role="alert">
 		<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
-		<p class="mt-1 mb-4">Les appels n’ont pas pu être lus. Vérifiez que l’API tourne, puis :</p>
+		<p class="mt-1 mb-4">
+			Les appels n’ont pas pu être lus. Vérifiez votre connexion à Internet, puis :
+		</p>
 		<Button onclick={load}>Réessayer</Button>
 	</div>
 {:else if calls.length === 0}

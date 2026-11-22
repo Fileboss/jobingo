@@ -1,19 +1,38 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { account } from '#lib/account/account.svelte.ts';
+	import { api } from '#lib/api/client.ts';
 
 	let { children }: { children: Snippet } = $props();
 
-	const screens = [
+	const allScreens = [
 		{ href: resolve('/cv'), label: 'Mon CV' },
 		{ href: resolve('/identite'), label: 'Identité' },
 		{ href: resolve('/objectifs'), label: 'Objectifs' },
 		{ href: resolve('/offres'), label: 'Offres' },
 		{ href: resolve('/candidatures'), label: 'Candidatures' },
-		{ href: resolve('/echanges'), label: 'Échanges' },
+		{ href: resolve('/echanges'), label: 'Échanges', mail: true },
 		{ href: resolve('/suivi'), label: 'Suivi de l’IA' }
 	];
+	// Échanges only once the server says it reads mail: never shown, then taken away.
+	let screens = $derived(allScreens.filter((s) => !('mail' in s) || account.mailEnabled === true));
+
+	onMount(() => {
+		account.load();
+	});
+
+	async function logOut() {
+		try {
+			await api.DELETE('/api/session');
+		} finally {
+			account.clear();
+			// Even if the server did not answer: the screen leaves the account's data.
+			await goto(resolve('/connexion'), { replaceState: true });
+		}
+	}
 </script>
 
 <div class="flex min-h-dvh flex-col">
@@ -43,6 +62,16 @@
 				{/each}
 			</ul>
 		</nav>
+		<p class="ml-auto flex items-baseline gap-3 text-ink-soft">
+			{#if account.username}<span class="font-medium">{account.username}</span>{/if}
+			<button
+				type="button"
+				onclick={logOut}
+				class="cursor-pointer font-bold underline-offset-4 hover:text-ink hover:underline"
+			>
+				Se déconnecter
+			</button>
+		</p>
 	</header>
 	{@render children()}
 </div>

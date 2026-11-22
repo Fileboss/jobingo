@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from jinja2 import DictLoader
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
+from tests.accounts import TEST_USERNAME
 
 from jobingo.config import Settings
 from jobingo.db import Conn
@@ -62,8 +63,10 @@ type Call = Callable[..., int | None]
 
 @pytest.fixture
 def user_id(client: TestClient, conn: Conn, settings: Settings) -> int:
-    account = get_account(conn, settings.account_username)
+    account = get_account(conn, TEST_USERNAME)
     assert account is not None
+    # Logging in left its own events: each test starts from an empty log.
+    conn.execute("DELETE FROM app_events")
     return account.id
 
 
@@ -241,7 +244,10 @@ def test_another_accounts_calls_and_events_stay_hidden(client: TestClient, call:
 
     assert client.get(f"/api/observability/calls/{theirs}").status_code == 404
     assert client.get("/api/observability/calls").json()["calls"] == []
-    assert client.get("/api/observability/usage").json()["total"]["calls"] == 0
+    usage = client.get("/api/observability/usage").json()
+    assert usage["total"]["calls"] == 0
+    # The caps are shared, so their meters count every account's spending.
+    assert Decimal(usage["budget"]["today_usd"]) > 0
     assert client.get("/api/observability/events").json()["events"] == []
 
 

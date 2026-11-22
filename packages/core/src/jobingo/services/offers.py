@@ -2,6 +2,7 @@
 stored and merged by code."""
 
 import logging
+from collections.abc import Sequence
 
 from psycopg import sql
 
@@ -147,6 +148,7 @@ def intake(
     user_id: int,
     text: str,
     message_id: int | None = None,
+    mailbox: Sequence[str] = (),
 ) -> IntakeResult:
     """Every offer in `text`, stored or merged. One call, journalled; the candidate's
     name, e-mail and phone are redacted from the text before it, so the stored
@@ -161,11 +163,14 @@ def intake(
         user_id,
         EXTRACT_OFFER_TASK,
         ExtractOfferInput(text=text),
-        redaction_values=redaction_values(conn, user_id),
+        redaction_values=redaction_values(conn, user_id, mailbox),
     )
     if not output.offers:
         event(log, "offer.none_found", user_id=user_id, llm_call_id=call_id)
-        raise NoOfferFoundError("Aucune offre d'emploi n'a été trouvée dans ce texte.")
+        raise NoOfferFoundError(
+            "Aucune offre d'emploi n'a été trouvée dans ce texte. Collez l'annonce entière :"
+            " son intitulé, l'entreprise et la description du poste."
+        )
     offers: list[Offer] = []
     merged: list[int] = []
     with conn.transaction():

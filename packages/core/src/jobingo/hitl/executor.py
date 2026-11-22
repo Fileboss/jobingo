@@ -86,7 +86,14 @@ def execute(conn: Conn, settings: Settings, user_id: int, action_id: int) -> Act
     try:
         if payload_hash(action.payload) != claimed["approved_hash"]:
             raise SendError("Le contenu a changé depuis l'approbation : rien n'est envoyé.")
-        message = build_message(conn, user_id, action.payload)
+        try:
+            message = build_message(conn, user_id, action.payload)
+        except ValueError:
+            # A header the email library refuses, such as a line break in the subject.
+            # The row is claimed: it must end in `failed`, not stay in `sending` for good.
+            raise SendError(
+                "Le message est mal formé (objet ou nom) : rien n'est envoyé."
+            ) from None
         if not dry_run:
             _sender(settings).send(message)
     except SendError as error:

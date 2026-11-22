@@ -16,7 +16,7 @@ The POC proved that the idea works. Jobingo rebuilds it as a real client-server 
 
 It is a public portfolio project. It aims to show how to deliver an AI product that works, is clean, and can be trusted, by making each of these claims checkable in the code.
 
-**Personal data stays away from the model.** Name, contact details, links and photo are stored apart from the CV, and code puts them back at render and send time. An import contract, checked in CI, makes the code that calls the model unable to import identity, and known identity values are replaced before each call. The limit is real: a CV's content can still identify someone, and the model reads incoming mail, which may name the candidate in forms that redaction misses. So this reduces exposure, and it is not an absolute guarantee.
+**Personal data stays away from the model.** Name, contact details, links and photo are stored apart from the CV, and code puts them back at render and send time. An import contract, checked in CI, makes the code that calls the model unable to import identity, and the identity's known values (the name and each of its parts, the contact details, the profile handles and the mailbox's own address) are replaced before each call. The limit is real: a CV's content can still identify someone, and the model reads incoming mail, which may name the candidate in forms that redaction misses. So this reduces exposure, and it is not an absolute guarantee.
 
 **AI as restricted as possible.** The model has no tools. It only runs bounded tasks, each with a typed input and a validated structured output. Filters, scores, rendering and sending are deterministic code, and everything outbound goes through one approval queue and one executor.
 
@@ -104,10 +104,12 @@ These sets are small, from 6 to 50 cases. They catch a regression, they do not p
 ### Engineering foundations
 
 - **A contract that cannot drift.** FastAPI's OpenAPI schema generates the client's TypeScript types, and a test and CI fail on any difference.
-- **A local server that is still protected.** Having no login does not make it open, since any web page can try to call localhost, and this app can send mail. It binds `127.0.0.1`, rejects other `Host` values, accepts writes only as JSON from an allowed `Origin`, and sends in dry run unless told otherwise.
+- **Accounts behind a real login, isolated from each other.** Accounts are created from the command line only, with no sign-up and no reset by mail. A session lives in an `HttpOnly`, `SameSite=Lax`, `Secure` cookie, of which the database keeps only a hash, and repeated failures slow a name down. A test asks every route of the contract without a session, and another has a second account ask for every route with the first one's ids, reads and writes alike.
+- **A server that is still protected beyond the login.** It rejects unknown `Host` values, accepts writes only as JSON from its own `Origin`, refuses to be framed, and sends in dry run unless told otherwise.
 - **Real servers in tests.** pytest runs against a real Postgres, and mail against local Mailpit and GreenMail servers in Docker, in CI too. Tests never call a real model: a fake client answers.
 - **Strict checks.** ruff, pyright strict, import-linter layer contracts, bandit. On the client, type checks, ESLint, Vitest and Playwright.
-- **Explicit SQL and numbered migrations**, no ORM. Every business row carries a `user_id`, although the app runs with a single account and no login.
+- **Explicit SQL and numbered migrations**, no ORM. Every business row carries a `user_id`, and every query filters on it.
+- **One image to host it.** A [Dockerfile](Dockerfile) and an [example compose file](deploy/compose.example.yml) run the app behind a reverse proxy, with mail switched off and one spending cap for all accounts. `make smoke` builds the image, starts it and checks it end to end, in CI too.
 - **A public repository with no personal data.** Everything committed is fictional, including the persona Alex Moreau in these screenshots.
 
 ### Built with Claude Code, under guardrails
@@ -129,9 +131,10 @@ Small vertical steps, each one reviewable and working end to end.
 - [x] Offer intake and scoring
 - [x] Application tracking and cover letters
 - [x] Mail, drafted replies and the approval queue
+- [x] A private release: accounts and login, isolation, mail switched off, a hosted image ([plan](docs/release.md))
 - [ ] Demo: a full fictional seed and a guided tour
 
-Hosting and SaaS features (billing, OAuth, a template gallery) are out of scope.
+SaaS features (billing, sign-up, OAuth, a template gallery) are out of scope.
 
 ## Stack
 
@@ -161,6 +164,11 @@ make db-up        # Postgres on 127.0.0.1:5433
 make mail-up      # local mail servers: Mailpit (sent mail at :8025) and GreenMail (IMAP)
 make api          # API at http://127.0.0.1:8000
 make web          # client at http://localhost:5173
+make account-create NAME=alex   # an account to log in with; the password is asked twice
 ```
+
+A database from before the login keeps its data under the account `owner`, which has no password yet: give it one with `make account-password NAME=owner` rather than creating a new, empty account.
+
+To host it, see [`deploy/compose.example.yml`](deploy/compose.example.yml). A push to a `release/**` branch publishes the image to `ghcr.io`, once `make smoke` passes on it.
 
 `make check` runs every check, with the database and the mail servers up. `make e2e` runs the Playwright tests, and `make screenshots` retakes the screenshots above (it needs Google Chrome for its PDF viewer).

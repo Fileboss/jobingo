@@ -36,7 +36,7 @@ fi
 git -C "$main" rev-parse --verify -q HEAD >/dev/null ||
   die "A worktree starts from a commit, and this repository has none yet."
 [ ! -e "$path" ] ||
-  die "$path already exists. If its setup was interrupted: cd $path && uv sync && corepack pnpm install"
+  die "$path already exists. If its setup was interrupted: cd $path && uv sync && pnpm install"
 
 # Each checkout takes the lowest free slot, and its ports follow from it.
 slot=1
@@ -65,7 +65,7 @@ EOF
 # Keys and other local settings. DATABASE_URL above wins: the environment overrides the file.
 cp "$main/.env" "$path/.env" 2>/dev/null || true
 
-(cd "$path" && uv sync && corepack pnpm install)
+(cd "$path" && uv sync && pnpm install)
 
 cat <<EOF
 
