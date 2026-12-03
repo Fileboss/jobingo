@@ -217,6 +217,8 @@ def test_the_extraction_suite_compares_fields_case_by_case(
 def test_the_ranking_suite_correlates_scores_with_the_hand_made_ranking(
     tmp_path: Path, config: EvalConfig, inner: AnthropicLLMClient, database_url: str
 ):
+    from tests.ratings import rated
+
     from evals.suites import spearman
     from jobingo.llm.tasks.score_offer import ScoreOfferOutput
 
@@ -231,7 +233,7 @@ def test_the_ranking_suite_correlates_scores_with_the_hand_made_ranking(
         rating = 10 - 10 * (case["rank"] - 1) / len(cases)
         fake.queue(
             "score_offer",
-            ScoreOfferOutput(mission=rating, stack=rating, salary=rating, culture=rating),
+            ScoreOfferOutput(ratings=rated(rating, rating, rating), salary=rating),
         )
 
     summary = run_suite(
@@ -242,9 +244,14 @@ def test_the_ranking_suite_correlates_scores_with_the_hand_made_ranking(
     )
 
     assert summary["score"] == 1.0
+    assert summary["detail"]["rho_tech"] == summary["detail"]["rho_communication"] == 1.0
     assert summary["threshold"] == 0.85 and summary["passed"] is True
     _, prompt = fake.prompts[0]
     assert "plateformes de données" in prompt.user  # the fictional objectives
+    assert "id=c2 | Stack technique" in prompt.user
+    # Each profile is scored with its own CV and criteria.
+    _, other = fake.prompts[-1]
+    assert "id=c3 | Secteur" in other.user and "reseaux-sociaux" in other.user
 
 
 def test_the_letter_suite_fails_a_case_with_a_refused_slot(

@@ -14,7 +14,11 @@ const defaults: ObjectivesView = {
 			excluded_keywords: [],
 			excluded_companies: []
 		},
-		weights: { mission: 1, stack: 1, culture: 1 },
+		criteria: [
+			{ label: 'Mission', description: 'ce que le poste fait faire', weight: 1 },
+			{ label: 'Stack technique', description: 'les outils et langages', weight: 1 },
+			{ label: 'Culture', description: 'l’équipe et ses pratiques', weight: 1 }
+		],
 		preferences: ''
 	},
 	updated_at: null,
@@ -102,4 +106,40 @@ test('the screen fits a phone, with no horizontal scroll', async ({ page }) => {
 	await expect(page.getByText('Ingénieur backend senior')).toBeVisible();
 	const width = await page.evaluate(() => document.documentElement.scrollWidth);
 	expect(width).toBeLessThanOrEqual(390);
+});
+
+test('a minimum salary of 0 € is sent as such', async ({ page }) => {
+	const sent = await open(page);
+	await page.getByLabel('Salaire minimum').fill('0');
+	await page.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect.poll(() => sent.length).toBe(1);
+	expect(sent[0].hard_filters?.salary_min_eur).toBe(0);
+});
+
+test('the criteria start from a preset, then are the user’s own', async ({ page }) => {
+	const sent = await open(page);
+	await expect(page.getByRole('textbox', { name: 'Critère 2' })).toHaveValue('Stack technique');
+
+	await page.getByLabel('Partir d’un modèle').selectOption({ label: 'Soin et social' });
+	await expect(page.getByRole('textbox', { name: 'Critère 2' })).toHaveValue(
+		'Conditions de travail'
+	);
+	await page.getByRole('button', { name: 'Retirer le critère : Formation' }).click();
+	await page.getByRole('button', { name: 'Ajouter un critère' }).click();
+	const save = page.getByRole('button', { name: 'Enregistrer' });
+	await expect(page.getByText('Chaque critère a besoin d’un nom.')).toBeVisible();
+	await expect(save).toBeDisabled();
+	await page.getByRole('textbox', { name: 'Critère 4' }).fill('Mission');
+	await expect(page.getByText('Deux critères portent le même nom.')).toBeVisible();
+	await page.getByRole('textbox', { name: 'Critère 4' }).fill('Trajet');
+	await page.getByLabel('Poids : Trajet').fill('2.5');
+	await save.click();
+
+	await expect.poll(() => sent.length).toBe(1);
+	expect(sent[0].criteria?.map((c) => [c.label, c.weight])).toEqual([
+		['Mission', 2],
+		['Conditions de travail', 2],
+		['Équipe', 1],
+		['Trajet', 2.5]
+	]);
 });

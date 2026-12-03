@@ -1,0 +1,368 @@
+{
+  "summary": {
+    "suite": "score_offer",
+    "metric": "corrélation de rang de l'adéquation avec le classement fait à la main, la moins bonne des profils",
+    "prompt_version": 2,
+    "setup": "claude-haiku-5-5.off-medium",
+    "model": "claude-haiku-5-5",
+    "thinking": "off",
+    "effort": "medium",
+    "score": 0.909,
+    "threshold": 0.85,
+    "passed": true,
+    "detail": {
+      "scored": "23/23",
+      "rho_communication": 1.0,
+      "rho_tech": 0.909,
+      "by_expected_rank_communication": "1:84 2:68 3:57 4:48 5:31 6:21 7:18 8:17",
+      "by_expected_rank_tech": "1:88 2:62 3:70 4:80 5:66 6:74 7:58 8:52 9:34 10:30 11:50 12:30 13:34 14:18 15:22"
+    },
+    "cases": 23,
+    "spend": {
+      "live_calls": 23,
+      "cached_calls": 0,
+      "input_tokens": 36331,
+      "output_tokens": 5969,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cost_usd": "0.006619",
+      "latency_p50_ms": 2531,
+      "latency_p95_ms": 2954
+    },
+    "stopped": null,
+    "run_at": "2026-12-03T10:24:43+00:00",
+    "regraded_from_cache": true
+  },
+  "rows": [
+    {
+      "id": "sc-01",
+      "profile": "tech",
+      "expected_rank": 1,
+      "passed": true,
+      "score": 88,
+      "salary_score": 80,
+      "criteria": {
+        "Mission": 9.0,
+        "Stack technique": 9.0,
+        "Culture": 8.0
+      },
+      "summary": "Poste data senior à Lyon en Python et Airflow avec de bonnes pratiques d'ingénierie, seul bémol un télétravail seulement hybride."
+    },
+    {
+      "id": "sc-02",
+      "profile": "tech",
+      "expected_rank": 2,
+      "passed": true,
+      "score": 62,
+      "salary_score": 90,
+      "criteria": {
+        "Mission": 7.0,
+        "Stack technique": 5.0,
+        "Culture": 7.0
+      },
+      "summary": "Poste de staff engineer ingestion en CDI full remote, intéressant sur les données et les API mais avec une stack principalement en Go."
+    },
+    {
+      "id": "sc-03",
+      "profile": "tech",
+      "expected_rank": 5,
+      "passed": true,
+      "score": 66,
+      "salary_score": 40,
+      "criteria": {
+        "Mission": 6.0,
+        "Stack technique": 8.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste backend Python/Django solide techniquement, mais salaire et télétravail en deçà des objectifs et culture d'équipe peu documentée."
+    },
+    {
+      "id": "sc-04",
+      "profile": "tech",
+      "expected_rank": 3,
+      "passed": true,
+      "score": 70,
+      "salary_score": 70,
+      "criteria": {
+        "Mission": 8.0,
+        "Stack technique": 7.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste de premier ingénieur plateforme data en CDI à Lyon, bien aligné sur la mission visée mais sans information sur les pratiques d'équipe."
+    },
+    {
+      "id": "sc-05",
+      "profile": "tech",
+      "expected_rank": 13,
+      "passed": true,
+      "score": 34,
+      "salary_score": 10,
+      "criteria": {
+        "Mission": 2.0,
+        "Stack technique": 6.0,
+        "Culture": 1.0
+      },
+      "summary": "Offre en régie chez une ESN, sur site et sous le salaire minimum visé, peu alignée avec les objectifs du candidat."
+    },
+    {
+      "id": "sc-06",
+      "profile": "tech",
+      "expected_rank": 14,
+      "passed": true,
+      "score": 18,
+      "salary_score": 20,
+      "criteria": {
+        "Mission": 2.0,
+        "Stack technique": 1.0,
+        "Culture": 3.0
+      },
+      "summary": "Poste de maintenance Java sur site à 50 000 €, en deçà des objectifs du candidat."
+    },
+    {
+      "id": "sc-07",
+      "profile": "tech",
+      "expected_rank": 4,
+      "passed": true,
+      "score": 80,
+      "salary_score": 90,
+      "criteria": {
+        "Mission": 8.0,
+        "Stack technique": 8.0,
+        "Culture": 8.0
+      },
+      "summary": "Poste backend Python sur la facturation et les API en CDI full remote, avec une culture de revue et d'astreinte solide et un salaire bien au-dessus du minimum visé."
+    },
+    {
+      "id": "sc-08",
+      "profile": "tech",
+      "expected_rank": 7,
+      "passed": true,
+      "score": 58,
+      "salary_score": 30,
+      "criteria": {
+        "Mission": 6.0,
+        "Stack technique": 6.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste backend Django à Lyon en CDI, intéressant techniquement mais avec un salaire sous le seuil visé."
+    },
+    {
+      "id": "sc-09",
+      "profile": "tech",
+      "expected_rank": 8,
+      "passed": true,
+      "score": 52,
+      "salary_score": 80,
+      "criteria": {
+        "Mission": 5.0,
+        "Stack technique": 6.0,
+        "Culture": 4.0
+      },
+      "summary": "Poste de tech lead Python sur une plateforme IoT à Grenoble, sur site, au salaire supérieur au minimum visé mais avec un rôle d'encadrement et un lieu peu compatibles avec les objectifs."
+    },
+    {
+      "id": "sc-10",
+      "profile": "tech",
+      "expected_rank": 9,
+      "passed": true,
+      "score": 34,
+      "salary_score": 40,
+      "criteria": {
+        "Mission": 3.0,
+        "Stack technique": 3.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste DevOps/SRE en CDI et télétravail, mais éloigné des missions backend/data en Python et sous le salaire minimum visé."
+    },
+    {
+      "id": "sc-11",
+      "profile": "tech",
+      "expected_rank": 15,
+      "passed": true,
+      "score": 22,
+      "salary_score": 10,
+      "criteria": {
+        "Mission": 2.0,
+        "Stack technique": 1.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste front-end React/TypeScript à Villeurbanne en hybride, éloigné des objectifs backend/data en Python et sous le salaire visé."
+    },
+    {
+      "id": "sc-12",
+      "profile": "tech",
+      "expected_rank": 12,
+      "passed": true,
+      "score": 30,
+      "salary_score": 20,
+      "criteria": {
+        "Mission": 3.0,
+        "Stack technique": 2.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste de data analyst orienté reporting financier, éloigné des plateformes de données et API visées, avec un salaire insuffisant."
+    },
+    {
+      "id": "sc-13",
+      "profile": "tech",
+      "expected_rank": 6,
+      "passed": true,
+      "score": 74,
+      "salary_score": 60,
+      "criteria": {
+        "Mission": 8.0,
+        "Stack technique": 8.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste backend Python sur API de pilotage de bornes, à Lyon en CDI, mais hybride et avec un salaire qui atteint à peine le seuil visé."
+    },
+    {
+      "id": "sc-14",
+      "profile": "tech",
+      "expected_rank": 11,
+      "passed": true,
+      "score": 50,
+      "salary_score": 20,
+      "criteria": {
+        "Mission": 4.0,
+        "Stack technique": 6.0,
+        "Culture": 5.0
+      },
+      "summary": "Poste Python junior orienté données agricoles, intéressant techniquement mais nettement sous le salaire visé."
+    },
+    {
+      "id": "sc-15",
+      "profile": "tech",
+      "expected_rank": 10,
+      "passed": true,
+      "score": 30,
+      "salary_score": 60,
+      "criteria": {
+        "Mission": 3.0,
+        "Stack technique": 2.0,
+        "Culture": 5.0
+      },
+      "summary": "Offre backend à Lyon au salaire juste au seuil visé, mais orientée Java/Kotlin, ce qui s'écarte des préférences Python du candidat."
+    },
+    {
+      "id": "sc-c1",
+      "profile": "communication",
+      "expected_rank": 1,
+      "passed": true,
+      "score": 84,
+      "salary_score": 80,
+      "criteria": {
+        "Mission": 9.0,
+        "Compétences": 8.0,
+        "Secteur": 9.0,
+        "Évolution": 7.0
+      },
+      "summary": "Poste de chargé·e de communication en CDI à Lyon, très aligné avec vos objectifs rédactionnels, réseaux sociaux et événementiels, dans une association culturelle et environnementale."
+    },
+    {
+      "id": "sc-c2",
+      "profile": "communication",
+      "expected_rank": 2,
+      "passed": true,
+      "score": 68,
+      "salary_score": 90,
+      "criteria": {
+        "Mission": 6.0,
+        "Compétences": 6.0,
+        "Secteur": 9.0,
+        "Évolution": 7.0
+      },
+      "summary": "Poste de responsable communication en ESS bien rémunéré, mais orienté stratégie, encadrement et partenariats plutôt que rédaction et animation."
+    },
+    {
+      "id": "sc-c3",
+      "profile": "communication",
+      "expected_rank": 3,
+      "passed": true,
+      "score": 57,
+      "salary_score": 80,
+      "criteria": {
+        "Mission": 7.0,
+        "Compétences": 7.0,
+        "Secteur": 2.0,
+        "Évolution": 6.0
+      },
+      "summary": "Poste de communication digitale proche des missions recherchées, bien rémunéré, mais dans un secteur (paiement en ligne) éloigné des valeurs visées."
+    },
+    {
+      "id": "sc-c4",
+      "profile": "communication",
+      "expected_rank": 4,
+      "passed": true,
+      "score": 48,
+      "salary_score": 30,
+      "criteria": {
+        "Mission": 7.0,
+        "Compétences": 5.0,
+        "Secteur": 2.0,
+        "Évolution": 4.0
+      },
+      "summary": "Poste de community manager junior à Lyon proche de vos missions réseaux sociaux, mais sous votre salaire cible, dans un secteur peu aligné et sans télétravail."
+    },
+    {
+      "id": "sc-c5",
+      "profile": "communication",
+      "expected_rank": 5,
+      "passed": true,
+      "score": 31,
+      "salary_score": 20,
+      "criteria": {
+        "Mission": 3.0,
+        "Compétences": 4.0,
+        "Secteur": 2.0,
+        "Évolution": 3.0
+      },
+      "summary": "Poste de communication interne administratif, en assurance, mal payé et sans télétravail, peu aligné avec les objectifs du candidat."
+    },
+    {
+      "id": "sc-c6",
+      "profile": "communication",
+      "expected_rank": 6,
+      "passed": true,
+      "score": 21,
+      "salary_score": 60,
+      "criteria": {
+        "Mission": 1.0,
+        "Compétences": 2.0,
+        "Secteur": 3.0,
+        "Évolution": 3.0
+      },
+      "summary": "Poste de commercial en régie publicitaire, incompatible avec le souhait de communication et d'écriture du candidat."
+    },
+    {
+      "id": "sc-c7",
+      "profile": "communication",
+      "expected_rank": 7,
+      "passed": true,
+      "score": 18,
+      "salary_score": 90,
+      "criteria": {
+        "Mission": 1.0,
+        "Compétences": 1.0,
+        "Secteur": 3.0,
+        "Évolution": 3.0
+      },
+      "summary": "Offre de développement front-end bien rémunérée mais qui ne correspond ni au métier de chargée de communication recherché ni aux compétences du candidat."
+    },
+    {
+      "id": "sc-c8",
+      "profile": "communication",
+      "expected_rank": 8,
+      "passed": true,
+      "score": 17,
+      "salary_score": 40,
+      "criteria": {
+        "Mission": 1.0,
+        "Compétences": 2.0,
+        "Secteur": 2.0,
+        "Évolution": 2.0
+      },
+      "summary": "Poste de comptabilité fournisseurs en banque, très éloigné des missions de communication recherchées, avec un salaire tout juste atteignable."
+    }
+  ]
+}

@@ -303,7 +303,11 @@ def _insert_offer(ws: Workspace, offer: dict[str, Any]) -> int:
 def run_score(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) -> list[Row]:
     rows: list[Row] = []
     for case in cases:
-        row: Row = {"id": case["id"], "expected_rank": case["rank"]}
+        profile = case.get("profile")
+        # Each profile is a CV and its objectives: the tech one is the workspace's own.
+        ws.use_cv(f"cv-{profile}.fr.md" if profile else "cv.fr.md")
+        ws.use_objectives(f"objectives-{profile}.json" if profile else "objectives.json")
+        row: Row = {"id": case["id"], "profile": profile or "tech", "expected_rank": case["rank"]}
         try:
             score = score_offer(
                 ws.conn, client, NO_BUDGET, ws.user_id, _insert_offer(ws, case["offer"])
@@ -320,28 +324,48 @@ def run_score(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) -> 
                 # The fit score, which ranks the offers; the salary is scored apart.
                 "score": score.fit_score,
                 "salary_score": score.salary_score,
-                "criteria": score.criteria.model_dump() if score.criteria else None,
+                "criteria": (
+                    {c.label: c.rating for c in score.criteria} if score.criteria else None
+                ),
                 "summary": score.summary,
             }
         )
     return rows
 
 
-def grade_score(rows: list[Row]) -> dict[str, Any]:
+def _profile_rho(rows: list[Row]) -> float | None:
     scored = [row for row in rows if row["score"] is not None]
-    rho = (
-        spearman([r["expected_rank"] for r in scored], [r["score"] for r in scored])
-        if len(scored) > 1
-        else None
-    )
+    if len(scored) < 2:
+        return None
+    return spearman([r["expected_rank"] for r in scored], [r["score"] for r in scored])
+
+
+def grade_score(rows: list[Row]) -> dict[str, Any]:
+    """The rank correlation within each profile, since a ranking only means something
+    for one candidate. The suite's score is the worst profile's."""
+    profiles = sorted({row.get("profile", "tech") for row in rows})
+    by_profile = {
+        name: [row for row in rows if row.get("profile", "tech") == name] for name in profiles
+    }
+    rhos = {name: _profile_rho(group) for name, group in by_profile.items()}
+    measured = [rho for rho in rhos.values() if rho is not None]
+    scored = [row for row in rows if row["score"] is not None]
     return {
-        "score": round(rho, 3) if rho is not None else None,
+        "score": round(min(measured), 3) if measured else None,
         "detail": {
             "scored": f"{len(scored)}/{len(rows)}",
-            "by_expected_rank": " ".join(
-                f"{r['expected_rank']}:{r['score']}"
-                for r in sorted(scored, key=lambda r: r["expected_rank"])
-            ),
+            **{
+                f"rho_{name}": round(rho, 3) if rho is not None else None
+                for name, rho in rhos.items()
+            },
+            **{
+                f"by_expected_rank_{name}": " ".join(
+                    f"{r['expected_rank']}:{r['score']}"
+                    for r in sorted(group, key=lambda r: r["expected_rank"])
+                    if r["score"] is not None
+                )
+                for name, group in by_profile.items()
+            },
         },
     }
 
@@ -674,7 +698,10 @@ SUITES: dict[str, Suite] = {
     ),
     "score_offer": Suite(
         name="score_offer",
-        metric="corrélation de rang de l'adéquation avec le classement fait à la main",
+        metric=(
+            "corrélation de rang de l'adéquation avec le classement fait à la main, "
+            "la moins bonne des profils"
+        ),
         tier="fast",
         prompt_version=SCORE_OFFER_TASK.prompt_version,
         threshold=SCORE_THRESHOLD,

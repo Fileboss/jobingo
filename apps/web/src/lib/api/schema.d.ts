@@ -1508,16 +1508,24 @@ export interface components {
             /** Password */
             password: string;
         };
-        /** Criteria */
-        Criteria: {
-            /** Mission */
-            mission: number;
-            /** Stack */
-            stack: number;
-            /** Salary */
-            salary: number;
-            /** Culture */
-            culture: number;
+        /**
+         * Criterion
+         * @description One thing the user wants an offer judged on. The model rates it from 0 to 10;
+         *     its weight says how much the rating counts in the fit, and 0 makes it not count.
+         */
+        Criterion: {
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Weight
+             * @default 1
+             */
+            weight: number;
         };
         /** CvConflict */
         CvConflict: {
@@ -2447,14 +2455,8 @@ export interface components {
              *     }
              */
             hard_filters: components["schemas"]["HardFilters"];
-            /**
-             * @default {
-             *       "mission": 1,
-             *       "stack": 1,
-             *       "culture": 1
-             *     }
-             */
-            weights: components["schemas"]["Weights"];
+            /** Criteria */
+            criteria?: components["schemas"]["Criterion"][];
             /**
              * Preferences
              * @default
@@ -2575,7 +2577,10 @@ export interface components {
             eliminated_by: string[];
             /** Unknown */
             unknown: string[];
-            criteria: components["schemas"]["Criteria"] | null;
+            /** Criteria */
+            criteria: components["schemas"]["RatedCriterion"][] | null;
+            /** Salary Rating */
+            salary_rating: number | null;
             /** Fit Score */
             fit_score: number | null;
             /** Salary Score */
@@ -2586,7 +2591,6 @@ export interface components {
             strengths: string[];
             /** Gaps */
             gaps: string[];
-            weights: components["schemas"]["Weights"];
             /** Llm Call Id */
             llm_call_id: number | null;
             /**
@@ -2651,6 +2655,19 @@ export interface components {
         PhotoUpload: {
             /** Data Base64 */
             data_base64: string;
+        };
+        /**
+         * RatedCriterion
+         * @description A criterion as it was when the offer was scored, with the model's rating: a score
+         *     keeps them, so it still explains itself once the objectives change.
+         */
+        RatedCriterion: {
+            /** Label */
+            label: string;
+            /** Weight */
+            weight: number;
+            /** Rating */
+            rating?: number | null;
         };
         /** Rating */
         Rating: {
@@ -3005,28 +3022,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /**
-         * Weights
-         * @description How much each of the model's ratings counts in the fit score. The salary has its
-         *     own score, so no weight: a weight stored before that is ignored on reading.
-         */
-        Weights: {
-            /**
-             * Mission
-             * @default 1
-             */
-            mission: number;
-            /**
-             * Stack
-             * @default 1
-             */
-            stack: number;
-            /**
-             * Culture
-             * @default 1
-             */
-            culture: number;
         };
     };
     responses: never;

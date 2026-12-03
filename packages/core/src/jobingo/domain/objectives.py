@@ -1,9 +1,9 @@
 """What the user is looking for. The hard filters and the weights are applied by code;
-the preferences are free text the model reads to rate an offer."""
+the criteria and the preferences are text the model reads to rate an offer."""
 
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from jobingo.domain.offers import Contract, Offer, Remote
 from jobingo.domain.text import fold
@@ -25,19 +25,41 @@ class HardFilters(BaseModel):
     excluded_companies: list[Term] = Field(default=[], max_length=50)
 
 
-class Weights(BaseModel):
-    """How much each of the model's ratings counts in the fit score. The salary has its
-    own score, so no weight: a weight stored before that is ignored on reading."""
+class Criterion(BaseModel):
+    """One thing the user wants an offer judged on. The model rates it from 0 to 10;
+    its weight says how much the rating counts in the fit, and 0 makes it not count."""
 
-    mission: Weight = 1
-    stack: Weight = 1
-    culture: Weight = 1
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    # What the criterion judges, in the user's words: the model reads it.
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    weight: Weight = 1
+
+
+MAX_CRITERIA = 6
+
+# The former three criteria, which suit a developer: existing objectives keep them.
+DEFAULT_CRITERIA = [
+    Criterion(label="Mission", description="ce que le poste fait faire"),
+    Criterion(label="Stack technique", description="les outils et langages"),
+    Criterion(label="Culture", description="l'équipe et ses pratiques"),
+]
 
 
 class Objectives(BaseModel):
     hard_filters: HardFilters = HardFilters()
-    weights: Weights = Weights()
+    criteria: list[Criterion] = Field(
+        default_factory=lambda: [c.model_copy() for c in DEFAULT_CRITERIA],
+        min_length=1,
+        max_length=MAX_CRITERIA,
+    )
     preferences: str = Field(default="", max_length=4000)
+
+    @model_validator(mode="after")
+    def _distinct_criteria(self) -> Self:
+        labels = [_norm(criterion.label) for criterion in self.criteria]
+        if len(set(labels)) != len(labels):
+            raise ValueError("deux critères portent le même nom")
+        return self
 
 
 class FilterResult(BaseModel):

@@ -16,6 +16,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from tests.ratings import rated
 
 from jobingo.config import Settings
 from jobingo.connectors.imap import ImapMailbox
@@ -323,7 +324,7 @@ def test_another_senders_alert_is_read_by_the_model_then_scored(
     fake.queue("extract_offer", ExtractOfferOutput(offers=[lead]))
     fake.queue(
         "score_offer",
-        ScoreOfferOutput(mission=7, stack=8, salary=5, culture=6, strengths=[], summary="Bien."),
+        ScoreOfferOutput(ratings=rated(7, 8, 6), salary=5, strengths=[], summary="Bien."),
     )
 
     report = _sync(client)
@@ -573,7 +574,7 @@ def test_a_job_described_in_a_message_becomes_an_offer(
     )
     fake.queue(
         "score_offer",
-        ScoreOfferOutput(mission=7, stack=8, salary=5, culture=6, strengths=[], summary="Bien."),
+        ScoreOfferOutput(ratings=rated(7, 8, 6), salary=5, strengths=[], summary="Bien."),
     )
 
     report = _sync(client)

@@ -4767,41 +4767,34 @@
         ],
         "title": "Credentials"
       },
-      "Criteria": {
+      "Criterion": {
         "properties": {
-          "mission": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Mission"
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
           },
-          "stack": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Stack"
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
           },
-          "salary": {
+          "weight": {
             "type": "number",
-            "maximum": 10.0,
+            "maximum": 5.0,
             "minimum": 0.0,
-            "title": "Salary"
-          },
-          "culture": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Culture"
+            "title": "Weight",
+            "default": 1
           }
         },
         "type": "object",
         "required": [
-          "mission",
-          "stack",
-          "salary",
-          "culture"
+          "label"
         ],
-        "title": "Criteria"
+        "title": "Criterion",
+        "description": "One thing the user wants an offer judged on. The model rates it from 0 to 10;\nits weight says how much the rating counts in the fit, and 0 makes it not count."
       },
       "CvConflict": {
         "properties": {
@@ -7258,13 +7251,14 @@
               "excluded_companies": []
             }
           },
-          "weights": {
-            "$ref": "#/components/schemas/Weights",
-            "default": {
-              "mission": 1.0,
-              "stack": 1.0,
-              "culture": 1.0
-            }
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Criteria"
           },
           "preferences": {
             "type": "string",
@@ -7606,12 +7600,27 @@
           "criteria": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Criteria"
+                "items": {
+                  "$ref": "#/components/schemas/RatedCriterion"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Criteria"
+          },
+          "salary_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Rating"
           },
           "fit_score": {
             "anyOf": [
@@ -7653,9 +7662,6 @@
             "type": "array",
             "title": "Gaps"
           },
-          "weights": {
-            "$ref": "#/components/schemas/Weights"
-          },
           "llm_call_id": {
             "anyOf": [
               {
@@ -7686,12 +7692,12 @@
           "eliminated_by",
           "unknown",
           "criteria",
+          "salary_rating",
           "fit_score",
           "salary_score",
           "summary",
           "strengths",
           "gaps",
-          "weights",
           "llm_call_id",
           "created_at"
         ],
@@ -7849,6 +7855,38 @@
           "data_base64"
         ],
         "title": "PhotoUpload"
+      },
+      "RatedCriterion": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "weight"
+        ],
+        "title": "RatedCriterion",
+        "description": "A criterion as it was when the offer was scored, with the model's rating: a score\nkeeps them, so it still explains itself once the objectives change."
       },
       "Rating": {
         "properties": {
@@ -8783,34 +8821,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "Weights": {
-        "properties": {
-          "mission": {
-            "type": "number",
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Mission",
-            "default": 1
-          },
-          "stack": {
-            "type": "number",
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Stack",
-            "default": 1
-          },
-          "culture": {
-            "type": "number",
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Culture",
-            "default": 1
-          }
-        },
-        "type": "object",
-        "title": "Weights",
-        "description": "How much each of the model's ratings counts in the fit score. The salary has its\nown score, so no weight: a weight stored before that is ignored on reading."
       }
     }
   }

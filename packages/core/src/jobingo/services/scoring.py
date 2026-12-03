@@ -11,17 +11,18 @@ from jobingo.domain.objectives import apply_hard_filters
 from jobingo.domain.offers import OfferDecision
 from jobingo.domain.profile import parse_cv_markdown
 from jobingo.domain.scoring import (
-    Criteria,
     OfferScore,
+    RatedCriterion,
     ScoredOffer,
     ScoringRun,
     fit_score,
     objectives_hash,
+    rate,
     salary_score,
 )
 from jobingo.llm.client import LLMCallError, LLMClient, LLMUnavailable
 from jobingo.llm.journal import Budget, LLMBudgetExceeded, run_task
-from jobingo.llm.tasks.score_offer import SCORE_OFFER_TASK, ScoreOfferInput
+from jobingo.llm.tasks.score_offer import SCORE_OFFER_TASK, CriterionInput, ScoreOfferInput
 from jobingo.logs import event
 from jobingo.services.cv import load_cv
 from jobingo.services.identity import redaction_values
@@ -32,7 +33,7 @@ log = logging.getLogger(__name__)
 
 _COLUMNS = """
     s.id, s.offer_id, s.passed_filters, s.eliminated_by, s.unknown, s.criteria, s.fit_score,
-    s.salary_score, s.summary, s.strengths, s.gaps, s.weights, s.llm_call_id, s.created_at,
+    s.salary_score, s.salary_rating, s.summary, s.strengths, s.gaps, s.llm_call_id, s.created_at,
     s.objectives_hash, s.cv_version, o.content_changed_at
 """
 # A score with the content of its offer: a correction or a merge after it makes it stale.
@@ -96,12 +97,14 @@ def score_offer(
     stored = load_cv(conn, user_id, "fr")
     filtered = apply_hard_filters(offer, objectives.hard_filters)
 
-    criteria: Criteria | None = None
+    rated: list[RatedCriterion] | None = None
+    salary_rating: float | None = None
     scores: tuple[int | None, int | None] = (None, None)
     summary, strengths, gaps, call_id = "", [], [], None
     if filtered.passed:
         profile = parse_cv_markdown(stored.content if stored else "")
         tags = sorted({tag for item in profile.items for tag in item.tags})
+        ids = [f"c{index}" for index in range(1, len(objectives.criteria) + 1)]
         output, call_id = run_task(
             conn,
             client,
@@ -119,23 +122,29 @@ def score_offer(
                 description_md=offer.description_md,
                 objectives_preferences=objectives.preferences,
                 profile_tags=tags,
+                criteria=[
+                    CriterionInput(id=key, label=c.label, description=c.description)
+                    for key, c in zip(ids, objectives.criteria, strict=True)
+                ],
             ),
             redaction_values=redaction_values(conn, user_id),
         )
-        criteria = Criteria(
-            mission=output.mission, stack=output.stack, salary=output.salary, culture=output.culture
-        )
-        scores = (
-            fit_score(criteria, objectives.weights),
-            salary_score(criteria, offer),
-        )
+        # The first rating of each criterion given; an unknown id is dropped, and a
+        # criterion left unrated does not count in the fit.
+        given: dict[str, float | None] = {}
+        for answer in output.ratings:
+            if answer.id in ids:
+                given.setdefault(answer.id, answer.rating)
+        rated = rate(objectives.criteria, [given.get(key) for key in ids])
+        salary_rating = output.salary
+        scores = (fit_score(rated), salary_score(output.salary, offer))
         summary, strengths, gaps = output.summary, output.strengths, output.gaps
 
     with conn.transaction():
         inserted = conn.execute(
             """
             INSERT INTO offer_scores (user_id, offer_id, passed_filters, eliminated_by, unknown,
-                criteria, fit_score, salary_score, summary, strengths, gaps, weights,
+                criteria, salary_rating, fit_score, salary_score, summary, strengths, gaps,
                 objectives_hash, cv_version, llm_call_id)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
@@ -146,12 +155,12 @@ def score_offer(
                 filtered.passed,
                 Jsonb(filtered.eliminated_by),
                 Jsonb(filtered.unknown),
-                Jsonb(criteria.model_dump()) if criteria else None,
+                Jsonb([c.model_dump() for c in rated]) if rated is not None else None,
+                salary_rating,
                 *scores,
                 summary,
                 Jsonb(strengths),
                 Jsonb(gaps),
-                Jsonb(objectives.weights.model_dump()),
                 objectives_hash(objectives),
                 stored.version if stored else 0,
                 call_id,
@@ -174,8 +183,9 @@ def score_offer(
         llm_call_id=call_id,
         offer_id=offer.id,
         score=scores[0],
-        ratings=criteria.model_dump() if criteria else None,
-        weights=objectives.weights.model_dump(),
+        ratings=[c.rating for c in rated] if rated is not None else None,
+        weights=[c.weight for c in objectives.criteria],
+        unrated=[c.label for c in rated if c.rating is None] if rated is not None else [],
         eliminated_by=filtered.eliminated_by,
         unknown=filtered.unknown,
     )

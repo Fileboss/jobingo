@@ -5,10 +5,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.ratings import rated
 
-from jobingo.domain.objectives import Weights
+from jobingo.domain.objectives import Criterion
 from jobingo.domain.offers import ExtractedOffer
-from jobingo.domain.scoring import Criteria, fit_score
+from jobingo.domain.scoring import fit_score, rate
 from jobingo.llm.client import LLMUnavailable, Usage
 from jobingo.llm.fake import FakeLLMClient
 from jobingo.llm.tasks.extract_offer import ExtractOfferOutput
@@ -26,15 +27,23 @@ DATA = ExtractedOffer(
 )
 JAVA = ExtractedOffer(title="Développeur Java", company_name="Banque Rhône", contract="CDD")
 RATINGS = ScoreOfferOutput(
-    mission=8, stack=9, salary=6, culture=7, strengths=["Airflow"], summary="Bon accord."
+    ratings=rated(8, 9, 7), salary=6, strengths=["Airflow"], summary="Bon accord."
 )
 
 
+def _criteria(*weights: float) -> list[Criterion]:
+    return [Criterion(label=f"Critère {i}", weight=w) for i, w in enumerate(weights, start=1)]
+
+
 def test_the_fit_is_a_weighted_average_on_100_without_the_salary():
-    criteria = Criteria(mission=8, stack=9, salary=0, culture=7)
-    assert fit_score(criteria, Weights()) == 80
-    assert fit_score(criteria, Weights(mission=2, stack=2, culture=1)) == 82
-    assert fit_score(criteria, Weights(mission=0, stack=0, culture=0)) == 0
+    assert fit_score(rate(_criteria(1, 1, 1), [8, 9, 7])) == 80
+    assert fit_score(rate(_criteria(2, 2, 1), [8, 9, 7])) == 82
+    assert fit_score(rate(_criteria(0, 0, 0), [8, 9, 7])) == 0
+
+
+def test_a_criterion_left_unrated_does_not_count():
+    assert fit_score(rate(_criteria(1, 1, 1), [8, None, 6])) == 70
+    assert fit_score(rate(_criteria(1, 1), [None, None])) == 0
 
 
 @pytest.fixture
@@ -67,7 +76,11 @@ def test_intake_scores_what_passes_and_filters_the_rest_without_a_call(
     _objectives(
         client,
         hard_filters={"contracts": ["CDI"]},
-        weights={"mission": 2, "stack": 2, "culture": 1},
+        criteria=[
+            {"label": "Mission", "weight": 2},
+            {"label": "Stack technique", "description": "Python et SQL", "weight": 2},
+            {"label": "Culture", "weight": 1},
+        ],
         preferences="Plateformes de données.",
     )
     fake.queue("score_offer", RATINGS)
@@ -85,7 +98,13 @@ def test_intake_scores_what_passes_and_filters_the_rest_without_a_call(
     score = data["current_score"]
     assert (score["fit_score"], score["salary_score"]) == (82, 60)
     assert "score" not in score  # two scores, never mixed
-    assert score["weights"] == {"mission": 2, "stack": 2, "culture": 1}
+    assert score["criteria"] == [
+        {"label": "Mission", "weight": 2, "rating": 8},
+        {"label": "Stack technique", "weight": 2, "rating": 9},
+        {"label": "Culture", "weight": 1, "rating": 7},
+    ]
+    assert score["salary_rating"] == 6
+    assert "id=c2 | Stack technique : Python et SQL" in prompt.user
     assert score["llm_call_id"] is not None and not score["stale"]
     assert java["state"] == "filtered"
     assert java["current_score"]["eliminated_by"] == ["contrat non retenu : CDD"]
@@ -99,6 +118,18 @@ def test_an_offer_without_salary_keeps_its_fit(client: TestClient, fake: FakeLLM
     [offer] = client.get("/api/offers").json()
     assert offer["current_score"]["salary_score"] is None
     assert offer["current_score"]["fit_score"] == 80
+
+
+def test_a_criterion_the_offer_says_nothing_about_stays_unrated(
+    client: TestClient, fake: FakeLLMClient
+):
+    """A neutral 5 for what the offer does not say once lifted weak offers."""
+    fake.queue("score_offer", RATINGS.model_copy(update={"ratings": rated(8, 9, None)}))
+    _intake(client, fake, JAVA)
+    [offer] = client.get("/api/offers").json()
+    score = offer["current_score"]
+    assert [c["rating"] for c in score["criteria"]] == [8, 9, None]
+    assert score["fit_score"] == 85
 
 
 def test_a_failed_scoring_keeps_the_offer_and_says_so(client: TestClient, fake: FakeLLMClient):
@@ -137,7 +168,14 @@ def test_changed_objectives_make_scores_stale_and_rescoring_updates_them(
     _intake(client, fake, DATA)
     assert client.get("/api/offers/stale").json() == {"count": 0}
 
-    _objectives(client, weights={"mission": 3, "stack": 1, "culture": 1})
+    _objectives(
+        client,
+        criteria=[
+            {"label": "Mission", "weight": 3},
+            {"label": "Stack technique", "weight": 1},
+            {"label": "Culture", "weight": 1},
+        ],
+    )
     [offer] = client.get("/api/offers").json()
     assert offer["current_score"]["stale"]
     assert client.get("/api/offers/stale").json() == {"count": 1}

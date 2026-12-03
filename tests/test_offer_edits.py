@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.ratings import rated
 
 from jobingo.domain.offers import ExtractedOffer
 from jobingo.llm.fake import FakeLLMClient
@@ -21,7 +22,7 @@ DATA = ExtractedOffer(
     description_md="Pipelines Airflow.",
 )
 RATINGS = ScoreOfferOutput(
-    mission=8, stack=9, salary=6, culture=7, strengths=["Airflow"], summary="Bon accord."
+    ratings=rated(8, 9, 7), salary=6, strengths=["Airflow"], summary="Bon accord."
 )
 
 

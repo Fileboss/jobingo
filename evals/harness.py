@@ -260,6 +260,11 @@ class Workspace:
         """The CV page's options, as a new user has them."""
         return page_options(self.conn, self.user_id, "fr")[0]
 
+    def use_objectives(self, name: str) -> None:
+        """Make the fixture `name` the saved objectives."""
+        objectives = Objectives.model_validate_json((FIXTURES / name).read_text(encoding="utf-8"))
+        save_objectives(self.conn, self.user_id, objectives)
+
     def use_cv(self, name: str) -> None:
         """Make the fixture `name` the latest CV, as a save would, when it is not already."""
         cv = (FIXTURES / name).read_text(encoding="utf-8")

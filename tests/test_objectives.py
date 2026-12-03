@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from jobingo.db import Conn
 from jobingo.domain.objectives import HardFilters, apply_hard_filters
 from jobingo.domain.offers import ExtractedOffer, Offer
 from jobingo.llm.fake import FakeLLMClient
@@ -95,28 +94,34 @@ def test_the_top_of_the_salary_range_counts():
 
 
 def test_never_saved_objectives_are_the_defaults(client: TestClient):
+    """The former three criteria, which suit a developer: the screen offers presets."""
     view = client.get("/api/objectives").json()
     assert view["updated_at"] is None
-    assert view["objectives"]["weights"] == {
-        "mission": 1,
-        "stack": 1,
-        "culture": 1,
-    }
+    assert [(c["label"], c["weight"]) for c in view["objectives"]["criteria"]] == [
+        ("Mission", 1),
+        ("Stack technique", 1),
+        ("Culture", 1),
+    ]
     assert view["offers"] == []
 
 
-def test_a_salary_weight_saved_before_the_two_scores_is_ignored(client: TestClient, conn: Conn):
-    """Saved objectives are carried forward: the salary has its own score now."""
-    client.get("/api/objectives")
-    user = conn.execute("SELECT id FROM users").fetchone()
-    assert user is not None
-    conn.execute(
-        "INSERT INTO objectives (user_id, hard_filters, weights, preferences)"
-        " VALUES (%s, '{}', %s, '')",
-        (user["id"], '{"mission": 2, "stack": 1, "salary": 4, "culture": 1}'),
-    )
-    weights = client.get("/api/objectives").json()["objectives"]["weights"]
-    assert weights == {"mission": 2, "stack": 1, "culture": 1}
+def test_the_users_own_criteria_are_kept_in_order(client: TestClient):
+    criteria = [
+        {"label": " Secteur ", "description": "culture et environnement", "weight": 1.5},
+        {"label": "Évolution", "description": "", "weight": 0},
+    ]
+    saved = client.put("/api/objectives", json={"criteria": criteria}).json()
+    assert saved["objectives"]["criteria"] == [
+        {"label": "Secteur", "description": "culture et environnement", "weight": 1.5},
+        {"label": "Évolution", "description": "", "weight": 0},
+    ]
+    assert client.get("/api/objectives").json()["objectives"] == saved["objectives"]
+
+
+def test_a_minimum_salary_of_zero_is_kept(client: TestClient):
+    """For an internship: 0 € a year is a minimum, not an empty field."""
+    saved = client.put("/api/objectives", json={"hard_filters": {"salary_min_eur": 0}}).json()
+    assert saved["objectives"]["hard_filters"]["salary_min_eur"] == 0
 
 
 def test_saved_filters_show_which_offers_pass(client: TestClient):
@@ -138,7 +143,7 @@ def test_saved_filters_show_which_offers_pass(client: TestClient):
         "/api/objectives",
         json={
             "hard_filters": {"contracts": ["CDI"], "excluded_keywords": ["java"]},
-            "weights": {"mission": 2, "stack": 2, "culture": 0.5},
+            "criteria": [{"label": "Mission", "weight": 2}, {"label": "Culture", "weight": 0.5}],
             "preferences": "  Plateformes de données, en Python.  ",
         },
     ).json()
@@ -160,7 +165,11 @@ def test_saved_filters_show_which_offers_pass(client: TestClient):
     "body",
     [
         {"hard_filters": {"contracts": ["permanent"]}},
-        {"weights": {"mission": 9}},
+        {"criteria": [{"label": "Mission", "weight": 9}]},
+        {"criteria": []},
+        {"criteria": [{"label": f"Critère {i}"} for i in range(7)]},
+        {"criteria": [{"label": "Mission"}, {"label": "mission"}]},
+        {"criteria": [{"label": " "}]},
         {"hard_filters": {"salary_min_eur": -1}},
         {"preferences": "x" * 4001},
     ],
