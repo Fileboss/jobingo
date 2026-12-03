@@ -41,6 +41,26 @@ test('a new account sees an inviting empty state, then can write', async ({ page
 	await expect(save(page)).toBeDisabled();
 });
 
+test('the tabs of the empty binder never overlap, even in a wide font', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await open(page, null);
+	await expect(page.getByRole('heading', { name: 'Un classeur neuf' })).toBeVisible();
+	// A font far wider than the app's, as on a machine that falls back to another one.
+	await page.addStyleTag({
+		content: '* { font-family: Verdana, sans-serif !important; letter-spacing: 0.08em; }'
+	});
+
+	const tabs = await page
+		.locator('[data-divider]')
+		.evaluateAll((items) =>
+			items.map((item) => item.getBoundingClientRect()).map(({ left, right }) => ({ left, right }))
+		);
+	expect(tabs).toHaveLength(6);
+	for (let index = 1; index < tabs.length; index++) {
+		expect(tabs[index].left, `tab ${index + 1}`).toBeGreaterThanOrEqual(tabs[index - 1].right);
+	}
+});
+
 test('the page says so when the API is down, and offers a retry', async ({ page }) => {
 	const api = new FakeCvApi();
 	api.failing = true;

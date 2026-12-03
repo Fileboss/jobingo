@@ -14,3 +14,4 @@ Bugs the user reported and corrections of how Claude worked. Don't repeat them. 
 - [CI runs every server the tests reach, and a red CI is fixed](2026-11-13-ci-runs-what-the-tests-reach.md): when adding a server the tests reach or a CI check, or before reporting work as done while CI is red
 - [A form keeps its unsaved input through `Unsaved`](2026-12-03-changing-screens-lost-unsaved-input.md): when adding or changing a form in the client, or a component that holds input the user has not saved
 - [Long texts wrap inside their card, at every width](2026-12-03-long-texts-overflowed-the-cv-form.md): when styling a form field, a list of bubbles or a card that holds typed text, or checking a screen's layout
+- [Place an element after text by the text's real width, not a fixed step](2026-12-03-tabs-placed-by-a-fixed-step-overlapped.md): when laying out staggered tabs or anything placed after text whose width depends on the font, or choosing the interface's font
