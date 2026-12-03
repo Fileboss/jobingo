@@ -14,7 +14,7 @@ paths:
 - Connections autocommit. Code that writes several statements opens `with conn.transaction():`, so a write is committed before the response leaves.
 - A migration is a new numbered file, and an applied one is never edited. Numbers can collide between branches: the branch merged second renumbers its unmerged migration.
 - Development data is kept. A migration carries existing rows forward, and no step may require resetting the main database or re-entering data. Never suggest `docker compose down -v`.
-- Every business row has a `user_id`, and queries on business tables always filter on it.
+- Every business row has a `user_id`, and queries on business tables always filter on it. The one exception is the observability page for the accounts `OBSERVABILITY_USERS` names, which reads every account's calls and log (`docs/decisions/2026-12-03-observability-for-named-accounts.md`).
 - All access to the current user goes through one FastAPI dependency (`get_current_user`), which reads the session cookie. `main.py` puts it on every router but health and the login, and a test asks every route without a session.
 - Accounts and passwords come from the command line only (`jobingo.cli`, `make account-create`): no route creates an account or resets a password.
 - After changing an API route or schema, run `make api-types` and commit the regenerated `apps/web/openapi.json` and `schema.d.ts`. They come from that command only, including when resolving a merge conflict.

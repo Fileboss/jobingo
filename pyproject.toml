@@ -1,6 +1,6 @@
 [project]
 name = "jobingo-workspace"
-version = "0.2.0"
+version = "0.3.0"
 description = "Jobingo: an AI job search assistant where the model proposes and the human disposes"
 requires-python = ">=3.12"
 dependencies = ["jobingo-api"]

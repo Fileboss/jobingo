@@ -282,30 +282,30 @@
 							</select>
 						</label>
 					</div>
-					<ol class="grid gap-3">
+					<ol class="@container grid gap-3">
 						{#each criteria as criterion, index (index)}
 							<li
-								class="grid gap-x-4 gap-y-2 rounded-sm bg-paper/70 px-3 py-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem_auto] sm:items-end"
+								class="grid items-end gap-x-4 gap-y-2 rounded-sm bg-paper/70 px-3 py-3 @md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] @3xl:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem_auto]"
 							>
-								<label class="grid gap-1">
+								<label class="grid min-w-0 gap-1">
 									<span class="text-sm font-bold">Critère {index + 1}</span>
 									<input
 										bind:value={criterion.label}
 										maxlength="60"
 										placeholder="Mission"
-										class="rounded-sm border-ink/40 bg-paper font-bold focus:border-ink focus:ring-ink"
+										class="w-full min-w-0 rounded-sm border-ink/40 bg-paper font-bold focus:border-ink focus:ring-ink"
 									/>
 								</label>
-								<label class="grid gap-1">
+								<label class="grid min-w-0 gap-1">
 									<span class="text-sm text-ink-soft">Ce qu’il juge</span>
 									<input
 										bind:value={criterion.description}
 										maxlength="300"
 										placeholder="ce que le poste fait faire"
-										class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+										class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 									/>
 								</label>
-								<label class="grid gap-1">
+								<label class="grid min-w-0 gap-1">
 									<span class="flex items-baseline justify-between text-sm">
 										<span class="text-ink-soft">Poids</span>
 										<span class="font-extrabold text-ink tabular-nums">× {criterion.weight}</span>
@@ -317,7 +317,7 @@
 										step="0.5"
 										bind:value={criterion.weight}
 										aria-label="Poids : {criterion.label || `critère ${index + 1}`}"
-										class="accent-ink"
+										class="w-full min-w-0 accent-ink"
 									/>
 								</label>
 								<button

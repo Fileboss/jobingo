@@ -40,6 +40,7 @@ Sign-up, password reset by mail, mail per account, phone layouts, a first-run to
 - [x] One setting switches mail off. Then no mailbox is opened, the mail and send routes refuse, the Échanges screen leaves the navigation, and nothing offers to send.
 - [x] CVs and letters stay downloadable, as PDF and HTML.
 - [x] Tests for both settings.
+- [x] `OBSERVABILITY_USERS` reserves « Suivi de l'IA » to named accounts, which see every account's usage, calls and log: the link and the screen go for the others, and its routes refuse them.
 
 ### 4. Ready to face the Internet
 
@@ -65,5 +66,5 @@ Sign-up, password reset by mail, mail per account, phone layouts, a first-run to
 ### 7. Before inviting anyone
 
 - [ ] Backups of the server's database are in place (infrastructure repository).
-- [ ] The user creates the accounts and onboards each person on a call, including the known limit: the CV's content and the pasted offers go to the model, the identity does not.
+- [ ] The user creates the accounts and onboards each person on a call, including the known limit: the CV's content and the pasted offers go to the model, the identity does not. The accounts `OBSERVABILITY_USERS` names can read those prompts.
 - [ ] The first weeks are followed on "Suivi de l'IA" and in `app_events`.

@@ -143,3 +143,38 @@ test('the criteria start from a preset, then are the user’s own', async ({ pag
 		['Trajet', 2.5]
 	]);
 });
+
+test('the parts of a criterion never overlap, at any width', async ({ page }) => {
+	await open(page);
+	await expect(page.getByRole('slider').first()).toBeVisible();
+	// A wide font, as on a machine where the app's own font is missing.
+	await page.addStyleTag({ content: '* { font-family: Verdana, sans-serif !important; }' });
+	for (const width of [360, 640, 800, 1024, 1280, 1600]) {
+		await page.setViewportSize({ width, height: 900 });
+		const overlaps = await page
+			.locator('ol > li')
+			.first()
+			.evaluate((row) => {
+				const box = (el: Element) => el.getBoundingClientRect();
+				const parts = [...row.querySelectorAll('input, button')].map((el) => ({
+					name: el.getAttribute('aria-label') ?? (el as HTMLInputElement).placeholder,
+					rect: box(el)
+				}));
+				const found: string[] = [];
+				const outer = box(row);
+				for (const [i, a] of parts.entries()) {
+					if (a.rect.right > outer.right + 0.5) found.push(`${a.name} leaves its row`);
+					for (const b of parts.slice(i + 1)) {
+						const apart =
+							a.rect.right <= b.rect.left + 0.5 ||
+							b.rect.right <= a.rect.left + 0.5 ||
+							a.rect.bottom <= b.rect.top + 0.5 ||
+							b.rect.bottom <= a.rect.top + 0.5;
+						if (!apart) found.push(`${a.name} over ${b.name}`);
+					}
+				}
+				return found;
+			});
+		expect(overlaps, `at ${width}px`).toEqual([]);
+	}
+});

@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { account } from '#lib/account/account.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -36,26 +37,36 @@
 		les appels réels, rien n’est estimé.
 	</p>
 
-	<nav aria-label="Sections du suivi">
-		<ul class="flex gap-1">
-			{#each tabs as tab (tab.href)}
-				{@const current = tab.match(page.url.pathname)}
-				<li>
-					<a
-						href={tab.href}
-						aria-current={current ? 'page' : undefined}
-						class={[
-							'block rounded-t-md px-3 pt-1 pb-1.5 font-extrabold no-underline sm:px-5 sm:text-lg',
-							current ? 'bg-paper text-ink' : 'bg-bristol-grey/70 text-ink-soft hover:text-ink'
-						]}
-					>
-						{tab.label}
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</nav>
-	<div class="rounded-tr-sm rounded-b-sm bg-paper px-4 py-6 sm:px-7">
-		{@render children()}
-	</div>
+	{#if account.observability === false}
+		<div class="bg-paper px-5 py-8">
+			<p class="text-xl font-extrabold text-ink">Le suivi de l’IA n’est pas ouvert à ce compte.</p>
+			<p class="mt-1">
+				Il est réservé aux comptes que l’administrateur de ce serveur a désignés. Le reste de
+				Jobingo fonctionne normalement.
+			</p>
+		</div>
+	{:else}
+		<nav aria-label="Sections du suivi">
+			<ul class="flex gap-1">
+				{#each tabs as tab (tab.href)}
+					{@const current = tab.match(page.url.pathname)}
+					<li>
+						<a
+							href={tab.href}
+							aria-current={current ? 'page' : undefined}
+							class={[
+								'block rounded-t-md px-3 pt-1 pb-1.5 font-extrabold no-underline sm:px-5 sm:text-lg',
+								current ? 'bg-paper text-ink' : 'bg-bristol-grey/70 text-ink-soft hover:text-ink'
+							]}
+						>
+							{tab.label}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+		<div class="rounded-tr-sm rounded-b-sm bg-paper px-4 py-6 sm:px-7">
+			{@render children()}
+		</div>
+	{/if}
 </div>

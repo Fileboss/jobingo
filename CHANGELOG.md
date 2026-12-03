@@ -3,6 +3,27 @@
 The hosted release's versions. Each is a `v*` tag on a `release/**` branch, published to
 `ghcr.io/<owner>/jobingo` as `<version>` and `sha-<commit>` (`docs/release.md`).
 
+## 0.3.0 — 2026-12-03
+
+### Added
+
+- **« Suivi de l'IA » for named accounts**: `OBSERVABILITY_USERS` lists, by username, the
+  accounts that see it. They see every account's usage, calls and log, each row with its
+  account's name, and a « Par compte » table on the usage. The other accounts do not see
+  the page, and its routes refuse them. Unset, each account sees its own calls, as before.
+
+### Fixed
+
+- On « Objectifs », a criterion's fields no longer overlap: the name ran over the
+  description, and the weight slider under the remove button.
+- The empty « Mon CV » binder's tabs no longer overlap when the browser draws a wider font.
+
+### Upgrading
+
+- Set `OBSERVABILITY_USERS` in the server's settings to the administrator's account. Left
+  out, every account sees its own calls on « Suivi de l'IA ».
+- No migration.
+
 ## 0.2.0 — 2026-12-03
 
 From the first testers' remarks.

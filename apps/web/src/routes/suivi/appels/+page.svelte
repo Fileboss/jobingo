@@ -76,6 +76,9 @@
 		event.currentTarget.form?.requestSubmit();
 
 	const detailHref = (id: number) => resolve('/suivi/appels/[id]', { id: String(id) });
+
+	// Every account's calls, when the server shows them all (OBSERVABILITY_USERS).
+	let anyAccount = $derived(calls.some((call) => call.account));
 </script>
 
 <svelte:head>
@@ -142,6 +145,7 @@
 				<tr class="border-b-2 border-ink text-sm text-ink-soft">
 					<th class="py-2 pr-4 font-bold">N°</th>
 					<th class="py-2 pr-4 font-bold">Date</th>
+					{#if anyAccount}<th class="py-2 pr-4 font-bold">Compte</th>{/if}
 					<th class="py-2 pr-4 font-bold">Tâche</th>
 					<th class="py-2 pr-4 font-bold">Modèle</th>
 					<th class="py-2 pr-4 font-bold">Statut</th>
@@ -157,6 +161,7 @@
 							<a href={detailHref(call.id)} class="font-bold text-ink">#{call.id}</a>
 						</td>
 						<td class="py-2 pr-4 whitespace-nowrap">{formatDateTime(call.created_at)}</td>
+						{#if anyAccount}<td class="py-2 pr-4 font-bold">{call.account ?? '—'}</td>{/if}
 						<td class="py-2 pr-4 font-mono text-sm">
 							{call.task}<span class="ml-1.5 text-ink-soft">v{call.prompt_version}</span>
 						</td>

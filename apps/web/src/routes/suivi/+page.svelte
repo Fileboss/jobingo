@@ -64,6 +64,9 @@
 	{/each}
 	{#if report}
 		<span class="text-ink-soft">depuis le {formatLongDay(report.since.slice(0, 10))}</span>
+		{#if report.all_accounts}
+			<span class="rounded-sm bg-postit px-2 font-bold text-ink">Tous les comptes</span>
+		{/if}
 	{/if}
 </div>
 
@@ -247,5 +250,33 @@
 				</table>
 			</div>
 		</section>
+
+		{#if report.all_accounts}
+			<section aria-labelledby="accounts-title" class="mt-10 max-w-xl">
+				<h2 id="accounts-title" class="mb-3 text-2xl font-extrabold text-ink">Par compte</h2>
+				{#if report.accounts.length}
+					<table class="w-full text-left tabular-nums">
+						<thead>
+							<tr class="border-b-2 border-ink text-sm text-ink-soft">
+								<th class="py-2 pr-4 font-bold">Compte</th>
+								<th class="py-2 pr-4 text-right font-bold">Appels</th>
+								<th class="py-2 text-right font-bold">Coût</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each report.accounts as row (row.account)}
+								<tr class="border-b border-ink/10">
+									<td class="py-2 pr-4 font-bold">{row.account}</td>
+									<td class="py-2 pr-4 text-right">{formatInteger(row.calls)}</td>
+									<td class="py-2 text-right font-bold">{formatUsd(row.cost_usd)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				{:else}
+					<p class="text-ink-soft">Aucun appel sur la période.</p>
+				{/if}
+			</section>
+		{/if}
 	{/if}
 {/if}

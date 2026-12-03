@@ -127,7 +127,9 @@ test('logging out forgets what was typed', async ({ page }) => {
 	await page.route('**/api/session', (route) =>
 		route.request().method() === 'DELETE'
 			? route.fulfill({ status: 204 })
-			: route.fulfill({ json: { id: 1, username: 'alex', mail_enabled: true } })
+			: route.fulfill({
+					json: { id: 1, username: 'alex', mail_enabled: true, observability: true }
+				})
 	);
 	await go(page, 'Identité').click();
 	await page.getByLabel('Nom complet').fill(fictionalIdentity.name);

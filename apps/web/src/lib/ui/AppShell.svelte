@@ -16,10 +16,17 @@
 		{ href: resolve('/offres'), label: 'Offres' },
 		{ href: resolve('/candidatures'), label: 'Candidatures' },
 		{ href: resolve('/echanges'), label: 'Échanges', mail: true },
-		{ href: resolve('/suivi'), label: 'Suivi de l’IA' }
+		{ href: resolve('/suivi'), label: 'Suivi de l’IA', observability: true }
 	];
-	// Échanges only once the server says it reads mail: never shown, then taken away.
-	let screens = $derived(allScreens.filter((s) => !('mail' in s) || account.mailEnabled === true));
+	// Échanges only once the server says it reads mail, and Suivi de l'IA only once it says
+	// this account sees it: never shown, then taken away.
+	let screens = $derived(
+		allScreens.filter(
+			(s) =>
+				(!('mail' in s) || account.mailEnabled === true) &&
+				(!('observability' in s) || account.observability === true)
+		)
+	);
 
 	onMount(() => {
 		account.load();

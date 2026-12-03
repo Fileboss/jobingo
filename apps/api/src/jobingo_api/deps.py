@@ -50,6 +50,16 @@ def require_mail(settings: Annotated[Settings, Depends(get_settings)]) -> None:
         )
 
 
+def require_observability(
+    user: CurrentUser, settings: Annotated[Settings, Depends(get_settings)]
+) -> None:
+    """On the observability routes: refused to an account that OBSERVABILITY_USERS leaves out."""
+    if not settings.sees_observability(user.username):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Le suivi de l'IA n'est pas ouvert à ce compte."
+        )
+
+
 def get_llm_client(request: Request) -> LLMClient | None:
     """None without an API key. Built once at startup; tests put a fake in its place."""
     return request.app.state.llm_client

@@ -10,6 +10,7 @@ from typing import Any, cast
 from jobingo.config import Settings
 from jobingo.db import Conn
 from jobingo.domain.observability import (
+    AccountUsage,
     BudgetUse,
     CallDetail,
     CallPage,
@@ -51,19 +52,27 @@ _SUMMARY_COLUMNS = """
     id, created_at, task, prompt_version, model, status, error, attempts, input_tokens,
     output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, latency_ms
 """
+# The account's name, read only when the page shows every account (`user_id` None).
+_ACCOUNT = """
+    CASE WHEN %(user_id)s::bigint IS NULL
+        THEN (SELECT username FROM users WHERE users.id = llm_calls.user_id) END AS account
+"""
+# None: every account's calls, for the accounts OBSERVABILITY_USERS names.
+_OF_USER = "(%(user_id)s::bigint IS NULL OR user_id = %(user_id)s)"
 
 
 def _local_midnight(day: date) -> datetime:
     return datetime.combine(day, time.min).astimezone()
 
 
-def usage_report(conn: Conn, user_id: int, settings: Settings, days: int) -> UsageReport:
-    """The last `days` days, today included. Days start at local midnight."""
+def usage_report(conn: Conn, user_id: int | None, settings: Settings, days: int) -> UsageReport:
+    """The last `days` days, today included. Days start at local midnight. `user_id` None:
+    every account's calls, with each account's share."""
     today = date.today()
     first_day = today - timedelta(days=days - 1)
     since = _local_midnight(first_day)
     params = {"user_id": user_id, "since": since}
-    where = "WHERE user_id = %(user_id)s AND created_at >= %(since)s"
+    where = f"WHERE {_OF_USER} AND created_at >= %(since)s"
 
     total = conn.execute(f"SELECT {_FIGURES} FROM llm_calls {where}", params).fetchone()  # nosec B608
     assert total is not None
@@ -84,6 +93,20 @@ def usage_report(conn: Conn, user_id: int, settings: Settings, days: int) -> Usa
         if day is not None:
             day.calls += 1
             day.cost_usd += row["cost_usd"]
+
+    accounts: list[AccountUsage] = []
+    if user_id is None:
+        accounts = [
+            AccountUsage.model_validate(row)
+            for row in conn.execute(
+                "SELECT COALESCE(users.username, '—') AS account, count(*) AS calls,"
+                " COALESCE(sum(cost_usd), 0) AS cost_usd"
+                " FROM llm_calls LEFT JOIN users ON users.id = llm_calls.user_id"
+                " WHERE llm_calls.created_at >= %(since)s"
+                " GROUP BY users.username ORDER BY sum(cost_usd) DESC, users.username",
+                params,
+            )
+        ]
 
     key = settings.anthropic_api_key
     return UsageReport(
@@ -113,12 +136,14 @@ def usage_report(conn: Conn, user_id: int, settings: Settings, days: int) -> Usa
             month_usd=spent_since(conn, _local_midnight(today.replace(day=1))),
             monthly_cap_usd=settings.llm_monthly_budget_usd,
         ),
+        all_accounts=user_id is None,
+        accounts=accounts,
     )
 
 
 def list_calls(
     conn: Conn,
-    user_id: int,
+    user_id: int | None,
     *,
     task: str | None = None,
     status: CallStatus | None = None,
@@ -127,9 +152,9 @@ def list_calls(
 ) -> CallPage:
     rows = conn.execute(
         f"""
-        SELECT {_SUMMARY_COLUMNS}
+        SELECT {_SUMMARY_COLUMNS}, {_ACCOUNT}
         FROM llm_calls
-        WHERE user_id = %(user_id)s
+        WHERE {_OF_USER}
           AND (%(task)s::text IS NULL OR task = %(task)s)
           AND (%(status)s::text IS NULL OR status = %(status)s)
           AND (%(before)s::bigint IS NULL OR id < %(before)s)
@@ -148,7 +173,8 @@ def list_calls(
     tasks = [
         row["task"]
         for row in conn.execute(
-            "SELECT DISTINCT task FROM llm_calls WHERE user_id = %s ORDER BY task", (user_id,)
+            f"SELECT DISTINCT task FROM llm_calls WHERE {_OF_USER} ORDER BY task",  # nosec B608
+            {"user_id": user_id},
         )
     ]
     more = len(rows) > limit
@@ -199,11 +225,11 @@ def _answer(response: dict[str, Any] | None) -> Any:
     return None
 
 
-def get_call(conn: Conn, user_id: int, call_id: int) -> CallDetail | None:
+def get_call(conn: Conn, user_id: int | None, call_id: int) -> CallDetail | None:
     row = conn.execute(
-        f"SELECT {_SUMMARY_COLUMNS}, request, response, purged_at FROM llm_calls"  # nosec B608
-        " WHERE user_id = %s AND id = %s",
-        (user_id, call_id),
+        f"SELECT {_SUMMARY_COLUMNS}, {_ACCOUNT}, request, response, purged_at"  # nosec B608
+        f" FROM llm_calls WHERE {_OF_USER} AND id = %(call_id)s",
+        {"user_id": user_id, "call_id": call_id},
     ).fetchone()
     if row is None:
         return None

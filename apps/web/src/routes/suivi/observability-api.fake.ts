@@ -74,6 +74,8 @@ export class FakeObservabilityApi {
 	];
 	evals: EvalTask[] = [{ task: 'select_cv_content', shipped_version: 5, current: null, runs: [] }];
 	usageDays: number[] = [];
+	/** The server shows every account's calls (OBSERVABILITY_USERS set). */
+	allAccounts = false;
 	callQueries: URLSearchParams[] = [];
 	eventQueries: URLSearchParams[] = [];
 
@@ -115,7 +117,14 @@ export class FakeObservabilityApi {
 				daily_cap_usd: '2',
 				month_usd: total.cost_usd,
 				monthly_cap_usd: '30'
-			}
+			},
+			all_accounts: this.allAccounts,
+			accounts: this.allAccounts
+				? [
+						{ account: 'sam', calls: 2, cost_usd: '0.00033' },
+						{ account: 'alex', calls: 1, cost_usd: '0.000165' }
+					]
+				: []
 		};
 	}
 

@@ -1184,6 +1184,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountUsage */
+        AccountUsage: {
+            /** Account */
+            account: string;
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: string;
+        };
         /** @enum {string} */
         ActionStatus: "proposed" | "approved" | "sending" | "sent" | "failed" | "rejected";
         /** ActionSummary */
@@ -1265,6 +1274,8 @@ export interface components {
             };
             /** Llm Call Id */
             llm_call_id: number | null;
+            /** Account */
+            account?: string | null;
         };
         /** ApplicationEvent */
         ApplicationEvent: {
@@ -1424,6 +1435,8 @@ export interface components {
             cost_usd: string;
             /** Latency Ms */
             latency_ms: number;
+            /** Account */
+            account?: string | null;
             /** System Prompt */
             system_prompt: string | null;
             /** User Prompt */
@@ -1486,6 +1499,8 @@ export interface components {
             cost_usd: string;
             /** Latency Ms */
             latency_ms: number;
+            /** Account */
+            account?: string | null;
         };
         /** @enum {string} */
         Category: "offer" | "rejection" | "interview" | "recruiter_other" | "other";
@@ -2364,6 +2379,8 @@ export interface components {
             username: string;
             /** Mail Enabled */
             mail_enabled: boolean;
+            /** Observability */
+            observability: boolean;
         };
         /** Message */
         Message: {
@@ -3033,6 +3050,16 @@ export interface components {
             /** Daily */
             daily: components["schemas"]["DailyCost"][];
             budget: components["schemas"]["BudgetUse"];
+            /**
+             * All Accounts
+             * @default false
+             */
+            all_accounts: boolean;
+            /**
+             * Accounts
+             * @default []
+             */
+            accounts: components["schemas"]["AccountUsage"][];
         };
         /** User */
         User: {

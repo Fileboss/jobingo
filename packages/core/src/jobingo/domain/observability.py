@@ -20,6 +20,8 @@ class AppEvent(BaseModel):
     name: str
     fields: dict[str, Any]
     llm_call_id: int | None
+    # The account's name, when the page shows every account's events (OBSERVABILITY_USERS).
+    account: str | None = None
 
 
 class EventPage(BaseModel):
@@ -70,6 +72,12 @@ class TierModel(BaseModel):
     effort: str
 
 
+class AccountUsage(BaseModel):
+    account: str
+    calls: int
+    cost_usd: Decimal
+
+
 class UsageReport(BaseModel):
     days: int
     since: datetime
@@ -79,6 +87,10 @@ class UsageReport(BaseModel):
     tasks: list[TaskUsage]
     daily: list[DailyCost]
     budget: BudgetUse
+    # Every account's calls (OBSERVABILITY_USERS set), with each account's share; otherwise
+    # the caller's own, and `accounts` is empty.
+    all_accounts: bool = False
+    accounts: list[AccountUsage] = []
 
 
 class CallSummary(BaseModel):
@@ -96,6 +108,8 @@ class CallSummary(BaseModel):
     cache_write_tokens: int
     cost_usd: Decimal
     latency_ms: int
+    # The account's name, when the page shows every account's calls (OBSERVABILITY_USERS).
+    account: str | None = None
 
 
 class CallPage(BaseModel):

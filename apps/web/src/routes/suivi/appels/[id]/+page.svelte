@@ -81,6 +81,7 @@
 		</h2>
 		<StatusMark status={call.status} />
 		<span class="text-ink-soft">{formatTimestamp(call.created_at)}</span>
+		{#if call.account}<span class="font-bold text-ink">Compte {call.account}</span>{/if}
 	</header>
 
 	<dl class="mb-8 grid grid-cols-2 gap-x-8 gap-y-3 tabular-nums sm:grid-cols-4 xl:grid-cols-7">

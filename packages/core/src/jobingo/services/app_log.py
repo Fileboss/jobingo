@@ -87,7 +87,7 @@ def uninstall(handler: DatabaseEventHandler) -> None:
 
 def list_events(
     conn: Conn,
-    user_id: int,
+    user_id: int | None,
     *,
     min_level: EventLevel = "DEBUG",
     text: str | None = None,
@@ -96,7 +96,7 @@ def list_events(
     limit: int = 100,
 ) -> EventPage:
     """Newest first. Events about no account, such as a purge, are shown too: they hold
-    no one's data."""
+    no one's data. `user_id` None: every account's events, each with its account's name."""
     levels = list(EVENT_LEVELS[EVENT_LEVELS.index(min_level) :])
     pattern = None
     if text:
@@ -104,9 +104,12 @@ def list_events(
         pattern = f"%{escaped}%"
     rows = conn.execute(
         """
-        SELECT id, created_at, level, name, fields, llm_call_id
+        SELECT id, created_at, level, name, fields, llm_call_id,
+            CASE WHEN %(user_id)s::bigint IS NULL
+                THEN (SELECT username FROM users WHERE users.id = app_events.user_id)
+            END AS account
         FROM app_events
-        WHERE (user_id = %(user_id)s OR user_id IS NULL)
+        WHERE (%(user_id)s::bigint IS NULL OR user_id = %(user_id)s OR user_id IS NULL)
           AND level = ANY(%(levels)s)
           AND (%(pattern)s::text IS NULL
                OR name ILIKE %(pattern)s OR fields::text ILIKE %(pattern)s)

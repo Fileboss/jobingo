@@ -1,11 +1,11 @@
 import re
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # Off on the hosted release: no mailbox is read, nothing is sent, and the mail and
     # send routes refuse (docs/decisions/2026-11-22-no-mail-in-the-hosted-release.md).
     mail_enabled: bool = True
+
+    # The accounts that see « Suivi de l'IA », by name, comma separated. Unset, every
+    # account does, as in development; set, only those named, and empty, none.
+    observability_users: Annotated[list[str] | None, NoDecode] = None
 
     # The mailbox the app reads and sends from. The defaults are the local servers of
     # docker-compose.yml (`make mail-up`); the Gmail values in .env replace them. The
@@ -76,6 +80,16 @@ class Settings(BaseSettings):
                 "PUBLIC_URL is an https:// origin, such as https://jobingo.example.org"
             )
         return value
+
+    @field_validator("observability_users", mode="before")
+    @classmethod
+    def _comma_separated(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [name.strip().lower() for name in value.split(",") if name.strip()]
+        return value
+
+    def sees_observability(self, username: str) -> bool:
+        return self.observability_users is None or username in self.observability_users
 
     @property
     def trusted_hosts(self) -> list[str]:

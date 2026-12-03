@@ -9,7 +9,7 @@ from jobingo.config import Settings
 from jobingo.db import connect, create_pool, migrate
 from jobingo.llm.factory import create_llm_client
 from jobingo.services import accounts, app_log
-from jobingo_api.deps import get_current_user, require_mail
+from jobingo_api.deps import get_current_user, require_mail, require_observability
 from jobingo_api.routes import (
     actions,
     applications,
@@ -82,7 +82,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(cv.router, prefix="/api", dependencies=logged_in)
     app.include_router(cv_page.router, prefix="/api", dependencies=logged_in)
     app.include_router(identity.router, prefix="/api", dependencies=logged_in)
-    app.include_router(observability.router, prefix="/api", dependencies=logged_in)
+    app.include_router(
+        observability.router,
+        prefix="/api",
+        dependencies=[*logged_in, Depends(require_observability)],
+    )
     app.include_router(offers.router, prefix="/api", dependencies=logged_in)
     app.include_router(objectives.router, prefix="/api", dependencies=logged_in)
     app.include_router(applications.router, prefix="/api", dependencies=logged_in)

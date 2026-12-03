@@ -3706,6 +3706,29 @@
   },
   "components": {
     "schemas": {
+      "AccountUsage": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "cost_usd": {
+            "type": "string",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "AccountUsage"
+      },
       "ActionStatus": {
         "type": "string",
         "enum": [
@@ -3988,6 +4011,17 @@
               }
             ],
             "title": "Llm Call Id"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
           }
         },
         "type": "object",
@@ -4501,6 +4535,17 @@
             "type": "integer",
             "title": "Latency Ms"
           },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
           "system_prompt": {
             "anyOf": [
               {
@@ -4704,6 +4749,17 @@
           "latency_ms": {
             "type": "integer",
             "title": "Latency Ms"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
           }
         },
         "type": "object",
@@ -6936,13 +6992,18 @@
           "mail_enabled": {
             "type": "boolean",
             "title": "Mail Enabled"
+          },
+          "observability": {
+            "type": "boolean",
+            "title": "Observability"
           }
         },
         "type": "object",
         "required": [
           "id",
           "username",
-          "mail_enabled"
+          "mail_enabled",
+          "observability"
         ],
         "title": "Me"
       },
@@ -8828,6 +8889,19 @@
           },
           "budget": {
             "$ref": "#/components/schemas/BudgetUse"
+          },
+          "all_accounts": {
+            "type": "boolean",
+            "title": "All Accounts",
+            "default": false
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountUsage"
+            },
+            "type": "array",
+            "title": "Accounts",
+            "default": []
           }
         },
         "type": "object",
