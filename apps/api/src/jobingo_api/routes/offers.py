@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from jobingo.domain.offers import IntakeResult, OfferDecision, OfferEdit, OfferIntake
 from jobingo.domain.scoring import ScoredOffer, ScoringRun
-from jobingo.services import applications, offer_intake, offers, scoring
+from jobingo.services import applications, offer_files, offer_intake, offers, scoring
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
 from jobingo_api.schemas import Refused
@@ -63,6 +63,22 @@ def intake_offers(
         if answer is None:
             raise
         return answer
+
+
+@router.post(
+    "/file",
+    response_model=offer_files.OfferFileText,
+    responses={400: {"model": Refused, "description": "A file whose text cannot be read"}},
+)
+def read_offer_file(
+    upload: Annotated[offer_files.OfferFile, Body()], user: CurrentUser
+) -> offer_files.OfferFileText | JSONResponse:
+    """The text of an offer dropped as a file, for the user to read before extracting it.
+    No call: the text then goes through the intake like a pasted one."""
+    try:
+        return offer_files.read_offer_file(user.id, upload)
+    except offer_files.UnreadableFileError as error:
+        return refused(400, str(error))
 
 
 @router.get("")

@@ -156,7 +156,7 @@ docs/            guides, decisions and lessons
 
 ## Run it locally
 
-You need Docker, [uv](https://docs.astral.sh/uv/), Node with `corepack enable`, and Pango for PDF rendering (`brew install pango` on macOS).
+You need Docker, [uv](https://docs.astral.sh/uv/), Node with `corepack enable`, and Pango for PDF rendering (`brew install pango` on macOS). Offers dropped as old Word files (`.doc`) also need antiword (`brew install antiword`); without it, the app asks for another format.
 
 ```sh
 uv sync && pnpm install

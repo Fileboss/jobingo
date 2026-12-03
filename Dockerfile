@@ -14,8 +14,9 @@ RUN pnpm --filter @jobingo/web run build
 # --- The server ----------------------------------------------------------------------
 FROM python:3.12-slim-bookworm AS server
 # WeasyPrint renders the PDFs with Pango. The CV embeds its own font, so no font package.
+# antiword reads an offer dropped as an old Word file (.doc).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 \
+    && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 antiword \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never

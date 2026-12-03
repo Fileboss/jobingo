@@ -1437,6 +1437,58 @@
         }
       }
     },
+    "/api/offers/file": {
+      "post": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Read Offer File",
+        "description": "The text of an offer dropped as a file, for the user to read before extracting it.\nNo call: the text then goes through the intake like a pasted one.",
+        "operationId": "read_offer_file",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferFileText"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A file whose text cannot be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/offers": {
       "get": {
         "tags": [
@@ -7524,6 +7576,33 @@
         ],
         "title": "OfferEdit",
         "description": "The user's correction of what the extraction read: every field, as the form\nshows it. The user's values replace the stored ones; a later source still only\nfills what is empty."
+      },
+      "OfferFile": {
+        "properties": {
+          "data_base64": {
+            "type": "string",
+            "maxLength": 13981016,
+            "title": "Data Base64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_base64"
+        ],
+        "title": "OfferFile"
+      },
+      "OfferFileText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "OfferFileText"
       },
       "OfferInput": {
         "properties": {

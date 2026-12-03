@@ -29,6 +29,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import TrashIcon from '#lib/ui/TrashIcon.svelte';
 	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { OFFER_FILE_TYPES, readOfferFile } from '#lib/offers/files.ts';
 	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type Standing = ReturnType<typeof standing>;
@@ -55,6 +56,57 @@
 		write: (kept) => (text = kept)
 	});
 	unsaved.loaded();
+
+	const MAX_CHARS = 50_000;
+	let dragging = $state(false);
+	let reading = $state<string | null>(null);
+	let fileProblems = $state<string[]>([]);
+	let picker = $state<HTMLInputElement>();
+
+	/** Each file's text goes into the field, after what is there, for the user to read
+	 * before extracting: nothing is sent to the model from here. */
+	async function readFiles(files: FileList | File[] | null | undefined) {
+		const list = [...(files ?? [])];
+		if (!list.length || reading) return;
+		fileProblems = [];
+		notice = null;
+		for (const file of list) {
+			reading = file.name;
+			const read = await readOfferFile(file);
+			if ('problem' in read) {
+				fileProblems = [...fileProblems, `${file.name} : ${read.problem}`];
+				continue;
+			}
+			const joined = text.trim() ? `${text.trimEnd()}\n\n---\n\n${read.text}` : read.text;
+			if (joined.length > MAX_CHARS) {
+				fileProblems = [
+					...fileProblems,
+					`${file.name} : le texte dépasserait 50 000 caractères. Extrayez d’abord ce qui est là.`
+				];
+				continue;
+			}
+			text = joined;
+		}
+		reading = null;
+	}
+
+	function ondrop(event: DragEvent) {
+		event.preventDefault();
+		dragging = false;
+		readFiles(event.dataTransfer?.files);
+	}
+
+	function ondragover(event: DragEvent) {
+		// Only files: a dragged piece of text is the textarea's own business.
+		if (!event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		dragging = true;
+	}
+
+	function ondragleave(event: DragEvent) {
+		// Leaving the window, not moving between elements of the page.
+		if (event.relatedTarget === null) dragging = false;
+	}
 
 	async function load() {
 		try {
@@ -219,6 +271,8 @@
 	}
 </script>
 
+<svelte:window {ondrop} {ondragover} {ondragleave} />
+
 <svelte:head>
 	<title>Offres | Jobingo</title>
 </svelte:head>
@@ -231,7 +285,10 @@
 	</p>
 
 	<BristolCard title="Coller des offres" colour="green">
-		<form class="grid gap-3" onsubmit={intake}>
+		<form
+			class={['grid gap-3 outline-offset-8', dragging && 'outline-3 outline-ink outline-dashed']}
+			onsubmit={intake}
+		>
 			{#if unsaved.restored && unsaved.dirty}
 				<RestoredNotice blank ondiscard={() => unsaved.discard()} />
 			{/if}
@@ -244,6 +301,47 @@
 					placeholder="Le texte de l’annonce, d’une alerte ou d’un e-mail, tel quel."
 					class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"></textarea>
 			</label>
+			<p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+				<span>
+					{dragging
+						? 'Déposez le fichier : son texte s’affichera ici.'
+						: 'Ou déposez un fichier sur la page'}
+					(.txt, .md, .docx, .odt, .pdf, et .doc
+					<span class="bg-postit px-1 font-bold">expérimental</span>) : son texte s’ajoute
+					ci-dessus, à relire avant d’extraire.
+				</span>
+				<button
+					type="button"
+					onclick={() => picker?.click()}
+					disabled={reading !== null}
+					class="cursor-pointer font-bold text-ink underline underline-offset-4 disabled:opacity-60"
+				>
+					Choisir un fichier
+				</button>
+				<input
+					bind:this={picker}
+					type="file"
+					multiple
+					accept={OFFER_FILE_TYPES}
+					aria-label="Choisir un fichier d’annonce"
+					class="sr-only"
+					tabindex="-1"
+					onchange={async (event) => {
+						const input = event.currentTarget;
+						await readFiles(input.files);
+						// The same file can then be chosen again.
+						input.value = '';
+					}}
+				/>
+			</p>
+			{#if reading}
+				<p role="status" class="text-ink-soft">Lecture de {reading}…</p>
+			{/if}
+			{#if fileProblems.length}
+				<div role="alert" class="bg-alert px-4 py-2 font-bold text-white">
+					{#each fileProblems as problem, index (index)}<p>{problem}</p>{/each}
+				</div>
+			{/if}
 			{#if failure}
 				<p role="alert" class="bg-alert px-4 py-2 font-bold text-white">{failure}</p>
 			{/if}

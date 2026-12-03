@@ -271,3 +271,63 @@ test('a correction left unsaved reopens as it was, and a cancelled one does not'
 	await expect(page.getByRole('button', { name: 'Corriger l’offre' })).toBeVisible();
 	await expect(form).toHaveCount(0);
 });
+
+/** The file route, reading plain text as the server would, and refusing anything else. */
+async function installFileRoute(page: Page) {
+	await page.route('**/api/offers/file', async (route) => {
+		const { data_base64 } = route.request().postDataJSON() as { data_base64: string };
+		const text = Buffer.from(data_base64, 'base64').toString('utf-8');
+		if (text.startsWith('{\\rtf'))
+			return route.fulfill({
+				status: 400,
+				json: {
+					message: 'Les fichiers RTF ne sont pas lus. Enregistrez l’annonce en .docx ou en PDF.'
+				}
+			});
+		return route.fulfill({ json: { text: text.trim() } });
+	});
+}
+
+test('an offer chosen as a file fills the field, to read before extracting', async ({ page }) => {
+	await open(page, '/offres');
+	await installFileRoute(page);
+	const intakes: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().endsWith('/api/offers/intake')) intakes.push(request.url());
+	});
+	const field = page.getByRole('textbox', { name: 'Texte des offres' });
+
+	await page.getByLabel('Choisir un fichier d’annonce').setInputFiles([
+		{ name: 'annonce.txt', mimeType: 'text/plain', buffer: Buffer.from('Data engineer — Plume\n') },
+		{ name: 'autre.md', mimeType: 'text/markdown', buffer: Buffer.from('# Développeur Python\n') }
+	]);
+	await expect(field).toHaveValue('Data engineer — Plume\n\n---\n\n# Développeur Python');
+	expect(intakes).toHaveLength(0);
+
+	await page.getByLabel('Choisir un fichier d’annonce').setInputFiles({
+		name: 'vieux.rtf',
+		mimeType: 'application/rtf',
+		buffer: Buffer.from('{\\rtf1 Bonjour}')
+	});
+	await expect(page.getByRole('alert')).toHaveText(
+		'vieux.rtf : Les fichiers RTF ne sont pas lus. Enregistrez l’annonce en .docx ou en PDF.'
+	);
+	await expect(field).toHaveValue(/Développeur Python$/);
+	await expect(page.getByText(/\.doc\s+expérimental/)).toBeVisible();
+});
+
+test('an offer dropped anywhere on the page fills the field', async ({ page }) => {
+	await open(page, '/offres');
+	await installFileRoute(page);
+	const drop = await page.evaluateHandle(() => {
+		const transfer = new DataTransfer();
+		transfer.items.add(new File(['Ingénieur plateforme — Voltéo'], 'annonce.txt'));
+		return transfer;
+	});
+	await page.dispatchEvent('body', 'dragover', { dataTransfer: drop });
+	await expect(page.getByText('Déposez le fichier : son texte s’affichera ici.')).toBeVisible();
+	await page.dispatchEvent('body', 'drop', { dataTransfer: drop });
+	await expect(page.getByRole('textbox', { name: 'Texte des offres' })).toHaveValue(
+		'Ingénieur plateforme — Voltéo'
+	);
+});

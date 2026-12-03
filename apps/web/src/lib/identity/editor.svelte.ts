@@ -1,5 +1,6 @@
 import { api } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
+import { readBase64 } from '#lib/files.ts';
 import { drop, keep, take } from '#lib/unsaved/unsaved.svelte.ts';
 
 type Schemas = components['schemas'];
@@ -58,15 +59,6 @@ export function missingFields(identity: IdentityFields): string | null {
 
 function toFields({ name, email, phone, address, website, linkedin, github }: IdentityDocument) {
 	return { name, email, phone, address, website, linkedin, github };
-}
-
-function readBase64(file: File): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '');
-		reader.onerror = () => reject(reader.error);
-		reader.readAsDataURL(file);
-	});
 }
 
 /** The identity being edited. A photo is stored as soon as it is chosen, the fields on a save. */

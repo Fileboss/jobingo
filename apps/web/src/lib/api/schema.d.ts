@@ -408,6 +408,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offers/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Offer File
+         * @description The text of an offer dropped as a file, for the user to read before extracting it.
+         *     No call: the text then goes through the intake like a pasted one.
+         */
+        post: operations["read_offer_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/offers": {
         parameters: {
             query?: never;
@@ -2545,6 +2566,16 @@ export interface components {
              */
             description_md: string;
         };
+        /** OfferFile */
+        OfferFile: {
+            /** Data Base64 */
+            data_base64: string;
+        };
+        /** OfferFileText */
+        OfferFileText: {
+            /** Text */
+            text: string;
+        };
         /**
          * OfferInput
          * @description An offer pasted by the user, until offers have their own screen.
@@ -4071,6 +4102,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_offer_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferFileText"];
+                };
+            };
+            /** @description A file whose text cannot be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

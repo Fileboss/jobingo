@@ -6,6 +6,7 @@ database, and its throwaway volume is removed at the end. Checks the login, two 
 accounts, mail off, a real PDF rendered in the image, and logs free of the identity.
 """
 
+import base64
 import io
 import json
 import os
@@ -96,6 +97,18 @@ def check(cookie: str, other: str) -> None:
         for font in cast(dict[str, Any], resources["/Font"]).values():
             fonts.add(str(font["/BaseFont"]))
     assert fonts and all("Lato" in font for font in fonts), fonts
+
+    # An offer dropped as a file: the CV's PDF reads as text, and antiword is in the image,
+    # since a .doc it cannot read is refused for its content, not for a missing program.
+    read = request(
+        "POST", "/api/offers/file", {"data_base64": base64.b64encode(pdf).decode()}, cookie=cookie
+    )
+    assert read[0] == 200 and json.loads(read[2])["text"], read[2][:300]
+    not_word = base64.b64encode(bytes.fromhex("d0cf11e0a1b11ae1") + bytes(504)).decode()
+    refused = request("POST", "/api/offers/file", {"data_base64": not_word}, cookie=cookie)
+    assert refused[0] == 400 and "bien un document Word" in json.loads(refused[2])["message"], (
+        refused[2]
+    )
 
     assert json.loads(request("GET", "/api/identity", cookie=other)[2])["name"] == ""
     assert request("GET", "/api/applications", cookie=other)[2] == b"[]"

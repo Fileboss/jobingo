@@ -57,8 +57,11 @@ class Offer(BaseModel):
     updated_at: datetime
 
 
+MAX_INTAKE_CHARS = 50_000
+
+
 class OfferIntake(BaseModel):
-    text: str = Field(min_length=1, max_length=50_000)
+    text: str = Field(min_length=1, max_length=MAX_INTAKE_CHARS)
 
 
 _Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
