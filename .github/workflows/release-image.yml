@@ -1,10 +1,12 @@
-# The hosted release's image, built from a release branch, not from main.
+# The hosted release's image, built from a release branch, not from main. A version tag
+# (v0.2.0) on that branch also publishes the image as `0.2.0`; CHANGELOG.md says what it holds.
 # Published to ghcr.io/<owner>/jobingo only once `make smoke` has passed on it.
 name: Release image
 
 on:
   push:
     branches: ['release/**']
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -41,13 +43,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # `release-accounts-login` follows the branch; `sha-<commit>` pins one build.
+      # `release-accounts-login` follows the branch, `0.2.0` names a version and
+      # `sha-<commit>` pins one build.
       - id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/jobingo
           tags: |
             type=ref,event=branch
+            type=semver,pattern={{version}}
             type=sha,format=long
       - uses: docker/build-push-action@v6
         with:

@@ -1,0 +1,52 @@
+# Changelog
+
+The hosted release's versions. Each is a `v*` tag on a `release/**` branch, published to
+`ghcr.io/<owner>/jobingo` as `<version>` and `sha-<commit>` (`docs/release.md`).
+
+## 0.2.0 — 2026-12-03
+
+From the first testers' remarks.
+
+### Added
+
+- **Offers dropped as files** on the Offres screen: `.txt`, `.md`, `.docx`, `.odt`, `.pdf`,
+  and `.doc` through antiword, marked experimental. The text lands in the paste field, for
+  the user to read before the extraction. The kind is read from the bytes, with size limits
+  and a zip bomb guard.
+- **Offers can be corrected and deleted.** A correction marks the offer's score stale; an
+  offer an application follows cannot be deleted.
+- **A reference letter** on « Mon CV »: `draft_letter` (prompt v5) takes its tone and form,
+  never its facts, and code refuses any passage copied from it.
+- **The user's own scoring criteria**, one to six, from presets per profile (development,
+  generalist, sales, care and social work, internship), each with a weight. `score_offer`
+  v3 rates them and leaves a criterion the offer says nothing about unrated: rank
+  correlation 0.953, against 0.948 for v1.
+- **Unsaved input is kept when the user changes screens**, in every form, and put back on
+  return with a way to go back to the saved version. It stays in the tab's memory only, and
+  is forgotten on logout.
+- **Keywords of several words**: in the form, keywords are bubbles that a comma closes; in
+  the text format, `#"gestion de projet"`. The objectives' lists (places, excluded keywords
+  and companies) are bubbles too.
+
+### Changed
+
+- The minimum salary filter accepts 0 €, for internships.
+
+### Fixed
+
+- In the CV form, long texts no longer run out of their cards: a long word widened the
+  page on a phone, long company names and roles were cut off, and on a tablet the card tabs
+  went past the cards.
+
+### Upgrading
+
+- Migrations 0024 to 0026 run at startup. 0026 turns the three fixed weights into criteria
+  (Mission, Stack technique, Culture, with their weights) and drops the old columns: back up
+  the database first, as it cannot be undone.
+- The image now installs antiword.
+
+## 0.1.0 — 2026-11-22
+
+The first private hosted release: accounts created from the command line, a password login
+with a session cookie, each account isolated, mail off with `MAIL_ENABLED=false`, cost caps
+shared by all accounts, the release image and its smoke test.

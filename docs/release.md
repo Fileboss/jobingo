@@ -55,6 +55,7 @@ Sign-up, password reset by mail, mail per account, phone layouts, a first-run to
 - [x] `deploy/compose.example.yml`: the app and Postgres, with no database port published and the app listening for the reverse proxy only. No GreenMail, Mailpit, Tika or Affinda.
 - [x] `deploy/.env.example`, every value commented, with no real domain or secret.
 - [x] CI builds the image and runs a smoke test against it.
+- [x] Versions: a `v*` tag on the release branch publishes the image under its version too (`0.2.0`), and `CHANGELOG.md` says what each version holds.
 
 ### 6. Usable by a non-developer
 

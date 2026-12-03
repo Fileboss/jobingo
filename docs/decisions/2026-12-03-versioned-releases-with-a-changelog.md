@@ -1,0 +1,21 @@
+---
+date: 2026-12-03
+status: active
+applies_when: Preparing a push of the release branch, publishing the hosted release's image, or naming what a release holds.
+---
+
+# Each release is a version tag with a changelog entry
+
+## Question
+
+How a push of the hosted release is named and described, beyond the branch and the commit.
+
+## Decision
+
+A release is a `vX.Y.Z` tag on the release branch, with an entry in `CHANGELOG.md` (English, grouped as Added, Changed, Fixed, and Upgrading when migrations or the image change). Pushing the tag publishes the image as `X.Y.Z` too, besides `release-accounts-login` and `sha-<commit>`. The workspace's `pyproject.toml` versions follow it. Claude prepares the commit and the tag; the user pushes, and Claude summarizes the changelog in French in the conversation.
+
+0.1.0 is the first release (2026-11-22, untagged); 0.2.0 is the first tag.
+
+## Why
+
+Not stated.
