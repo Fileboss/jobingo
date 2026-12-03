@@ -234,3 +234,40 @@ test('keywords are bubbles: a comma closes one, and one may hold several words',
 	await save(page).click();
 	await expect.poll(() => sent.at(-1)).toEqual(['Scrum', 'Conduite du changement']);
 });
+
+test('long texts wrap inside their cards, on a phone and on a wide screen', async ({ page }) => {
+	const api = new FakeCvApi();
+	api.store(fictionalCv);
+	const fields = api.document.fields;
+	fields.resume =
+		'Mon site : https://exemple.fr/un/chemin/tres/long/sans/aucune/espace/' + 'a'.repeat(60);
+	fields.experiences[0] = {
+		...fields.experiences[0],
+		company: 'Groupe Hospitalier Universitaire Nord-Ouest',
+		role: 'Responsable de la transformation numérique et de l’accompagnement au changement',
+		start: 'septembre 2019',
+		end: 'aujourd’hui',
+		tags: ['conduite du changement et accompagnement des équipes', 'x'.repeat(50)],
+		bullets: ['Pilotage ' + 'y'.repeat(150)]
+	};
+	await api.install(page);
+
+	for (const width of [360, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/cv');
+		await expect(resume(page)).toHaveValue(/exemple\.fr/);
+		const overflow = await page.evaluate(() => {
+			const found: string[] = [];
+			const page = document.documentElement;
+			if (page.scrollWidth > page.clientWidth) found.push(`page ${page.scrollWidth}px wide`);
+			for (const field of document.querySelectorAll<HTMLElement>('main textarea, main input')) {
+				if (field.scrollWidth > field.clientWidth + 1) found.push(field.ariaLabel ?? '?');
+			}
+			return found;
+		});
+		expect(overflow, `at ${width}px`).toEqual([]);
+	}
+	// A line break pasted in a one-line field becomes a space.
+	await page.getByRole('textbox', { name: 'Entreprise' }).fill('Nordlys\nOslo');
+	await expect(page.getByRole('textbox', { name: 'Entreprise' })).toHaveValue('Nordlys Oslo');
+});

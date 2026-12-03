@@ -10,7 +10,7 @@
 	aria-label={label}
 	{rows}
 	class={[
-		'field-sizing-content w-full resize-none border-0 bg-transparent ruled p-0 font-medium text-ink placeholder:text-ink-soft focus:ring-0',
+		'field-sizing-content w-full min-w-0 resize-none border-0 bg-transparent ruled p-0 font-medium wrap-anywhere text-ink placeholder:text-ink-soft focus:ring-0',
 		extra
 	]}
 	{...rest}></textarea>

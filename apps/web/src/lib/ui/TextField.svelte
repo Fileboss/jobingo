@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { HTMLInputAttributes } from 'svelte/elements';
+	import type { HTMLTextareaAttributes } from 'svelte/elements';
 
-	type Props = HTMLInputAttributes & {
+	type Props = HTMLTextareaAttributes & {
 		value: string;
 		label: string;
-		element?: HTMLInputElement;
+		element?: HTMLTextAreaElement;
 	};
 	let {
 		value = $bindable(),
@@ -13,16 +13,30 @@
 		class: extra,
 		...rest
 	}: Props = $props();
+
+	// One line of text that wraps instead of running out of its box: a long company name or
+	// role stays readable, and stays inside its card.
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key === 'Enter') event.preventDefault();
+	}
+
+	function oninput(event: Event & { currentTarget: HTMLTextAreaElement }) {
+		// A pasted line break would split the field in the text format: it becomes a space.
+		if (/[\r\n]/.test(event.currentTarget.value)) {
+			value = event.currentTarget.value.replace(/\s*[\r\n]+\s*/g, ' ');
+		}
+	}
 </script>
 
-<input
+<textarea
 	bind:this={element}
 	bind:value
+	{onkeydown}
+	{oninput}
 	aria-label={label}
-	type="text"
+	rows={1}
 	class={[
-		'w-full border-0 border-b border-transparent bg-transparent p-0 font-medium text-ink placeholder:text-ink-soft hover:border-ink/40 focus:border-transparent focus:ring-0',
+		'field-sizing-content w-full max-w-full min-w-0 resize-none border-0 border-b border-transparent bg-transparent p-0 font-medium wrap-anywhere text-ink placeholder:text-ink-soft hover:border-ink/40 focus:border-transparent focus:ring-0',
 		extra
 	]}
-	{...rest}
-/>
+	{...rest}></textarea>

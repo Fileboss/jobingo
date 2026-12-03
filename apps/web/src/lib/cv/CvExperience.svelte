@@ -18,7 +18,7 @@
 
 	let name = $derived(experience.structured ? experience.company : experience.title);
 	let heading = $derived(name.trim() || 'nouvelle expérience');
-	let titleField = $state<HTMLInputElement>();
+	let titleField = $state<HTMLTextAreaElement>();
 
 	$effect(() => {
 		if (autofocus) titleField?.focus();
@@ -44,7 +44,7 @@
 			/>
 			<TextField bind:value={experience.role} label="Poste de {heading}" placeholder="Poste" />
 			<!-- Each date is as wide as its text, so the dash sits right after the start. -->
-			<div class="flex items-baseline gap-2">
+			<div class="flex flex-wrap items-baseline gap-x-2">
 				<TextField
 					bind:value={experience.start}
 					label="Début de {heading}"
@@ -74,7 +74,7 @@
 		<TagInput
 			bind:value={experience.tags}
 			label="Mots-clés de {heading}"
-			placeholder="Mots-clés, séparés par une virgule"
+			placeholder="Mots-clés, avec des virgules"
 			class="text-[0.9375rem]"
 		/>
 		{#if flagged}

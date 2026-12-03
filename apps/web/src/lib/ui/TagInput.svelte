@@ -80,7 +80,7 @@
 <div class={['flex flex-wrap items-center gap-1.5', extra]}>
 	{#each bubbles as word, index (index)}
 		<span
-			class="inline-flex items-center gap-1 rounded-full border border-ink/30 bg-paper py-0.5 pr-1 pl-2.5 text-sm leading-tight font-semibold text-ink"
+			class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-ink/30 bg-paper py-0.5 pr-1 pl-2.5 text-sm leading-tight font-semibold wrap-anywhere text-ink"
 		>
 			{word}
 			<button
