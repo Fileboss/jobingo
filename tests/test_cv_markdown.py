@@ -143,3 +143,27 @@ def test_hash_signs_inside_a_sentence_are_not_tags():
     stored = normalize_cv(typed)
     bullet = next(i for i in parse_cv_markdown(stored).items if i.kind == "bullet")
     assert bullet.tags == [] and "C# et F#" in bullet.text
+
+
+MULTI = """## Expériences
+### Nordlys — Cheffe de projet — 2022 – 2026 #"gestion de projet" #agile
+- Pilotage du déploiement en 12 agences #"conduite du changement"
+"""
+
+
+def test_a_keyword_of_several_words_is_quoted_in_the_text_and_kept_whole():
+    stored = normalize_cv(MULTI)
+    items = _by_text(parse_cv_markdown(stored))
+    assert items["Nordlys — Cheffe de projet — 2022 – 2026"].tags == ["gestion de projet", "agile"]
+    assert items["Pilotage du déploiement en 12 agences"].tags == ["conduite du changement"]
+    assert 'tags="gestion de projet,agile"' in stored
+
+    clean = to_clean_view(stored)
+    assert '#"gestion de projet" #agile' in clean
+    assert normalize_cv(clean, stored) == stored  # the round trip changes nothing
+
+
+def test_a_hyphenated_keyword_stays_one_word():
+    stored = normalize_cv("## Expériences\n### Acme — Dev — 2020 #gestion-de-projet\n")
+    [item] = [i for i in parse_cv_markdown(stored).items if i.kind == "experience"]
+    assert item.tags == ["gestion-de-projet"]

@@ -26,17 +26,21 @@ import yaml
 from jobingo.domain.frontmatter import lenient_front_matter, split_front_matter
 from jobingo.domain.profile import (
     COMMENT_RE,
+    TAG_TOKEN,
     ProfileItem,
+    comment_tags,
     extract_comment,
     parse_comment,
     parse_cv_markdown,
     scan_cv_body,
     split_comment_tags,
+    tag_text,
 )
+from jobingo.domain.profile import typed_tags as read_typed_tags
 from jobingo.domain.text import fold
 
 _FRONT_RE = re.compile(r"\A---[ \t]*\n.*?\n---[ \t]*(?:\n|\Z)", re.S)
-TRAILING_TAGS_RE = re.compile(r"(?:\s+#[^\W\d_][\w.+-]*)+\s*$")
+TRAILING_TAGS_RE = re.compile(rf"(?:\s+{TAG_TOKEN})+\s*$")
 _SIMILARITY = 0.6
 _ID_PREFIX = {
     "formation": "edu",
@@ -87,7 +91,7 @@ def _entry(line: int, kind: str, prefix: str, raw_text: str, parent: "_Entry | N
     typed = TRAILING_TAGS_RE.search(text)
     typed_tags: list[str] = []
     if typed:
-        typed_tags = [word[1:] for word in typed.group(0).split()]
+        typed_tags = read_typed_tags(typed.group(0))
         text = text[: typed.start()].rstrip()
     tags = split_comment_tags(meta.get("tags"))
     tags += [tag for tag in typed_tags if tag not in tags]
@@ -172,8 +176,7 @@ def _fresh(entry: _Entry, used: set[str]) -> str:
 
 
 def _comment(entry: _Entry) -> str:
-    tags = f" tags={','.join(entry.tags)}" if entry.tags else ""
-    return f"<!-- id={entry.id}{tags} -->"
+    return f"<!-- id={entry.id}{comment_tags(entry.tags)} -->"
 
 
 def _retired_ids(metadata: dict[str, Any]) -> list[str]:
@@ -261,6 +264,6 @@ def to_clean_view(stored: str) -> str:
         meta = parse_comment(match.group(1)) if match else {}
         if match and "id" in meta:
             line = line[: match.start()].rstrip()
-            line += "".join(f" #{tag}" for tag in split_comment_tags(meta.get("tags")))
+            line += "".join(f" {tag_text(tag)}" for tag in split_comment_tags(meta.get("tags")))
         lines.append(line)
     return head + "\n".join(lines)

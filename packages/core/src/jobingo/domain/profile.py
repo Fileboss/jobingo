@@ -13,7 +13,13 @@ _NESTED_BULLET_RE = re.compile(r"^[ \t]+(?:[-*+]|\d+[.)])\s+(.*)$")
 # An experience written as a line in bold: `**Entreprise — Poste — dates**`.
 _BOLD_RE = re.compile(r"^\*\*(.+?)\*\*[ \t]*(<!--.*?-->)?[ \t]*$")
 COMMENT_RE = re.compile(r"<!--\s*(.*?)\s*-->\s*$")
-_KV_RE = re.compile(r"(\w+)=(\S+)")
+# A value is one word, or quoted when it holds spaces: `tags="gestion de projet,python"`.
+_KV_RE = re.compile(r'(\w+)=(?:"([^"]*)"|(\S+))')
+# A keyword typed at the end of a line: `#python`, or `#"gestion de projet"` for several words.
+SIMPLE_TAG = r"[^\W\d_][\w.+-]*"
+TAG_TOKEN = rf'#(?:"[^"\n]+"|{SIMPLE_TAG})'
+_SIMPLE_TAG_RE = re.compile(SIMPLE_TAG)
+_TYPED_TAG_RE = re.compile(r'#(?:"([^"\n]+)"|(\S+))')
 
 RESUME_SECTION = "Résumé"
 EXPERIENCES_SECTION = "Expériences"
@@ -101,7 +107,27 @@ class Profile(BaseModel):
 
 
 def parse_comment(comment: str) -> dict[str, str]:
-    return dict(_KV_RE.findall(comment))
+    return {key: quoted or plain for key, quoted, plain in _KV_RE.findall(comment)}
+
+
+def typed_tags(trailing: str) -> list[str]:
+    """The keywords of a line's trailing `#tag #"two words"`, spaces tidied."""
+    return [
+        " ".join((quoted or plain).split()) for quoted, plain in _TYPED_TAG_RE.findall(trailing)
+    ]
+
+
+def tag_text(tag: str) -> str:
+    """A keyword as the text mode writes it: quoted when it is more than one word."""
+    return f"#{tag}" if _SIMPLE_TAG_RE.fullmatch(tag) else f'#"{tag}"'
+
+
+def comment_tags(tags: list[str]) -> str:
+    """The `tags=` part of an id comment, quoted when a keyword holds a space."""
+    if not tags:
+        return ""
+    joined = ",".join(tags)
+    return f' tags="{joined}"' if " " in joined else f" tags={joined}"
 
 
 def split_comment_tags(value: str | None) -> list[str]:

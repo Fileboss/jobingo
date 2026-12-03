@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import RuledArea from '#lib/ui/RuledArea.svelte';
+	import TagInput from '#lib/ui/TagInput.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import type { ExperienceFields } from './editor.svelte.ts';
 
@@ -70,13 +71,11 @@
 				Détailler l’intitulé
 			</Button>
 		{/if}
-		<TextField
-			bind:value={
-				() => experience.tags.join(' '), (value) => (experience.tags = value.split(/\s+/))
-			}
+		<TagInput
+			bind:value={experience.tags}
 			label="Mots-clés de {heading}"
-			placeholder="Mots-clés"
-			class="text-[0.9375rem] opacity-80"
+			placeholder="Mots-clés, séparés par une virgule"
+			class="text-[0.9375rem]"
 		/>
 		{#if flagged}
 			<p class="w-fit bg-postit px-2 text-sm font-bold">À vérifier</p>
@@ -109,7 +108,7 @@
 			() => experience.bullets.join('\n'), (value) => (experience.bullets = value.split('\n'))
 		}
 		label="Réalisations de {heading}, une par ligne"
-		placeholder="Une réalisation par ligne, avec #mot-clé à la fin si besoin"
+		placeholder="Une réalisation par ligne, avec #mot-clé ou #&quot;plusieurs mots&quot; à la fin si besoin"
 		rows={3}
 	/>
 </article>

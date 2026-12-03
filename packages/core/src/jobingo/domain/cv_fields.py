@@ -48,9 +48,12 @@ from jobingo.domain.profile import (
     RESUME_SECTION,
     canonical_section,
     extract_comment,
+    tag_text,
+    typed_tags,
 )
 
-_TAG_WORD_RE = re.compile(r"[^\W\d_][\w.+-]*")
+# A keyword starts with a letter; it may be several words, one space apart.
+_TAG_WORD_RE = re.compile(r"[^\W\d_][\w.+'’-]*(?: [\w.+'’-]+)*")
 _TITLE_SEP_RE = re.compile(r"\s+—\s+")
 _DATES_SEP_RE = re.compile(r"\s+–\s+")
 _MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
@@ -137,12 +140,13 @@ def _one_line(value: str) -> str:
 
 
 def split_tags(words: list[str]) -> tuple[list[str], list[str]]:
-    """(keywords, rejected words) of keywords typed with or without ``#``."""
+    """(keywords, rejected words) of keywords typed with or without ``#``. A comma
+    separates keywords; a keyword may hold spaces, as in `gestion de projet`."""
     good: list[str] = []
     bad: list[str] = []
     for value in words:
-        for word in re.split(r"[\s,]+", value.strip()):
-            word = word.lstrip("#")
+        for word in value.split(","):
+            word = " ".join(word.strip().lstrip("#").strip('"').split())
             if not word:
                 continue
             if _TAG_WORD_RE.fullmatch(word):
@@ -210,7 +214,7 @@ def _fill_experiences(lines: list[str]) -> list[ExperienceFields] | None:
             tags = TRAILING_TAGS_RE.search(title)
             tag_words: list[str] = []
             if tags:
-                tag_words = [word[1:] for word in tags.group(0).split()]
+                tag_words = typed_tags(tags.group(0))
                 title = title[: tags.start()].rstrip()
             experience = _decompose(title)
             experience.tags = tag_words
@@ -351,7 +355,7 @@ def _section_blocks(fields: CvFields) -> dict[str, str]:
             continue
         words = split_tags(experience.tags)[0]
         title = experience.full_title() or UNTITLED_EXPERIENCE
-        block = "### " + title + "".join(f" #{word}" for word in words)
+        block = "### " + title + "".join(f" {tag_text(word)}" for word in words)
         bullets = _bullet_block(experience.bullets)
         if bullets:
             block += "\n\n" + bullets

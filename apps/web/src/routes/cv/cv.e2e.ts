@@ -203,3 +203,34 @@ test('a reference letter is kept for the tone, and refused with contact details'
 	// The CV's own save is untouched by the letter's.
 	await expect(save(page)).toBeDisabled();
 });
+
+test('keywords are bubbles: a comma closes one, and one may hold several words', async ({
+	page
+}) => {
+	await open(page);
+	const sent: string[][] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'PUT' && request.url().endsWith('/api/cv/fr'))
+			sent.push(request.postDataJSON().draft.fields.experiences[0].tags);
+	});
+	const keywords = page.getByRole('textbox', { name: /^Mots-clés de/ });
+
+	await keywords.pressSequentially('Gestion de projet, Agile,');
+	await expect(
+		page.getByRole('button', { name: 'Retirer le mot-clé : Gestion de projet' })
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Retirer le mot-clé : Agile' })).toBeVisible();
+	await expect(keywords).toHaveValue('');
+
+	// Backspace in an empty field brings the last bubble back, to correct it.
+	await keywords.press('Backspace');
+	await expect(keywords).toHaveValue('Agile');
+	await keywords.fill('');
+	await keywords.pressSequentially('Scrum');
+	await page.getByRole('button', { name: 'Retirer le mot-clé : Gestion de projet' }).click();
+
+	// What is still being typed is saved too.
+	await keywords.pressSequentially(', Conduite du changement');
+	await save(page).click();
+	await expect.poll(() => sent.at(-1)).toEqual(['Scrum', 'Conduite du changement']);
+});

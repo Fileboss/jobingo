@@ -60,7 +60,8 @@ test('unsaved input stays as it was when the user changes screens', async ({ pag
 	await go(page, 'Identité').click();
 	await expect(page.getByLabel('Nom complet')).toHaveValue(fictionalIdentity.name);
 	await go(page, 'Objectifs').click();
-	await expect(page.getByLabel('Lieux')).toHaveValue('Nantes');
+	// What was being typed comes back as a bubble.
+	await expect(page.getByRole('button', { name: 'Retirer le lieu : Nantes' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
 	await go(page, 'Offres').click();
 	await expect(page.getByRole('textbox', { name: 'Texte des offres' })).toHaveValue(

@@ -1,5 +1,11 @@
 from jobingo.domain.cv_diagnostics import diagnose_cv, diagnose_fields
-from jobingo.domain.cv_fields import UNTITLED_EXPERIENCE, CvFields, ExperienceFields
+from jobingo.domain.cv_fields import (
+    UNTITLED_EXPERIENCE,
+    CvFields,
+    ExperienceFields,
+    fields_to_markdown,
+    parse_fields,
+)
 
 
 def _codes(text: str) -> list[tuple[int, str]]:
@@ -73,3 +79,15 @@ def test_a_keyword_the_form_cannot_write_is_flagged_without_a_line():
     found = diagnose_fields(fields)
     assert [(d.line_no, d.code, d.section) for d in found] == [(0, "invalid_tag", "Expériences")]
     assert "3d" in found[0].message
+
+
+def test_the_form_sends_keywords_of_several_words_and_writes_them_quoted():
+    fields = CvFields(
+        experiences=[
+            ExperienceFields(company="A", role="B", tags=["Gestion  de projet", "agile", '"Scrum"'])
+        ]
+    )
+    assert diagnose_fields(fields) == []
+    text = fields_to_markdown(fields)
+    assert '#"Gestion de projet" #agile #Scrum' in text
+    assert parse_fields(text).experiences[0].tags == ["Gestion de projet", "agile", "Scrum"]

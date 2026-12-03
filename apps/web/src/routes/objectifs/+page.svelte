@@ -8,6 +8,7 @@
 	import { remoteLabels } from '#lib/offers/format.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import TagInput from '#lib/ui/TagInput.svelte';
 	import Tick from '#lib/ui/Tick.svelte';
 	import TrashIcon from '#lib/ui/TrashIcon.svelte';
 	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
@@ -28,11 +29,11 @@
 
 	let contracts = $state<Contract[]>([]);
 	let remote = $state<Remote[]>([]);
-	let locations = $state('');
+	let locations = $state<string[]>([]);
 	// A number field binds a number, or null when empty.
 	let salary = $state<number | null>(null);
-	let keywords = $state('');
-	let companies = $state('');
+	let keywords = $state<string[]>([]);
+	let companies = $state<string[]>([]);
 	let criteria = $state<Criterion[]>([]);
 	let preferences = $state('');
 	let savedKey = $state('');
@@ -54,11 +55,7 @@
 		}
 	});
 
-	const list = (text: string) =>
-		text
-			.split(',')
-			.map((term) => term.trim())
-			.filter(Boolean);
+	const list = (terms: string[]) => terms.map((term) => term.trim()).filter(Boolean);
 
 	function body() {
 		return {
@@ -84,10 +81,10 @@
 		const filters = data.objectives.hard_filters;
 		contracts = [...(filters.contracts ?? [])];
 		remote = [...(filters.remote ?? [])];
-		locations = (filters.locations ?? []).join(', ');
+		locations = [...(filters.locations ?? [])];
 		salary = filters.salary_min_eur ?? null;
-		keywords = (filters.excluded_keywords ?? []).join(', ');
-		companies = (filters.excluded_companies ?? []).join(', ');
+		keywords = [...(filters.excluded_keywords ?? [])];
+		companies = [...(filters.excluded_companies ?? [])];
 		criteria = (data.objectives.criteria ?? []).map((c) => ({ ...c }));
 		preferences = data.objectives.preferences ?? '';
 		savedKey = JSON.stringify(body());
@@ -207,17 +204,19 @@
 								{/each}
 							</div>
 						</fieldset>
-						<label class="grid gap-1">
-							<span class="font-bold">Lieux</span>
-							<input
+						<div class="grid content-start gap-1">
+							<span class="font-bold" aria-hidden="true">Lieux</span>
+							<TagInput
 								bind:value={locations}
+								label="Lieux"
+								item="le lieu"
 								placeholder="Lyon, Villeurbanne"
-								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
 							<span class="text-sm text-ink-soft"
-								>Séparés par des virgules. « Lyon » garde « Lyon 3e ».</span
+								>Une virgule sépare deux lieux. « Lyon » garde « Lyon 3e ».</span
 							>
-						</label>
+						</div>
 						<label class="grid gap-1">
 							<span class="font-bold">Salaire minimum</span>
 							<input
@@ -234,22 +233,28 @@
 								compris ; vide, rien n’est filtré.</span
 							>
 						</label>
-						<label class="grid gap-1">
-							<span class="font-bold">Mots-clés exclus</span>
-							<input
+						<div class="grid content-start gap-1">
+							<span class="font-bold" aria-hidden="true">Mots-clés exclus</span>
+							<TagInput
 								bind:value={keywords}
-								placeholder="régie, ESN"
-								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+								label="Mots-clés exclus"
+								placeholder="régie, ESN, centre d’appels"
+								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
-							<span class="text-sm text-ink-soft">Cherchés dans l’intitulé et l’annonce.</span>
-						</label>
-						<label class="grid gap-1">
-							<span class="font-bold">Entreprises exclues</span>
-							<input
+							<span class="text-sm text-ink-soft"
+								>Cherchés dans l’intitulé et l’annonce. Une virgule sépare deux mots-clés, qui
+								peuvent avoir plusieurs mots.</span
+							>
+						</div>
+						<div class="grid content-start gap-1">
+							<span class="font-bold" aria-hidden="true">Entreprises exclues</span>
+							<TagInput
 								bind:value={companies}
-								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+								label="Entreprises exclues"
+								item="l’entreprise"
+								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
-						</label>
+						</div>
 					</div>
 				</BristolCard>
 
