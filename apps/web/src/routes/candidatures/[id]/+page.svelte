@@ -20,6 +20,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import TrashIcon from '#lib/ui/TrashIcon.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { composerKey, has, Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	const EVENT_TYPES = Object.keys(eventLabels) as EventType[];
 
@@ -61,16 +63,38 @@
 	let drafts = $state.raw<{ id: number; created_at: string }[]>([]);
 	let adapting = $state(false);
 	let cvFailure = $state<string | null>(null);
-	let writing_to = $state(false);
+	// A message left unsaved reopens, as the user left it.
+	let writing_to = $state(has(composerKey(Number(page.params.id), null)));
 	let writing = $state(false);
 	let letterFailure = $state<string | null>(null);
 
-	function adopt(data: ApplicationView) {
-		application = data;
+	// Three forms, each kept unsaved on its own: saving one never resets another.
+	const unsavedEvent = new Unsaved({
+		key: `candidature:${page.params.id}:evenement`,
+		read: () => ({ kind, day, note }),
+		write: (kept) => ({ kind, day, note } = kept)
+	});
+	unsavedEvent.loaded();
+	const unsavedNotes = new Unsaved({
+		key: `candidature:${page.params.id}:notes`,
+		read: () => notes,
+		write: (kept) => (notes = kept)
+	});
+	const unsavedContact = new Unsaved({
+		key: `candidature:${page.params.id}:contact`,
+		read: () => ({ contactName, contactEmail, contactPhone }),
+		write: (kept) => ({ contactName, contactEmail, contactPhone } = kept)
+	});
+
+	function fillContact(data: ApplicationView) {
 		contactName = data.contact.name ?? '';
 		contactEmail = data.contact.email ?? '';
 		contactPhone = data.contact.phone ?? '';
-		notes = data.company_notes;
+	}
+
+	/** The application as the server returned it. The form fields are filled once, on load. */
+	function adopt(data: ApplicationView) {
+		application = data;
 	}
 
 	async function load() {
@@ -84,6 +108,10 @@
 			}
 			if (!data) throw new Error('no application');
 			adopt(data);
+			fillContact(data);
+			notes = data.company_notes;
+			unsavedContact.loaded();
+			unsavedNotes.loaded();
 			phase = 'ready';
 		} catch {
 			phase = 'unavailable';
@@ -143,6 +171,7 @@
 			}
 			adopt(data);
 			note = '';
+			unsavedEvent.saved();
 		} catch {
 			failure = 'Le serveur ne répond pas. Réessayez.';
 		}
@@ -168,16 +197,20 @@
 			return;
 		}
 		adopt(data);
+		fillContact(data);
+		unsavedContact.saved();
 		contactSaved = true;
 	}
 
 	async function saveNotes(event: SubmitEvent) {
 		event.preventDefault();
 		notesSaved = false;
+		const sent = notes;
 		const { response } = await api.PUT('/api/applications/{application_id}/company-notes', {
 			params: { path: { application_id: id } },
-			body: { notes }
+			body: { notes: sent }
 		});
+		if (response.ok) unsavedNotes.saved(sent);
 		notesSaved = response.ok;
 	}
 
@@ -344,6 +377,9 @@
 					class="mb-5 grid gap-3 bg-paper px-4 py-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
 					onsubmit={addEvent}
 				>
+					{#if unsavedEvent.restored && unsavedEvent.dirty}
+						<RestoredNotice class="sm:col-span-2" blank ondiscard={() => unsavedEvent.discard()} />
+					{/if}
 					<label class="grid gap-1">
 						<span class="text-sm font-bold">Événement</span>
 						<select
@@ -531,6 +567,9 @@
 
 				<BristolCard title="Notes sur l’entreprise" colour="lilac">
 					<form class="grid gap-2" onsubmit={saveNotes}>
+						{#if unsavedNotes.restored && unsavedNotes.dirty}
+							<RestoredNotice ondiscard={() => unsavedNotes.discard()} />
+						{/if}
 						<label class="grid gap-1">
 							<span class="sr-only">Notes sur l’entreprise</span>
 							<textarea
@@ -552,6 +591,9 @@
 
 				<BristolCard title="Contact" colour="blue">
 					<form class="grid gap-3" onsubmit={saveContact}>
+						{#if unsavedContact.restored && unsavedContact.dirty}
+							<RestoredNotice ondiscard={() => unsavedContact.discard()} />
+						{/if}
 						<label class="grid gap-1">
 							<span class="text-sm font-bold">Nom</span>
 							<input

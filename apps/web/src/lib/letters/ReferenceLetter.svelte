@@ -4,6 +4,8 @@
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	const MAX_CHARS = 8000;
 
@@ -16,6 +18,11 @@
 	let saved = $state(false);
 
 	let dirty = $derived(text.trim() !== stored);
+	const unsaved = new Unsaved({
+		key: 'lettre-reference',
+		read: () => text,
+		write: (kept) => (text = kept)
+	});
 
 	async function load() {
 		try {
@@ -23,6 +30,7 @@
 			if (!data) throw new Error('no letter example');
 			stored = text = data.text;
 			updatedAt = data.updated_at ?? null;
+			unsaved.loaded();
 			phase = 'ready';
 		} catch {
 			phase = 'unavailable';
@@ -44,6 +52,7 @@
 			}
 			stored = text = data.text;
 			updatedAt = data.updated_at ?? null;
+			unsaved.saved();
 			saved = true;
 		} catch {
 			failure = 'Le serveur ne répond pas. Votre texte est gardé : réessayez.';
@@ -72,6 +81,9 @@
 			<Button variant="quiet" onclick={load}>Réessayer</Button>
 		</div>
 	{:else}
+		{#if unsaved.restored && unsaved.dirty}
+			<RestoredNotice class="mb-3" ondiscard={() => unsaved.discard()} />
+		{/if}
 		<label class="grid gap-1">
 			<span class="sr-only">Texte de la lettre de référence</span>
 			<textarea

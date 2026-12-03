@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { IdentityEditor, identityFields } from '#lib/identity/editor.svelte.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
 
 	const editor = new IdentityEditor();
 	let picker = $state<HTMLInputElement>();
@@ -10,6 +11,7 @@
 	onMount(() => {
 		editor.load();
 	});
+	onDestroy(() => editor.leave());
 
 	let status = $derived.by(() => {
 		if (editor.busy === 'save') return 'Enregistrement…';
@@ -59,6 +61,9 @@
 				<Button onclick={() => editor.load()}>Réessayer</Button>
 			</div>
 		{:else}
+			{#if editor.restored && editor.dirty}
+				<RestoredNotice class="mb-6" ondiscard={() => editor.discard()} />
+			{/if}
 			{#if editor.failure}
 				<p role="alert" class="mb-6 bg-alert px-5 py-3 font-bold text-white">{editor.failure}</p>
 			{/if}

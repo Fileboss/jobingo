@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import CvConflict from '#lib/cv/CvConflict.svelte';
 	import CvDiagnostics from '#lib/cv/CvDiagnostics.svelte';
 	import CvEmpty from '#lib/cv/CvEmpty.svelte';
@@ -11,6 +11,7 @@
 	import { cardOfSection } from '#lib/cv/sections.ts';
 	import ReferenceLetter from '#lib/letters/ReferenceLetter.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
 
 	const editor = new CvEditor();
 	const modes: { key: CvMode; label: string }[] = [
@@ -22,6 +23,7 @@
 	onMount(() => {
 		editor.load();
 	});
+	onDestroy(() => editor.leave());
 
 	// Live diagnostics: any edit asks the server again, shortly after.
 	let lastKey: string | null = null;
@@ -129,6 +131,11 @@
 						ontake={() => editor.takeStored()}
 						onoverwrite={() => editor.overwrite()}
 					/>
+				</div>
+			{/if}
+			{#if editor.restored && editor.dirty}
+				<div class="mb-6 xl:col-span-full">
+					<RestoredNotice ondiscard={() => editor.discard()} />
 				</div>
 			{/if}
 			{#if editor.rejected.length}

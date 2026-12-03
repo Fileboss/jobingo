@@ -248,3 +248,26 @@ test('an offer is deleted from its page, unless an application follows it', asyn
 	await expect(page).toHaveURL('/offres');
 	expect(api.deleted).toEqual([1]);
 });
+
+test('a correction left unsaved reopens as it was, and a cancelled one does not', async ({
+	page
+}) => {
+	await open(page, '/offres/1');
+	await page.getByRole('button', { name: 'Corriger l’offre' }).click();
+	const form = page.getByRole('form', { name: 'Corriger l’offre' });
+	await form.getByLabel('Salaire minimum').fill('48000');
+
+	await page.getByRole('link', { name: 'Offres', exact: true }).click();
+	await expect(page).toHaveURL(/\/offres$/);
+	await page.goBack();
+	await expect(form.getByLabel('Salaire minimum')).toHaveValue('48000');
+	await expect(form.getByText('Votre saisie non enregistrée a été gardée.')).toBeVisible();
+
+	await form.getByRole('button', { name: 'Annuler' }).click();
+	await expect(form).toHaveCount(0);
+	await page.getByRole('link', { name: 'Offres', exact: true }).click();
+	await expect(page).toHaveURL(/\/offres$/);
+	await page.goBack();
+	await expect(page.getByRole('button', { name: 'Corriger l’offre' })).toBeVisible();
+	await expect(form).toHaveCount(0);
+});

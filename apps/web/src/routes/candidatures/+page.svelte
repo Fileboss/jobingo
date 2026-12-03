@@ -30,12 +30,20 @@
 	import Stars from '#lib/ui/Stars.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	let applications = $state.raw<ApplicationSummary[] | null>(null);
 	let unavailable = $state(false);
 	let title = $state('');
 	let company = $state('');
 	let failure = $state<string | null>(null);
+	const unsaved = new Unsaved({
+		key: 'candidatures:spontanee',
+		read: () => ({ title, company }),
+		write: (kept) => ({ title, company } = kept)
+	});
+	unsaved.loaded();
 
 	async function load() {
 		try {
@@ -61,6 +69,7 @@
 				failure = 'Cette candidature est refusée.';
 				return;
 			}
+			unsaved.saved();
 			await goto(resolve('/candidatures/[id]', { id: String(data.id) }));
 		} catch {
 			failure = 'Le serveur ne répond pas. Réessayez.';
@@ -272,6 +281,9 @@
 
 		<BristolCard title="Candidature spontanée" colour="yellow">
 			<form class="grid gap-3" onsubmit={create}>
+				{#if unsaved.restored && unsaved.dirty}
+					<RestoredNotice blank ondiscard={() => unsaved.discard()} />
+				{/if}
 				<p class="text-sm">
 					Sans offre : une candidature spontanée, ou une recommandation. Les autres naissent d’une
 					<a href={resolve('/offres')} class="font-bold text-ink">offre</a>.

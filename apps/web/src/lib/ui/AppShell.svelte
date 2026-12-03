@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { account } from '#lib/account/account.svelte.ts';
 	import { api } from '#lib/api/client.ts';
+	import { forgetAll } from '#lib/unsaved/unsaved.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -30,7 +31,12 @@
 		} finally {
 			account.clear();
 			// Even if the server did not answer: the screen leaves the account's data.
-			await goto(resolve('/connexion'), { replaceState: true });
+			try {
+				await goto(resolve('/connexion'), { replaceState: true });
+			} finally {
+				// Once the screen has gone, since leaving it keeps what it held.
+				forgetAll();
+			}
 		}
 	}
 </script>

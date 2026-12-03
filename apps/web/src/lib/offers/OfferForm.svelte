@@ -2,6 +2,8 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api/client.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { correctionKey, Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 	import { remoteLabels, type ScoredOffer } from './format.ts';
 
 	type Props = {
@@ -25,6 +27,30 @@
 	let salaryMax = $state<number | null>(initial.salary_max ?? null);
 	let url = $state(initial.url ?? '');
 	let description = $state(initial.description_md);
+
+	const unsaved = new Unsaved({
+		key: correctionKey(initial.id),
+		read: () => ({
+			title,
+			company,
+			places,
+			contract,
+			remote,
+			salaryMin,
+			salaryMax,
+			url,
+			description
+		}),
+		write: (kept) => {
+			({ title, company, places, contract, remote, salaryMin, salaryMax, url, description } = kept);
+		}
+	});
+	unsaved.loaded();
+
+	function cancel() {
+		unsaved.abandon();
+		oncancel();
+	}
 
 	let saving = $state(false);
 	let failure = $state<string | null>(null);
@@ -67,6 +93,7 @@
 				}
 			});
 			if (data) {
+				unsaved.saved();
 				onsaved(data);
 				return;
 			}
@@ -96,6 +123,10 @@
 			les champs vides. La note devient périmée : notez à nouveau l’offre une fois corrigée.
 		</p>
 	</div>
+
+	{#if unsaved.restored && unsaved.dirty}
+		<RestoredNotice ondiscard={() => unsaved.discard()} />
+	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-2">
 		<label class="grid gap-1">
@@ -177,6 +208,6 @@
 		<Button type="submit" disabled={saving || problem !== null}>
 			{saving ? 'Enregistrement…' : 'Enregistrer la correction'}
 		</Button>
-		<Button variant="quiet" onclick={oncancel} disabled={saving}>Annuler</Button>
+		<Button variant="quiet" onclick={cancel} disabled={saving}>Annuler</Button>
 	</div>
 </form>

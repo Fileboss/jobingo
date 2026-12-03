@@ -10,6 +10,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Tick from '#lib/ui/Tick.svelte';
 	import TrashIcon from '#lib/ui/TrashIcon.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type Schemas = components['schemas'];
 	type ObjectivesView = Schemas['ObjectivesView'];
@@ -34,6 +36,23 @@
 	let criteria = $state<Criterion[]>([]);
 	let preferences = $state('');
 	let savedKey = $state('');
+
+	const unsaved = new Unsaved({
+		key: 'objectifs',
+		read: () => ({
+			contracts,
+			remote,
+			locations,
+			salary,
+			keywords,
+			companies,
+			criteria,
+			preferences
+		}),
+		write: (kept) => {
+			({ contracts, remote, locations, salary, keywords, companies, criteria, preferences } = kept);
+		}
+	});
 
 	const list = (text: string) =>
 		text
@@ -79,6 +98,7 @@
 			const { data } = await api.GET('/api/objectives');
 			if (!data) throw new Error('no objectives');
 			adopt(data);
+			unsaved.loaded();
 			phase = 'ready';
 		} catch {
 			phase = 'unavailable';
@@ -98,6 +118,7 @@
 				return;
 			}
 			adopt(data);
+			unsaved.saved();
 		} catch {
 			failure = 'Le serveur ne répond pas. Vos réglages sont gardés : réessayez.';
 		} finally {
@@ -154,6 +175,9 @@
 	{:else}
 		<div class="grid gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_28rem]">
 			<form class="grid gap-6" onsubmit={save}>
+				{#if unsaved.restored && unsaved.dirty}
+					<RestoredNotice ondiscard={() => unsaved.discard()} />
+				{/if}
 				<BristolCard title="Filtres éliminatoires" colour="salmon" tab={0}>
 					<p class="mb-4 text-sm">
 						Une offre est écartée seulement si elle indique une valeur qui ne passe pas. Si elle ne

@@ -28,6 +28,8 @@
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import TrashIcon from '#lib/ui/TrashIcon.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type Standing = ReturnType<typeof standing>;
 	const STATUS: Record<Standing, { label: string; colour: string }> = {
@@ -47,6 +49,12 @@
 	let failure = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let fresh = $state<Set<number>>(new Set());
+	const unsaved = new Unsaved({
+		key: 'offres:coller',
+		read: () => text,
+		write: (kept) => (text = kept)
+	});
+	unsaved.loaded();
 
 	async function load() {
 		try {
@@ -201,6 +209,7 @@
 				failure = `Offres gardées, mais ${data.unscored_ids.length} non notée${data.unscored_ids.length > 1 ? 's' : ''} : ${data.scoring_error}. Réessayez depuis la liste.`;
 			fresh = new Set(data.offers.map((offer) => offer.id));
 			text = '';
+			unsaved.saved();
 			await load();
 		} catch {
 			failure = 'Le serveur ne répond pas. Le texte est gardé : réessayez.';
@@ -223,6 +232,9 @@
 
 	<BristolCard title="Coller des offres" colour="green">
 		<form class="grid gap-3" onsubmit={intake}>
+			{#if unsaved.restored && unsaved.dirty}
+				<RestoredNotice blank ondiscard={() => unsaved.discard()} />
+			{/if}
 			<label class="grid gap-1">
 				<span class="sr-only">Texte des offres</span>
 				<textarea

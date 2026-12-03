@@ -5,6 +5,7 @@
 	import { api, returnPath } from '#lib/api/client.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import { loggedInAs } from '#lib/unsaved/unsaved.svelte.ts';
 
 	let username = $state('');
 	let password = $state('');
@@ -18,6 +19,8 @@
 		try {
 			const { data, error } = await api.POST('/api/session', { body: { username, password } });
 			if (data) {
+				// Back after an expired session: the same account finds what it had typed.
+				loggedInAs(username.trim());
 				// Logged in: a return the router refuses still lands somewhere, not on an error.
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- returnPath keeps to this app's paths
 				await goto(returnPath(page.url.searchParams.get('suite')), { replaceState: true }).catch(

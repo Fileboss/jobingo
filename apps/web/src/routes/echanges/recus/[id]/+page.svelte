@@ -17,6 +17,7 @@
 	import ScoreBadge from '#lib/offers/ScoreBadge.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import { composerKey, has } from '#lib/unsaved/unsaved.svelte.ts';
 
 	let id = $derived(Number(page.params.id));
 	let message = $state.raw<Message | null>(null);
@@ -52,6 +53,8 @@
 			if (!data) throw new Error('no message');
 			message = data;
 			chosen = data.application_id;
+			// A reply left unsaved reopens, as the user left it.
+			if (has(composerKey(null, data.id))) void startReply();
 			if (data.kind === 'message') {
 				const listed = await api.GET('/api/applications');
 				applications = listed.data ?? [];

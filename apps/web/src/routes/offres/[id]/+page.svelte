@@ -10,6 +10,7 @@
 	import OfferForm from '#lib/offers/OfferForm.svelte';
 	import ScoreCard from '#lib/offers/ScoreCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import { correctionKey, has } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type OfferPage = components['schemas']['ScoredOffer'];
 
@@ -71,7 +72,8 @@
 		}
 	}
 
-	let editing = $state(false);
+	// A correction left unsaved reopens, as the user left it.
+	let editing = $state(has(correctionKey(Number(page.params.id))));
 	let confirming = $state(false);
 	let deleteFailure = $state<string | null>(null);
 

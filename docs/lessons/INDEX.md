@@ -12,3 +12,4 @@ Bugs the user reported and corrections of how Claude worked. Don't repeat them. 
 - [The CV page has two areas: fit each with its own content](2026-11-12-the-page-has-two-areas.md): when measuring, fitting or filling the CV page, or reading page counts or missing items
 - [A new rule on what goes on the page retires the caps that contradict it](2026-11-12-a-new-rule-retires-old-caps.md): when changing how much of the CV goes on the page, or settling a rule about what a CV must show, while older limits still apply
 - [CI runs every server the tests reach, and a red CI is fixed](2026-11-13-ci-runs-what-the-tests-reach.md): when adding a server the tests reach or a CI check, or before reporting work as done while CI is red
+- [A form keeps its unsaved input through `Unsaved`](2026-12-03-changing-screens-lost-unsaved-input.md): when adding or changing a form in the client, or a component that holds input the user has not saved
