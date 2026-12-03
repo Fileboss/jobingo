@@ -1,10 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from jobingo.domain.offers import IntakeResult, OfferDecision, OfferIntake
+from jobingo.domain.offers import IntakeResult, OfferDecision, OfferEdit, OfferIntake
 from jobingo.domain.scoring import ScoredOffer, ScoringRun
 from jobingo.services import applications, offer_intake, offers, scoring
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
@@ -123,3 +123,44 @@ def decide_on_offer(
     if not scoring.set_decision(conn, user.id, offer_id, body.decision):
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     return _scored(conn, user.id, offer_id)
+
+
+@router.put(
+    "/{offer_id}",
+    response_model=ScoredOffer,
+    responses={
+        404: {"description": "No such offer"},
+        409: {"model": Refused, "description": "Another offer has the same key"},
+    },
+)
+def edit_offer(
+    offer_id: int, body: Annotated[OfferEdit, Body()], user: CurrentUser, conn: DbConn
+) -> ScoredOffer | JSONResponse:
+    """The user's correction of what the extraction read. The score becomes stale and
+    is not redone: scoring again is the user's click."""
+    try:
+        edited = offers.edit_offer(conn, user.id, offer_id, body)
+    except offers.OfferConflictError as error:
+        return refused(409, str(error))
+    if edited is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return _scored(conn, user.id, offer_id)
+
+
+@router.delete(
+    "/{offer_id}",
+    status_code=204,
+    responses={
+        404: {"description": "No such offer"},
+        409: {"model": Refused, "description": "An application follows the offer"},
+    },
+)
+def delete_offer(offer_id: int, user: CurrentUser, conn: DbConn) -> Response:
+    """Erased with its scores. An offer an application follows is refused."""
+    try:
+        deleted = offers.delete_offer(conn, user.id, offer_id)
+    except offers.OfferConflictError as error:
+        return refused(409, str(error))
+    if not deleted:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return Response(status_code=204)

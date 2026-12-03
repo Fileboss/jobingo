@@ -18,6 +18,7 @@
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import TrashIcon from '#lib/ui/TrashIcon.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
 
 	const EVENT_TYPES = Object.keys(eventLabels) as EventType[];
@@ -272,16 +273,7 @@
 				title="Supprimer"
 				class="grid w-9 shrink-0 cursor-pointer place-items-center rounded-sm text-ink-soft hover:bg-paper hover:text-alert"
 			>
-				<svg viewBox="0 0 16 16" class="size-4" aria-hidden="true">
-					<path
-						d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<TrashIcon />
 			</button>
 		{/if}
 	</li>

@@ -50,3 +50,21 @@ def unsourced_proper_nouns(text: str, source: str) -> list[str]:
 
 def count_words(text: str) -> int:
     return len(_WORD_RE.findall(text))
+
+
+def copied_run(text: str, reference: str, length: int = 8) -> str | None:
+    """The first run of `length` consecutive words that `text` takes from `reference`,
+    whatever their case or accents, or None."""
+    reference_words = [fold(word) for word in _WORD_RE.findall(reference)]
+    runs = {
+        tuple(reference_words[start : start + length])
+        for start in range(len(reference_words) - length + 1)
+    }
+    if not runs:
+        return None
+    words = _WORD_RE.findall(text)
+    folded = [fold(word) for word in words]
+    for start in range(len(words) - length + 1):
+        if tuple(folded[start : start + length]) in runs:
+            return " ".join(words[start : start + length])
+    return None

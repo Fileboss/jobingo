@@ -7,6 +7,7 @@
 	import type { components } from '#lib/api/schema.d.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import { remoteLabels, salaryLabel } from '#lib/offers/format.ts';
+	import OfferForm from '#lib/offers/OfferForm.svelte';
 	import ScoreCard from '#lib/offers/ScoreCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
 
@@ -70,6 +71,27 @@
 		}
 	}
 
+	let editing = $state(false);
+	let confirming = $state(false);
+	let deleteFailure = $state<string | null>(null);
+
+	async function remove() {
+		deleteFailure = null;
+		try {
+			const { error, response } = await api.DELETE('/api/offers/{offer_id}', {
+				params: { path: { offer_id: id } }
+			});
+			if (response.ok || response.status === 404) {
+				await goto(resolve('/offres'));
+				return;
+			}
+			deleteFailure =
+				error && 'message' in error ? String(error.message) : 'La suppression a échoué.';
+		} catch {
+			deleteFailure = 'Le serveur ne répond pas. Réessayez.';
+		}
+	}
+
 	let applying = $state(false);
 
 	async function apply() {
@@ -102,17 +124,57 @@
 			<Button onclick={load}>Réessayer</Button>
 		</div>
 	{:else if offer}
-		<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">{offer.title}</h1>
-		<p class="text-xl font-bold text-ink-soft">{offer.company_name || 'Entreprise non nommée'}</p>
-
-		<dl class="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 bg-paper px-5 py-4 sm:grid-cols-4">
-			{#each [['Lieu', offer.locations.join(', ') || '—'], ['Contrat', offer.contract || '—'], ['Télétravail', remoteLabels[offer.remote]], ['Salaire', salaryLabel(offer)]] as [label, value] (label)}
-				<div>
-					<dt class="text-sm font-bold text-ink-soft">{label}</dt>
-					<dd class="font-extrabold text-ink">{value}</dd>
+		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+			<div class="min-w-0">
+				<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">{offer.title}</h1>
+				<p class="text-xl font-bold text-ink-soft">
+					{offer.company_name || 'Entreprise non nommée'}
+				</p>
+			</div>
+			{#if !editing}
+				<div class="flex flex-wrap items-center gap-1 pt-2">
+					{#if confirming}
+						<span class="font-bold text-ink">Supprimer l’offre et ses notes ? C’est définitif.</span
+						>
+						<Button variant="quiet" onclick={remove}>Supprimer</Button>
+						<Button variant="quiet" onclick={() => (confirming = false)}>Annuler</Button>
+					{:else}
+						<Button variant="quiet" onclick={() => (editing = true)}>Corriger l’offre</Button>
+						<Button
+							variant="quiet"
+							disabled={offer.application_id != null}
+							title={offer.application_id != null
+								? 'Une candidature suit cette offre : supprimez d’abord la candidature.'
+								: undefined}
+							onclick={() => (confirming = true)}>Supprimer</Button
+						>
+					{/if}
 				</div>
-			{/each}
-		</dl>
+			{/if}
+		</div>
+		{#if deleteFailure}
+			<p role="alert" class="mt-3 bg-alert px-4 py-2 font-bold text-white">{deleteFailure}</p>
+		{/if}
+
+		{#if editing}
+			<OfferForm
+				{offer}
+				onsaved={(saved) => {
+					offer = saved;
+					editing = false;
+				}}
+				oncancel={() => (editing = false)}
+			/>
+		{:else}
+			<dl class="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 bg-paper px-5 py-4 sm:grid-cols-4">
+				{#each [['Lieu', offer.locations.join(', ') || '—'], ['Contrat', offer.contract || '—'], ['Télétravail', remoteLabels[offer.remote]], ['Salaire', salaryLabel(offer)]] as [label, value] (label)}
+					<div>
+						<dt class="text-sm font-bold text-ink-soft">{label}</dt>
+						<dd class="font-extrabold text-ink">{value}</dd>
+					</div>
+				{/each}
+			</dl>
+		{/if}
 		<p class="mt-2 text-sm text-ink-soft">
 			Reçue le {formatDateTime(offer.created_at)}{#if offer.message_id}
 				par
@@ -154,7 +216,8 @@
 			{#if offer.current_score}
 				{#if offer.current_score.stale}
 					<p class="mb-3 bg-postit px-3 py-2">
-						<span class="font-bold">Note périmée :</span> vos objectifs ou votre CV ont changé depuis.
+						<span class="font-bold">Note périmée :</span> vos objectifs, votre CV ou l’offre ont changé
+						depuis.
 					</p>
 				{/if}
 				<ScoreCard score={offer.current_score} />

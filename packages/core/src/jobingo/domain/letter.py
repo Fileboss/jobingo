@@ -12,7 +12,12 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, model_validator
 
 from jobingo.domain.style import StyleGuide, forbidden_hits
-from jobingo.domain.text_checks import count_words, numbers_in, unsourced_proper_nouns
+from jobingo.domain.text_checks import (
+    copied_run,
+    count_words,
+    numbers_in,
+    unsourced_proper_nouns,
+)
 
 type SourceName = Literal["realisations", "offre", "notes_entreprise"]
 ALL_SOURCES: tuple[SourceName, ...] = ("realisations", "offre", "notes_entreprise")
@@ -89,9 +94,18 @@ class LetterSources(BaseModel):
 
 
 def validate_slot(
-    text: str, spec: SlotSpec, sources: LetterSources, style: StyleGuide
+    text: str,
+    spec: SlotSpec,
+    sources: LetterSources,
+    style: StyleGuide,
+    *,
+    reference: str = "",
 ) -> str | None:
-    """Why a slot the model wrote must be refused, in French, or None."""
+    """Why a slot the model wrote must be refused, in French, or None.
+
+    `reference` is the user's own letter, read by the model for its tone only: it is
+    never a source, so a fact taken from it is refused like any other, and a passage
+    copied from it is refused too, since it was written for another offer."""
     text = text.strip()
     if not text:
         return None
@@ -105,6 +119,9 @@ def validate_slot(
     hits = forbidden_hits(text, style.forbidden)
     if hits:
         return f"tournure interdite : {hits[0]}"
+    copied = copied_run(text, reference)
+    if copied:
+        return f"passage repris de la lettre de référence : « {copied}… »"
     return None
 
 
@@ -134,6 +151,7 @@ def build_letter_draft(
     style: StyleGuide,
     *,
     known_ids: set[str],
+    reference: str = "",
 ) -> LetterDraft:
     warnings: list[str] = []
     slots: list[SlotDraft] = []
@@ -141,7 +159,7 @@ def build_letter_draft(
         proposed = (proposal.slots.get(spec.name) or "").strip()
         if not proposed:
             warnings.append(f"l'emplacement « {spec.name} » n'a pas été rédigé")
-        reason = validate_slot(proposed, spec, sources, style)
+        reason = validate_slot(proposed, spec, sources, style, reference=reference)
         slots.append(
             SlotDraft(
                 name=spec.name,

@@ -350,6 +350,7 @@ const sent: Schemas['ActionView'] = {
 function answer(method: string, path: string): unknown {
 	const routes: [RegExp, () => unknown][] = [
 		[/^\/api\/cv\/fr(\/convert)?$/, () => cvDocument()],
+		[/^\/api\/letter-example$/, () => ({ text: '', updated_at: null })],
 		[/^\/api\/offers$/, () => offers],
 		[/^\/api\/offers\/stale$/, () => ({ count: 0 })],
 		[/^\/api\/applications$/, () => applications],

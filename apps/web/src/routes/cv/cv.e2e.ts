@@ -177,3 +177,29 @@ test('every ruled field keeps its text on the rules, a kept block in monospace t
 	expect(heights.length).toBeGreaterThan(3);
 	expect(new Set(heights)).toEqual(new Set(['32px']));
 });
+
+test('a reference letter is kept for the tone, and refused with contact details', async ({
+	page
+}) => {
+	const api = await open(page);
+	const letter = page.getByRole('textbox', { name: 'Texte de la lettre de référence' });
+	const keep = page.getByRole('button', { name: 'Enregistrer la lettre' });
+	await expect(page.getByText('Aucune lettre de référence.')).toBeVisible();
+	await expect(keep).toBeDisabled();
+
+	await letter.fill('alex@example.org\n\nMadame, Monsieur, votre équipe me parle.');
+	await keep.click();
+	await expect(page.getByRole('alert')).toContainText('Ligne 1 : une adresse e-mail');
+	await expect(letter).toHaveValue(/votre équipe me parle/);
+
+	await letter.fill('Madame, Monsieur, votre équipe me parle.');
+	await keep.click();
+	await expect(page.getByText(/^Enregistrée le/)).toBeVisible();
+
+	await letter.fill('');
+	await page.getByRole('button', { name: 'Retirer la lettre' }).click();
+	await expect(page.getByText('Lettre retirée')).toBeVisible();
+	expect(api.letterExampleSaves.at(-1)).toBe('');
+	// The CV's own save is untouched by the letter's.
+	await expect(save(page)).toBeDisabled();
+});

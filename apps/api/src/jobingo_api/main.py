@@ -18,6 +18,7 @@ from jobingo_api.routes import (
     cv_page,
     health,
     identity,
+    letter_example,
     letters,
     mail,
     me,
@@ -86,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(objectives.router, prefix="/api", dependencies=logged_in)
     app.include_router(applications.router, prefix="/api", dependencies=logged_in)
     app.include_router(letters.router, prefix="/api", dependencies=logged_in)
+    app.include_router(letter_example.router, prefix="/api", dependencies=logged_in)
     with_mail = [*logged_in, Depends(require_mail)]
     app.include_router(mail.router, prefix="/api", dependencies=with_mail)
     app.include_router(actions.router, prefix="/api", dependencies=with_mail)

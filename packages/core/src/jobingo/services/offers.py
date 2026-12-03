@@ -12,6 +12,7 @@ from jobingo.domain.offers import (
     ExtractedOffer,
     IntakeResult,
     Offer,
+    OfferEdit,
     dedup_key,
     merged_fields,
     unescaped,
@@ -45,6 +46,10 @@ class NoOfferFoundError(Exception):
     """The text holds no offer. The message is shown to the user."""
 
 
+class OfferConflictError(Exception):
+    """The edit or the deletion cannot be done. The message is shown to the user."""
+
+
 def get_offer(conn: Conn, user_id: int, offer_id: int) -> Offer | None:
     row = conn.execute(
         f"SELECT {_COLUMNS} FROM offers WHERE user_id = %s AND id = %s",  # nosec B608
@@ -60,6 +65,78 @@ def list_offers(conn: Conn, user_id: int) -> list[Offer]:
         (user_id,),
     )
     return [Offer.model_validate(row) for row in rows]
+
+
+def edit_offer(conn: Conn, user_id: int, offer_id: int, edit: OfferEdit) -> Offer | None:
+    """The user's correction, which replaces every field. The offer's key follows its
+    title, company and first city, so that a later source still finds it. Its score
+    becomes stale. None: no such offer. Raises `OfferConflictError` when the corrected
+    offer is another one already stored."""
+    if get_offer(conn, user_id, offer_id) is None:
+        return None
+    locations = edit.cleaned_locations()
+    key = dedup_key(edit.company_name, edit.title, locations)
+    other = conn.execute(
+        "SELECT id FROM offers WHERE user_id = %s AND dedup_key = %s AND id <> %s",
+        (user_id, key, offer_id),
+    ).fetchone()
+    if other is not None:
+        raise OfferConflictError(
+            "Une autre offre porte déjà cet intitulé, cette entreprise et ce lieu. "
+            "Supprimez l'une des deux."
+        )
+    updated = conn.execute(
+        """
+        UPDATE offers SET title = %s, company_name = %s, locations = %s, contract = %s,
+            remote = %s, salary_min = %s, salary_max = %s, url = %s, description_md = %s,
+            dedup_key = %s, content_changed_at = now(), updated_at = now()
+        WHERE user_id = %s AND id = %s
+        """,
+        (
+            edit.title,
+            edit.company_name,
+            locations,
+            edit.contract,
+            edit.remote,
+            edit.salary_min,
+            edit.salary_max,
+            web_url(edit.url),
+            edit.description_md.strip(),
+            key,
+            user_id,
+            offer_id,
+        ),
+    ).rowcount
+    if not updated:
+        return None
+    event(log, "offer.edited", user_id=user_id, offer_id=offer_id)
+    return get_offer(conn, user_id, offer_id)
+
+
+def delete_offer(conn: Conn, user_id: int, offer_id: int) -> bool:
+    """Erased with its scores. An offer an application follows is kept: the adapted CV
+    and the letter are written from its text. False: no such offer. Raises
+    `OfferConflictError`."""
+    with conn.transaction():
+        row = conn.execute(
+            "SELECT id FROM offers WHERE user_id = %s AND id = %s FOR UPDATE",
+            (user_id, offer_id),
+        ).fetchone()
+        if row is None:
+            return False
+        applied = conn.execute(
+            "SELECT 1 FROM applications"
+            " WHERE user_id = %s AND offer_id = %s AND deleted_at IS NULL",
+            (user_id, offer_id),
+        ).fetchone()
+        if applied is not None:
+            raise OfferConflictError(
+                "Une candidature suit cette offre : le CV adapté et la lettre s'écrivent à "
+                "partir de son texte. Supprimez d'abord la candidature."
+            )
+        conn.execute("DELETE FROM offers WHERE user_id = %s AND id = %s", (user_id, offer_id))
+    event(log, "offer.deleted", user_id=user_id, offer_id=offer_id)
+    return True
 
 
 def _store(
@@ -88,7 +165,8 @@ def _store(
             conn.execute(
                 sql.SQL(
                     "UPDATE offers SET {}, llm_call_id = COALESCE(%(call)s, llm_call_id),"
-                    " updated_at = now() WHERE user_id = %(user)s AND id = %(id)s"
+                    " content_changed_at = now(), updated_at = now()"
+                    " WHERE user_id = %(user)s AND id = %(id)s"
                 ).format(assignments),
                 {**updates, "call": call_id, "user": user_id, "id": existing.id},
             )

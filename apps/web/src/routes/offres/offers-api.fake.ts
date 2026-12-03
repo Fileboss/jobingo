@@ -71,6 +71,8 @@ export class FakeOffersApi {
 	scoreRequests = 0;
 	decisions: (string | null)[] = [];
 	texts: string[] = [];
+	edits: Record<string, unknown>[] = [];
+	deleted: number[] = [];
 	/** What the next intake answers: new offers, a known one completed, or none. */
 	intakeAnswer: 'new' | 'merged' | 'none' = 'new';
 
@@ -147,7 +149,20 @@ export class FakeOffersApi {
 			const id = Number(route.request().url().split('/').at(-1));
 			const found = this.offers.find((o) => o.id === id);
 			if (!found) return route.fulfill({ status: 404, json: { detail: 'Offre introuvable' } });
-			return route.fulfill({ json: { ...found, application_id: null } });
+			const method = route.request().method();
+			if (method === 'DELETE') {
+				this.deleted.push(id);
+				this.offers = this.offers.filter((o) => o.id !== id);
+				return route.fulfill({ status: 204 });
+			}
+			if (method === 'PUT') {
+				const edit = route.request().postDataJSON();
+				this.edits.push(edit);
+				Object.assign(found, edit, {
+					current_score: found.current_score && { ...found.current_score, stale: true }
+				});
+			}
+			return route.fulfill({ json: { application_id: null, ...found } });
 		});
 	}
 }

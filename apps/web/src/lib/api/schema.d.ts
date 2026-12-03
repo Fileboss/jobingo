@@ -475,9 +475,18 @@ export interface paths {
         };
         /** Get Offer */
         get: operations["get_offer"];
-        put?: never;
+        /**
+         * Edit Offer
+         * @description The user's correction of what the extraction read. The score becomes stale and
+         *     is not redone: scoring again is the user's click.
+         */
+        put: operations["edit_offer"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Offer
+         * @description Erased with its scores. An offer an application follows is refused.
+         */
+        delete: operations["delete_offer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -776,6 +785,31 @@ export interface paths {
         /** Get Letter Pdf */
         get: operations["get_letter_pdf"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letter-example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Letter Example
+         * @description Never saved is an empty text.
+         */
+        get: operations["get_letter_example"];
+        /**
+         * Save Letter Example
+         * @description The letter the model reads for its tone when it drafts a new one. An empty text
+         *     removes it; a text with contact details is refused, since the model reads it.
+         */
+        put: operations["save_letter_example"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2176,6 +2210,18 @@ export interface components {
         };
         /** @enum {string} */
         Intent: "decliner" | "accepter_entretien" | "demander_precisions" | "relancer" | "remercier" | "candidater";
+        /** LetterExample */
+        LetterExample: {
+            /** Text */
+            text: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** LetterExampleBody */
+        LetterExampleBody: {
+            /** Text */
+            text: string;
+        };
         /** LetterSummary */
         LetterSummary: {
             /** Id */
@@ -2462,6 +2508,41 @@ export interface components {
         };
         /** @enum {string} */
         OfferDecision: "shortlisted" | "dismissed";
+        /**
+         * OfferEdit
+         * @description The user's correction of what the extraction read: every field, as the form
+         *     shows it. The user's values replace the stored ones; a later source still only
+         *     fills what is empty.
+         */
+        OfferEdit: {
+            /** Title */
+            title: string;
+            /**
+             * Company Name
+             * @default
+             */
+            company_name: string;
+            /**
+             * Locations
+             * @default []
+             */
+            locations: string[];
+            /** @default  */
+            contract: components["schemas"]["Contract"];
+            /** @default  */
+            remote: components["schemas"]["Remote"];
+            /** Salary Min */
+            salary_min?: number | null;
+            /** Salary Max */
+            salary_max?: number | null;
+            /** Url */
+            url?: string | null;
+            /**
+             * Description Md
+             * @default
+             */
+            description_md: string;
+        };
         /**
          * OfferInput
          * @description An offer pasted by the user, until offers have their own screen.
@@ -4124,6 +4205,102 @@ export interface operations {
             };
         };
     };
+    edit_offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoredOffer"];
+                };
+            };
+            /** @description No such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another offer has the same key */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An application follows the offer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     score_offer: {
         parameters: {
             query?: never;
@@ -4922,6 +5099,59 @@ export interface operations {
             };
             /** @description The PDF could not be produced */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    get_letter_example: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterExample"];
+                };
+            };
+        };
+    };
+    save_letter_example: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterExampleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterExample"];
+                };
+            };
+            /** @description Contact details in the text */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

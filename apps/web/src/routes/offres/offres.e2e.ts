@@ -16,7 +16,7 @@ test('pasted text becomes offers in the list', async ({ page }) => {
 	await page.getByRole('button', { name: 'Extraire les offres' }).click();
 
 	await expect(page.getByText('2 offres ajoutées.')).toBeVisible();
-	await expect(page.getByRole('cell', { name: 'Développeur Python' })).toBeVisible();
+	await expect(page.getByRole('cell', { name: 'Développeur Python', exact: true })).toBeVisible();
 	await expect(page.getByLabel('Texte des offres')).toHaveValue('');
 	expect(api.texts).toEqual(['Nouvelles offres pour vous : …']);
 	await expect(page.getByText('60 k€ – 70 k€').first()).toBeVisible();
@@ -190,4 +190,61 @@ test('the table sorts by a header, searches and filters, and keeps it in the add
 	await expect(titles).toHaveText(['Développeur Python', 'Ingénieur backend senior']);
 	await page.getByRole('button', { name: 'Retirer le filtre : Contrat' }).click();
 	await expect(titles).toHaveCount(3);
+});
+
+test('an offer is deleted from the table after a second click', async ({ page }) => {
+	const api = new FakeOffersApi();
+	api.offers.push(offer(7, 'Développeur Go', { company_name: 'Nimbus', application_id: 9 }));
+	await open(page, '/offres', api);
+
+	// One an application follows stays: the CV and the letter are written from it.
+	await expect(
+		page.getByRole('button', { name: 'Supprimer l’offre : Développeur Go' })
+	).toBeDisabled();
+
+	await page.getByRole('button', { name: 'Supprimer l’offre : Ingénieur backend senior' }).click();
+	expect(api.deleted).toEqual([]);
+	await page.getByRole('button', { name: 'Oui' }).click();
+
+	await expect(page.getByRole('link', { name: 'Ingénieur backend senior' })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Développeur Java' })).toBeVisible();
+	expect(api.deleted).toEqual([1]);
+});
+
+test('a missed salary is corrected on the offer, and its score goes stale', async ({ page }) => {
+	const api = new FakeOffersApi();
+	api.offers[0] = { ...api.offers[0], salary_min: null, salary_max: null };
+	await open(page, '/offres/1', api);
+	await expect(page.getByText('Salaire —', { exact: true })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Corriger l’offre' }).click();
+	const form = page.getByRole('form', { name: 'Corriger l’offre' });
+	await form.getByLabel('Salaire minimum').fill('70000');
+	await form.getByLabel('Salaire maximum').fill('60000');
+	await expect(form.getByRole('alert')).toHaveText('Le salaire minimum dépasse le maximum.');
+	await expect(form.getByRole('button', { name: 'Enregistrer la correction' })).toBeDisabled();
+	await form.getByLabel('Salaire maximum').fill('80000');
+	await form.getByLabel('Lieux').fill('Lyon, Grenoble');
+	await form.getByRole('button', { name: 'Enregistrer la correction' }).click();
+
+	await expect(form).toHaveCount(0);
+	await expect(page.getByText('70 k€ – 80 k€')).toBeVisible();
+	await expect(page.getByText('Lyon, Grenoble')).toBeVisible();
+	await expect(page.getByText('Note périmée')).toBeVisible();
+	expect(api.edits).toEqual([
+		expect.objectContaining({
+			salary_min: 70000,
+			salary_max: 80000,
+			locations: ['Lyon', 'Grenoble']
+		})
+	]);
+});
+
+test('an offer is deleted from its page, unless an application follows it', async ({ page }) => {
+	const api = await open(page, '/offres/1');
+	await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+	await expect(page.getByText('C’est définitif.')).toBeVisible();
+	await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+	await expect(page).toHaveURL('/offres');
+	expect(api.deleted).toEqual([1]);
 });

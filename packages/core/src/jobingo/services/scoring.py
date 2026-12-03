@@ -31,10 +31,12 @@ from jobingo.services.offers import get_offer, list_offers
 log = logging.getLogger(__name__)
 
 _COLUMNS = """
-    id, offer_id, passed_filters, eliminated_by, unknown, criteria, fit_score,
-    salary_score, summary, strengths, gaps, weights, llm_call_id, created_at,
-    objectives_hash, cv_version
+    s.id, s.offer_id, s.passed_filters, s.eliminated_by, s.unknown, s.criteria, s.fit_score,
+    s.salary_score, s.summary, s.strengths, s.gaps, s.weights, s.llm_call_id, s.created_at,
+    s.objectives_hash, s.cv_version, o.content_changed_at
 """
+# A score with the content of its offer: a correction or a merge after it makes it stale.
+_FROM = "offer_scores s JOIN offers o ON o.id = s.offer_id"
 
 
 class OfferNotFoundError(Exception):
@@ -49,7 +51,10 @@ def _context(conn: Conn, user_id: int) -> tuple[str, int]:
 
 
 def _score_of(row: dict[str, Any], context: tuple[str, int]) -> OfferScore:
-    stale = (row["objectives_hash"], row["cv_version"]) != context
+    changed = row["content_changed_at"]
+    stale = (row["objectives_hash"], row["cv_version"]) != context or (
+        changed is not None and changed > row["created_at"]
+    )
     return OfferScore.model_validate(row | {"stale": stale})
 
 
@@ -58,8 +63,8 @@ def latest_scores(conn: Conn, user_id: int) -> dict[int, OfferScore]:
     context = _context(conn, user_id)
     rows = conn.execute(
         f"""
-        SELECT DISTINCT ON (offer_id) {_COLUMNS} FROM offer_scores
-        WHERE user_id = %s ORDER BY offer_id, id DESC
+        SELECT DISTINCT ON (s.offer_id) {_COLUMNS} FROM {_FROM}
+        WHERE s.user_id = %s ORDER BY s.offer_id, s.id DESC
         """,  # nosec B608
         (user_id,),
     )
@@ -69,8 +74,8 @@ def latest_scores(conn: Conn, user_id: int) -> dict[int, OfferScore]:
 def latest_score(conn: Conn, user_id: int, offer_id: int) -> OfferScore | None:
     row = conn.execute(
         f"""
-        SELECT {_COLUMNS} FROM offer_scores
-        WHERE user_id = %s AND offer_id = %s ORDER BY id DESC LIMIT 1
+        SELECT {_COLUMNS} FROM {_FROM}
+        WHERE s.user_id = %s AND s.offer_id = %s ORDER BY s.id DESC LIMIT 1
         """,  # nosec B608
         (user_id, offer_id),
     ).fetchone()
@@ -127,14 +132,14 @@ def score_offer(
         summary, strengths, gaps = output.summary, output.strengths, output.gaps
 
     with conn.transaction():
-        row = conn.execute(
-            f"""
+        inserted = conn.execute(
+            """
             INSERT INTO offer_scores (user_id, offer_id, passed_filters, eliminated_by, unknown,
                 criteria, fit_score, salary_score, summary, strengths, gaps, weights,
                 objectives_hash, cv_version, llm_call_id)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING {_COLUMNS}
-            """,  # nosec B608
+            RETURNING id
+            """,
             (
                 user_id,
                 offer.id,
@@ -156,6 +161,11 @@ def score_offer(
             "UPDATE offers SET state = %s WHERE user_id = %s AND id = %s",
             ("scored" if filtered.passed else "filtered", user_id, offer.id),
         )
+    assert inserted is not None
+    row = conn.execute(
+        f"SELECT {_COLUMNS} FROM {_FROM} WHERE s.user_id = %s AND s.id = %s",  # nosec B608
+        (user_id, inserted["id"]),
+    ).fetchone()
     assert row is not None
     event(
         log,
@@ -225,7 +235,8 @@ def score_many(
 
 
 def stale_offer_ids(conn: Conn, user_id: int) -> list[int]:
-    """Offers never scored, or scored on other objectives or another CV version."""
+    """Offers never scored, or scored on other objectives, another CV version, or before
+    their content changed."""
     scores = latest_scores(conn, user_id)
     return [
         offer.id

@@ -1,0 +1,165 @@
+"""Offers corrected and deleted by the user, from the Offres screens."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from jobingo.domain.offers import ExtractedOffer
+from jobingo.llm.fake import FakeLLMClient
+from jobingo.llm.tasks.extract_offer import ExtractOfferOutput
+from jobingo.llm.tasks.score_offer import ScoreOfferOutput
+
+FIXTURE = (Path(__file__).parent / "fixtures" / "cv.fr.md").read_text(encoding="utf-8")
+# The extraction missed the salary, as the user saw it happen.
+DATA = ExtractedOffer(
+    title="Data engineer",
+    company_name="Plume Énergie",
+    locations=["Lyon"],
+    contract="CDI",
+    description_md="Pipelines Airflow.",
+)
+RATINGS = ScoreOfferOutput(
+    mission=8, stack=9, salary=6, culture=7, strengths=["Airflow"], summary="Bon accord."
+)
+
+
+@pytest.fixture
+def fake(client: TestClient) -> FakeLLMClient:
+    fake = FakeLLMClient()
+    client.app.state.llm_client = fake  # type: ignore[attr-defined]
+    current = client.get("/api/cv/fr").json()
+    client.put(
+        "/api/cv/fr",
+        json={"draft": {"mode": "text", "text": FIXTURE}, "expected_sha256": current["sha256"]},
+    )
+    return fake
+
+
+def _intake(client: TestClient, fake: FakeLLMClient, *offers: ExtractedOffer) -> list[Any]:
+    fake.queue("extract_offer", ExtractOfferOutput(offers=list(offers)))
+    for _ in offers:
+        fake.queue("score_offer", RATINGS)
+    response = client.post("/api/offers/intake", json={"text": "Des offres."})
+    assert response.status_code == 201, response.text
+    return response.json()["offers"]
+
+
+def _edit(offer: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    fields = (
+        "title",
+        "company_name",
+        "locations",
+        "contract",
+        "remote",
+        "salary_min",
+        "salary_max",
+        "url",
+        "description_md",
+    )
+    return {name: offer[name] for name in fields} | changes
+
+
+def test_a_missed_salary_is_corrected_and_the_score_goes_stale(
+    client: TestClient, fake: FakeLLMClient
+):
+    [offer] = _intake(client, fake, DATA)
+    assert offer["salary_min"] is None
+    assert client.get("/api/offers/stale").json() == {"count": 0}
+
+    response = client.put(
+        f"/api/offers/{offer['id']}", json=_edit(offer, salary_min=55000, salary_max=62000)
+    )
+
+    assert response.status_code == 200, response.text
+    edited = response.json()
+    assert (edited["salary_min"], edited["salary_max"]) == (55000, 62000)
+    assert edited["current_score"]["stale"]  # not redone behind the user's back
+    assert client.get("/api/offers/stale").json() == {"count": 1}
+    fake.queue("score_offer", RATINGS)
+    rescored = client.post(f"/api/offers/{offer['id']}/score").json()
+    assert not rescored["current_score"]["stale"]
+
+
+def test_a_correction_is_kept_and_the_offer_still_merges_under_its_new_name(
+    client: TestClient, fake: FakeLLMClient
+):
+    [offer] = _intake(client, fake, DATA)
+    corrected = _edit(
+        offer, title="Data engineer senior", locations=["Lyon", " ", "lyon", "Grenoble"]
+    )
+    edited = client.put(f"/api/offers/{offer['id']}", json=corrected).json()
+    assert edited["locations"] == ["Lyon", "Grenoble"]
+
+    # A later source with the corrected name completes the same row, never overwrites it.
+    again = DATA.model_copy(
+        update={"title": "Data engineer senior", "contract": "CDD", "salary_min": 50000}
+    )
+    fake.queue("extract_offer", ExtractOfferOutput(offers=[again]))
+    fake.queue("score_offer", RATINGS)
+    result = client.post("/api/offers/intake", json={"text": "La même."}).json()
+
+    assert result["merged_ids"] == [offer["id"]]
+    [stored] = client.get("/api/offers").json()
+    assert stored["contract"] == "CDI"
+    assert stored["salary_min"] == 50000
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"title": " "},
+        {"salary_min": 70000, "salary_max": 60000},
+        {"url": "javascript:alert(1)"},
+        {"contract": "CDD de 12 mois"},
+    ],
+)
+def test_an_invalid_correction_is_refused(
+    client: TestClient, fake: FakeLLMClient, changes: dict[str, Any]
+):
+    [offer] = _intake(client, fake, DATA)
+    response = client.put(f"/api/offers/{offer['id']}", json=_edit(offer, **changes))
+    assert response.status_code == 422
+    assert client.get(f"/api/offers/{offer['id']}").json()["title"] == "Data engineer"
+
+
+def test_a_correction_cannot_turn_an_offer_into_another_stored_one(
+    client: TestClient, fake: FakeLLMClient
+):
+    lead = ExtractedOffer(title="Tech Lead", company_name="Voltéo", locations=["Grenoble"])
+    first, second = _intake(client, fake, DATA, lead)
+    response = client.put(
+        f"/api/offers/{second['id']}",
+        json=_edit(second, title="Data engineer", company_name="Plume Énergie", locations=["Lyon"]),
+    )
+    assert response.status_code == 409
+    assert "Supprimez" in response.json()["message"]
+    assert client.put("/api/offers/999999", json=_edit(first)).status_code == 404
+
+
+def test_an_offer_is_deleted_with_its_scores(client: TestClient, fake: FakeLLMClient):
+    [offer] = _intake(client, fake, DATA)
+
+    assert client.delete(f"/api/offers/{offer['id']}").status_code == 204
+
+    assert client.get("/api/offers").json() == []
+    assert client.get(f"/api/offers/{offer['id']}").status_code == 404
+    assert client.delete(f"/api/offers/{offer['id']}").status_code == 404
+    # Pasted again, it comes back as a new offer.
+    [back] = _intake(client, fake, DATA)
+    assert back["id"] != offer["id"]
+
+
+def test_an_offer_an_application_follows_is_kept(client: TestClient, fake: FakeLLMClient):
+    [offer] = _intake(client, fake, DATA)
+    app_id = client.post(f"/api/offers/{offer['id']}/application").json()["id"]
+
+    response = client.delete(f"/api/offers/{offer['id']}")
+
+    assert response.status_code == 409
+    assert "Supprimez d'abord la candidature" in response.json()["message"]
+    assert client.get(f"/api/offers/{offer['id']}").status_code == 200
+    # Once the application is gone, the offer can go too.
+    assert client.delete(f"/api/applications/{app_id}").status_code == 204
+    assert client.delete(f"/api/offers/{offer['id']}").status_code == 204

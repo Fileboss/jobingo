@@ -27,6 +27,7 @@
 	} from '#lib/tables/table.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import TrashIcon from '#lib/ui/TrashIcon.svelte';
 
 	type Standing = ReturnType<typeof standing>;
 	const STATUS: Record<Standing, { label: string; colour: string }> = {
@@ -153,6 +154,28 @@
 
 	onMount(load);
 
+	/** The offer waiting for a second click. */
+	let doomed = $state<number | null>(null);
+
+	async function remove(offerId: number) {
+		failure = null;
+		try {
+			const { error, response } = await api.DELETE('/api/offers/{offer_id}', {
+				params: { path: { offer_id: offerId } }
+			});
+			if (!response.ok && response.status !== 404) {
+				failure = error && 'message' in error ? String(error.message) : 'La suppression a échoué.';
+				return;
+			}
+			offers = (offers ?? []).filter((offer) => offer.id !== offerId);
+			doomed = null;
+			const { data: count } = await api.GET('/api/offers/stale');
+			stale = count?.count ?? stale;
+		} catch {
+			failure = 'Le serveur ne répond pas. Réessayez.';
+		}
+	}
+
 	async function intake(event: SubmitEvent) {
 		event.preventDefault();
 		sending = true;
@@ -235,7 +258,7 @@
 				<p class="flex flex-wrap items-center gap-3 bg-postit px-3 py-1.5">
 					<span>
 						<span class="font-bold">{stale} offre{stale > 1 ? 's' : ''} à noter</span>
-						: jamais notée{stale > 1 ? 's' : ''}, ou objectifs et CV changés depuis.
+						: jamais notée{stale > 1 ? 's' : ''}, ou objectifs, CV ou offre changés depuis.
 					</span>
 					<Button variant="quiet" disabled={rescoring} onclick={rescore}>
 						{rescoring ? 'Notation…' : 'Noter maintenant'}
@@ -282,6 +305,7 @@
 								<SortHeader column="teletravail" label="Télétravail" {sort} {onsort} class="pr-4" />
 								<SortHeader column="salaire" label="Salaire" {sort} {onsort} class="pr-4" />
 								<SortHeader column="recue" label="Reçue" {sort} {onsort} class="pr-4" />
+								<th class="w-0 pr-2" aria-label="Actions"></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -326,6 +350,28 @@
 									<td class="py-2 pr-4 whitespace-nowrap tabular-nums">{salaryLabel(offer)}</td>
 									<td class="py-2 pr-4 text-sm whitespace-nowrap text-ink-soft">
 										{formatDateTime(offer.created_at)}
+									</td>
+									<td class="py-1 pr-2 text-right whitespace-nowrap">
+										{#if doomed === offer.id}
+											<span class="inline-flex items-center gap-1 bg-bristol-salmon px-2 py-0.5">
+												<span class="text-sm font-bold text-ink">Supprimer ?</span>
+												<Button variant="quiet" onclick={() => remove(offer.id)}>Oui</Button>
+												<Button variant="quiet" onclick={() => (doomed = null)}>Non</Button>
+											</span>
+										{:else}
+											<button
+												type="button"
+												onclick={() => (doomed = offer.id)}
+												disabled={offer.application_id != null}
+												aria-label="Supprimer l’offre : {offer.title}"
+												title={offer.application_id != null
+													? 'Une candidature suit cette offre : supprimez d’abord la candidature.'
+													: 'Supprimer l’offre'}
+												class="grid size-8 cursor-pointer place-items-center rounded-sm text-ink-soft hover:bg-bristol-salmon/60 hover:text-alert disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+											>
+												<TrashIcon />
+											</button>
+										{/if}
 									</td>
 								</tr>
 							{/each}

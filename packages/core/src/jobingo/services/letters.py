@@ -36,6 +36,7 @@ from jobingo.render.pdf import PdfEngineUnavailable
 from jobingo.services.cv import load_cv
 from jobingo.services.cv_drafts import list_drafts, load_draft
 from jobingo.services.identity import load_identity, redaction_values
+from jobingo.services.letter_example import load_letter_example
 from jobingo.services.offers import get_offer
 
 log = logging.getLogger(__name__)
@@ -153,6 +154,7 @@ def propose_letter(
     notes = application["company_notes"]
     manifest = load_letter_manifest()
     style = StyleGuide()
+    reference = load_letter_example(conn, user_id).text
 
     proposal, call_id = run_task(
         conn,
@@ -172,6 +174,7 @@ def propose_letter(
                 for s in manifest.slots
             ],
             achievements=achievements,
+            reference_letter=reference,
         ),
         redaction_values=redaction_values(conn, user_id),
     )
@@ -182,7 +185,12 @@ def propose_letter(
         notes_entreprise=notes,
     )
     draft = build_letter_draft(
-        proposal, manifest, sources, style, known_ids={item.id for item in achievements}
+        proposal,
+        manifest,
+        sources,
+        style,
+        known_ids={item.id for item in achievements},
+        reference=reference,
     )
     row = conn.execute(
         """

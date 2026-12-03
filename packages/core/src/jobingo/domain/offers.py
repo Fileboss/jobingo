@@ -4,10 +4,10 @@ row, and which URLs may become a link."""
 import hashlib
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Self
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 # The vocabulary the objectives' filters are written in. Free text such as « CDD de
 # 12 mois » would make a filter on a known value fail for the wrong reason.
@@ -59,6 +59,43 @@ class Offer(BaseModel):
 
 class OfferIntake(BaseModel):
     text: str = Field(min_length=1, max_length=50_000)
+
+
+_Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+_Salary = Annotated[int, Field(ge=0, le=10_000_000)]
+
+
+class OfferEdit(BaseModel):
+    """The user's correction of what the extraction read: every field, as the form
+    shows it. The user's values replace the stored ones; a later source still only
+    fills what is empty."""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    company_name: _Line = ""
+    locations: list[_Line] = Field(default=[], max_length=20)
+    contract: Contract = ""
+    remote: Remote = ""
+    salary_min: _Salary | None = None
+    salary_max: _Salary | None = None
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    description_md: str = Field(default="", max_length=50_000)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.salary_min is not None and self.salary_max is not None:
+            if self.salary_min > self.salary_max:
+                raise ValueError("le salaire minimum dépasse le maximum")
+        if self.url and web_url(self.url) is None:
+            raise ValueError("l'adresse de l'annonce doit commencer par http:// ou https://")
+        return self
+
+    def cleaned_locations(self) -> list[str]:
+        """Each city once, in the order given, without the empty ones."""
+        kept: list[str] = []
+        for place in self.locations:
+            if place and _fold(place) not in {_fold(known) for known in kept}:
+                kept.append(place)
+        return kept
 
 
 class IntakeResult(BaseModel):

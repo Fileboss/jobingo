@@ -34,6 +34,7 @@ from jobingo.services.applications import apply_to_offer
 from jobingo.services.cv_drafts import fit_ranking, measure_page
 from jobingo.services.cv_proposal import OfferText, RankedProposal, propose_cv
 from jobingo.services.identity import redaction_values, save_identity
+from jobingo.services.letter_example import save_letter_example
 from jobingo.services.letters import propose_letter, set_company_notes
 from jobingo.services.replies import draft_reply
 from jobingo.services.scoring import score_offer
@@ -354,6 +355,7 @@ def run_letter(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) ->
         application = apply_to_offer(ws.conn, ws.user_id, _insert_offer(ws, case["offer"]))
         assert application is not None
         set_company_notes(ws.conn, ws.user_id, application.id, case.get("notes", ""))
+        save_letter_example(ws.conn, ws.user_id, case.get("reference_letter", ""))
         row: Row = {"id": case["id"]}
         try:
             letter = propose_letter(ws.conn, client, NO_BUDGET, ws.user_id, application.id)

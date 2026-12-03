@@ -1,5 +1,6 @@
 """Cover letters: the model writes the slots, code checks each one, the user decides."""
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,13 @@ from jobingo.domain.letter import LetterProposal, LetterSources, SlotSpec, valid
 from jobingo.domain.offers import ExtractedOffer
 from jobingo.domain.style import StyleGuide
 from jobingo.llm.fake import FakeLLMClient
+from jobingo.llm.journal import render_prompt
+from jobingo.llm.tasks.draft_letter import (
+    DRAFT_LETTER_TASK,
+    AchievementInput,
+    DraftLetterInput,
+    LetterSlotInput,
+)
 from jobingo.llm.tasks.extract_offer import ExtractOfferOutput
 from jobingo.render.letter import LETTER_DIR, french_date, load_letter_manifest
 from jobingo.render.pdf import engine_available
@@ -222,3 +230,103 @@ def test_a_letter_is_deleted_for_good(client: TestClient, application: int):
     assert client.get(f"/api/letters/{letter['id']}").status_code == 404
     assert client.get(f"/api/applications/{application}/letters").json() == []
     assert client.delete(f"/api/letters/{letter['id']}").status_code == 404
+
+
+# --- the reference letter ---------------------------------------------------------------
+
+REFERENCE = (
+    "Madame, Monsieur,\n\n"
+    "Votre équipe construit des outils sobres, et c'est précisément ce que je cherche.\n"
+    "Chez Brindille, j'ai conduit la refonte de 14 services sans arrêt de production.\n"
+    "Je serais heureux d'en parler avec vous. Alex Moreau"
+)
+
+
+def test_a_passage_copied_from_the_reference_letter_is_refused():
+    open_slot = SlotSpec(name="accroche", max_words=60)
+    copied = "Votre équipe construit des outils sobres, et c'est ce que je recherche."
+    reason = validate_slot(copied, open_slot, SOURCES, StyleGuide(), reference=REFERENCE)
+    assert reason is not None
+    assert reason.startswith("passage repris de la lettre de référence")
+    inspired = "Votre plateforme de données est sobre, et c'est ce qui m'attire chez vous."
+    assert validate_slot(inspired, open_slot, SOURCES, StyleGuide(), reference=REFERENCE) is None
+
+
+def test_without_a_reference_letter_the_prompt_is_v4_word_for_word():
+    """v5 was measured as v4 on every case without a reference letter."""
+    payload = DraftLetterInput(
+        lang="fr",
+        offer_title="Data engineer",
+        offer_company="Plume Énergie",
+        offer_description="Plateforme.",
+        template_name="lettre-classique",
+        slots=[LetterSlotInput(name="accroche", max_words=60)],
+        achievements=[AchievementInput(id="r-1", text="Migration vers Airflow")],
+    )
+    v5 = render_prompt(DRAFT_LETTER_TASK, payload, [])
+    v4_task = dataclasses.replace(
+        DRAFT_LETTER_TASK,
+        user_template="draft_letter.v4.md",
+        system_template="draft_letter.v4.system.md",
+        prompt_version=4,
+    )
+    v4 = render_prompt(v4_task, payload, [])
+    assert (v5.system, v5.user) == (v4.system, v4.user)
+    with_reference = render_prompt(
+        DRAFT_LETTER_TASK, payload.model_copy(update={"reference_letter": "Ma lettre."}), []
+    )
+    assert with_reference.system is not None
+    assert "<lettre_de_reference>\nMa lettre.\n</lettre_de_reference>" in with_reference.system
+
+
+def test_the_reference_letter_sets_the_tone_and_is_never_a_source(
+    client: TestClient, application: int
+):
+    client.put(
+        "/api/identity",
+        json={
+            "name": "Alex Moreau",
+            "email": "",
+            "phone": "",
+            "address": "",
+            "linkedin": "",
+            "github": "",
+        },
+    )
+    assert client.get("/api/letter-example").json() == {"text": "", "updated_at": None}
+    saved = client.put("/api/letter-example", json={"text": f"  {REFERENCE}  "})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["text"] == REFERENCE
+
+    answer = _Wire(
+        slots=[
+            {"name": "accroche", "text": "Votre poste de data engineer m'intéresse."},
+            # A figure from the reference letter: not a source, so refused.
+            {"name": "adequation", "text": "J'ai refondu 14 services sans arrêt."},
+            {"name": "motivation", "text": "Je serais heureux d'en parler avec vous."},
+        ]
+    )
+    letter = _propose(client, application, answer)
+
+    _, prompt = _fake(client).prompts[-1]
+    assert prompt.system is not None and "<lettre_de_reference>" in prompt.system
+    assert "Alex Moreau" not in prompt.system  # redacted like every other field
+    slots = {slot["name"]: slot for slot in letter["slots"]}
+    assert slots["accroche"]["text"]
+    assert slots["adequation"]["rejected_reason"] == "chiffre absent des sources : 14"
+
+    # Emptied, it is gone, and the next prompt has no reference block.
+    assert client.put("/api/letter-example", json={"text": " "}).json()["text"] == ""
+    _propose(client, application)
+    _, prompt = _fake(client).prompts[-1]
+    assert prompt.system is not None and "<lettre_de_reference>" not in prompt.system
+
+
+@pytest.mark.parametrize(
+    "header", ["alex@example.org", "06 12 34 56 78", "linkedin.com/in/alex-moreau"]
+)
+def test_a_reference_letter_with_contact_details_is_refused(client: TestClient, header: str):
+    response = client.put("/api/letter-example", json={"text": f"{header}\n\n{REFERENCE}"})
+    assert response.status_code == 422
+    assert response.json()["message"].startswith("Ligne 1 :")
+    assert client.get("/api/letter-example").json()["text"] == ""

@@ -12,7 +12,7 @@ Where the hosted release's Docker image comes from, and whether the release work
 
 ## Decision
 
-The release work stays on its own branch (`release/accounts-login`), pushed but not merged into main. A GitHub Actions workflow (`.github/workflows/release-image.yml`) builds the image from any `release/**` branch, runs `make smoke` on it, then publishes it to GitHub's container registry (`ghcr.io/<owner>/jobingo`), tagged with the branch name and the commit.
+The release work stays on its own branch (`release/accounts-login`), pushed but not merged into main. A GitHub Actions workflow (`.github/workflows/release-image.yml`) builds the image from any `release/**` branch, runs `make smoke` on it, then publishes it to GitHub's container registry (`ghcr.io/<owner>/jobingo`), tagged with the branch name and the commit. The package is public, like the repository: the server pulls it without logging in.
 
 ## Why
 

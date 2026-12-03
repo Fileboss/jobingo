@@ -49,6 +49,7 @@ BODIES: dict[str, Any] = {
     "POST /api/mail/messages/{message_id}/reply-draft": {"intent": "remercier"},
     "POST /api/actions/{action_id}/approve": {"payload_hash": "0" * 64},
     "PUT /api/offers/{offer_id}/decision": {"decision": "dismissed"},
+    "PUT /api/offers/{offer_id}": {"title": "L'offre de B."},
 }
 # What A shows, read before and after B's requests: none of it may change.
 SNAPSHOT = [
@@ -59,6 +60,7 @@ SNAPSHOT = [
     "/api/actions",
     "/api/mail/messages",
     "/api/objectives",
+    "/api/letter-example",
 ]
 
 

@@ -29,6 +29,8 @@ class DraftLetterInput(BaseModel):
     style_register: str = ""
     style_examples: list[str] = []
     style_forbidden: list[str] = []
+    # A letter the user wrote for another offer: for the tone and form, never a source.
+    reference_letter: UntrustedText = ""
 
 
 DRAFT_LETTER_TASK: Task[DraftLetterInput, LetterProposal] = Task(
@@ -36,9 +38,9 @@ DRAFT_LETTER_TASK: Task[DraftLetterInput, LetterProposal] = Task(
     tier="writing",
     input_model=DraftLetterInput,
     output_model=LetterProposal,
-    user_template="draft_letter.v4.md",
-    system_template="draft_letter.v4.system.md",
-    prompt_version=4,
+    user_template="draft_letter.v5.md",
+    system_template="draft_letter.v5.system.md",
+    prompt_version=5,
     schema_model=LetterProposalSchema,
     max_tokens=4000,
 )

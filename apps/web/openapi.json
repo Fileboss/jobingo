@@ -1579,6 +1579,117 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Edit Offer",
+        "description": "The user's correction of what the extraction read. The score becomes stale and\nis not redone: scoring again is the user's click.",
+        "operationId": "edit_offer",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoredOffer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such offer"
+          },
+          "409": {
+            "description": "Another offer has the same key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Delete Offer",
+        "description": "Erased with its scores. An offer an application follows is refused.",
+        "operationId": "delete_offer",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such offer"
+          },
+          "409": {
+            "description": "An application follows the offer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/offers/{offer_id}/score": {
@@ -2570,6 +2681,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letter-example": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Get Letter Example",
+        "description": "Never saved is an empty text.",
+        "operationId": "get_letter_example",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterExample"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Save Letter Example",
+        "description": "The letter the model reads for its tone when it drafts a new one. An empty text\nremoves it; a text with contact details is refused, since the model reads it.",
+        "operationId": "save_letter_example",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterExampleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterExample"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Contact details in the text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
                 }
               }
             }
@@ -6394,6 +6567,46 @@
           "candidater"
         ]
       },
+      "LetterExample": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "updated_at"
+        ],
+        "title": "LetterExample"
+      },
+      "LetterExampleBody": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "LetterExampleBody"
+      },
       "LetterSummary": {
         "properties": {
           "id": {
@@ -7233,6 +7446,90 @@
           "shortlisted",
           "dismissed"
         ]
+      },
+      "OfferEdit": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Company Name",
+            "default": ""
+          },
+          "locations": {
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Locations",
+            "default": []
+          },
+          "contract": {
+            "$ref": "#/components/schemas/Contract",
+            "default": ""
+          },
+          "remote": {
+            "$ref": "#/components/schemas/Remote",
+            "default": ""
+          },
+          "salary_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Min"
+          },
+          "salary_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Max"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "description_md": {
+            "type": "string",
+            "maxLength": 50000,
+            "title": "Description Md",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "OfferEdit",
+        "description": "The user's correction of what the extraction read: every field, as the form\nshows it. The user's values replace the stored ones; a later source still only\nfills what is empty."
       },
       "OfferInput": {
         "properties": {
