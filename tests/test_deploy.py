@@ -22,14 +22,11 @@ def _example() -> dict[str, str]:
     return {m.group(1): m.group(2) for m in pairs if m}
 
 
-def test_the_app_is_published_for_the_local_proxy_only():
+def test_the_app_is_published_for_the_local_proxy_only_in_its_own_project():
     services = COMPOSE["services"]
     assert all(port.startswith("127.0.0.1:") for port in services["app"]["ports"])
     assert "ports" not in services["postgres"]
-
-
-def test_the_release_never_shares_the_development_project():
-    """The development compose project is `jobingo`: its volume holds the real data."""
+    # The development compose project is `jobingo`: its volume holds the real data.
     assert COMPOSE["name"] != "jobingo"
 
 
@@ -38,34 +35,23 @@ def test_every_example_setting_exists():
     assert set(_example()) - known == set()
 
 
-def test_the_example_turns_mail_off_and_secures_the_cookie():
+def test_the_example_turns_mail_off_secures_the_cookie_and_holds_placeholders_only():
     example = _example()
     assert example["MAIL_ENABLED"] == "false"
     assert example["SESSION_COOKIE_SECURE"] == "true"
     assert example["PUBLIC_URL"].startswith("https://")
-
-
-def test_the_example_holds_placeholders_only():
-    example = _example()
+    assert example["PUBLIC_URL"].endswith(".example.org")
     assert "change" in example["POSTGRES_PASSWORD"]
     assert "change" in example["ANTHROPIC_API_KEY"]
-    assert example["PUBLIC_URL"].endswith(".example.org")
-
-
-def test_the_suggested_database_password_fits_in_a_url():
-    """A base64 password often holds a `/`, which ends the credentials in DATABASE_URL."""
+    # A base64 password often holds a `/`, which ends the credentials in DATABASE_URL.
     text = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
     assert "openssl rand -hex" in text and "base64" not in text
 
 
-def test_the_image_trusts_forwarded_addresses_from_private_networks_only():
+def test_the_image_runs_as_a_user_trusting_private_proxies_without_the_access_log():
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     [allowed] = re.findall(r'FORWARDED_ALLOW_IPS="([^"]+)"', dockerfile)
     assert "*" not in allowed and "172.16.0.0/12" in allowed
-
-
-def test_the_image_runs_as_a_user_without_the_access_log():
-    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "\nUSER jobingo\n" in dockerfile
     assert '"--no-access-log"' in dockerfile
     assert "MAIL_ENABLED=false" in dockerfile

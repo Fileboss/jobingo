@@ -144,15 +144,15 @@ def test_usage_sums_every_call_failed_ones_included(client: TestClient, call: Ca
     assert [m["model"] for m in report["models"]] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
 
 
-def test_usage_with_no_call_reports_nothing_measured(client: TestClient):
+def test_usage_counts_only_the_period_and_without_a_call_reports_nothing_measured(
+    client: TestClient, call: Call, conn: Conn
+):
     report = client.get("/api/observability/usage").json()
     assert report["total"]["calls"] == 0
     assert report["total"]["latency_p50_ms"] is None
     assert report["tasks"] == []
     assert len(report["daily"]) == 30
 
-
-def test_usage_counts_only_the_period(client: TestClient, call: Call, conn: Conn):
     old = call()
     call()
     conn.execute(

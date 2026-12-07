@@ -38,11 +38,6 @@ def test_the_setting_reads_names_separated_by_commas(monkeypatch: pytest.MonkeyP
     assert unset.sees_observability("anyone")
 
 
-def test_every_account_sees_it_when_the_setting_is_unset(client: TestClient):
-    assert client.get("/api/me").json()["observability"] is True
-    assert client.get(f"{PREFIX}/usage").status_code == 200
-
-
 def test_only_the_named_accounts_see_it(clients: tuple[TestClient, TestClient]):
     allowed, other = clients
     assert allowed.get("/api/me").json()["observability"] is True
@@ -107,7 +102,10 @@ def test_the_named_accounts_see_every_accounts_usage(
     assert sorted(e["account"] for e in events) == ["suivi-admin", "suivi-guest"]
 
 
-def test_without_the_setting_each_account_sees_only_its_own(client: TestClient):
-    usage = client.get(f"{PREFIX}/usage").json()
+def test_without_the_setting_each_account_sees_it_but_only_its_own(client: TestClient):
+    assert client.get("/api/me").json()["observability"] is True
+    response = client.get(f"{PREFIX}/usage")
+    assert response.status_code == 200
+    usage = response.json()
     assert usage["all_accounts"] is False
     assert usage["accounts"] == []

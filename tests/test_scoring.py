@@ -39,9 +39,7 @@ def test_the_fit_is_a_weighted_average_on_100_without_the_salary():
     assert fit_score(rate(_criteria(1, 1, 1), [8, 9, 7])) == 80
     assert fit_score(rate(_criteria(2, 2, 1), [8, 9, 7])) == 82
     assert fit_score(rate(_criteria(0, 0, 0), [8, 9, 7])) == 0
-
-
-def test_a_criterion_left_unrated_does_not_count():
+    # A criterion left unrated does not count.
     assert fit_score(rate(_criteria(1, 1, 1), [8, None, 6])) == 70
     assert fit_score(rate(_criteria(1, 1), [None, None])) == 0
 

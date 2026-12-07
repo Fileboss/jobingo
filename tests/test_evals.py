@@ -65,6 +65,7 @@ def test_the_eval_key_never_comes_from_the_shell(
     assert EvalConfig(_env_file=None).anthropic_api_key is None  # pyright: ignore[reportCallIssue]
     with pytest.raises(SystemExit):
         config.api_key()
+    assert config.setup("writing") == "claude-sonnet-5-5.off-medium"  # a setup names it all
 
 
 def test_the_example_key_file_lists_every_setting_with_its_default():
@@ -80,10 +81,6 @@ def test_the_example_key_file_lists_every_setting_with_its_default():
     assert values.pop("ANTHROPIC_API_KEY") == ""
     defaults = EvalConfig(_env_file=None)  # pyright: ignore[reportCallIssue]
     assert values == {name.upper(): getattr(defaults, name.lower()) for name in values}
-
-
-def test_a_setup_names_the_model_and_its_settings(config: EvalConfig):
-    assert config.setup("writing") == "claude-sonnet-5-5.off-medium"
 
 
 def test_an_answer_is_paid_once(tmp_path: Path, inner: AnthropicLLMClient):

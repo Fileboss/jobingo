@@ -125,15 +125,15 @@ def test_sends_a_strict_schema_the_tier_and_a_cached_system_part(make_client: An
     assert usage.attempts == 1
 
 
-def test_thinking_off_is_between_tools_on_sonnet_5_5(make_client: Any):
+def test_thinking_off_is_between_tools_on_sonnet_5_5_and_adaptive_is_sent_as_such(
+    make_client: Any,
+):
     api = Api(_message('{"score": 1}'))
     writing = replace(RATE, tier="writing")
     make_client(api).run(writing, Prompt(user="Note"))
     assert api.bodies[0]["thinking"] == {"type": "between_tools"}
     assert "system" not in api.bodies[0]
 
-
-def test_adaptive_thinking_is_sent_as_such(make_client: Any):
     api = Api(_message('{"score": 1}'))
     tiers = {**TIERS, "fast": TierSettings("claude-haiku-5-5", "adaptive", "high")}
     make_client(api, tiers).run(RATE, Prompt(user="Note"))
@@ -240,8 +240,7 @@ def test_costs_follow_the_published_rates():
     # 2 input + 2.5 cache write + 0.2 cache read + 10 output
     assert cost_usd("claude-sonnet-5-5", usage) == Decimal("14.7")
 
-
-def test_haiku_bills_a_long_prompt_at_its_higher_rates():
+    # Haiku bills a long prompt at its higher rates.
     short = Usage(input_tokens=100_000, output_tokens=1_000, attempts=1)
     long = Usage(input_tokens=100_001, output_tokens=1_000, attempts=1)
     assert cost_usd("claude-haiku-5-5", short) == Decimal("0.0105")

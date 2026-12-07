@@ -24,11 +24,6 @@ def mail_off(settings: Settings, conn: Conn) -> Iterator[TestClient]:
         yield client
 
 
-def test_me_says_whether_mail_is_on(client: TestClient, mail_off: TestClient):
-    assert client.get("/api/me").json()["mail_enabled"] is True
-    assert mail_off.get("/api/me").json()["mail_enabled"] is False
-
-
 def test_every_mail_and_send_route_refuses(mail_off: TestClient):
     paths = create_app().openapi()["paths"]
     answers: dict[str, int] = {}
@@ -48,7 +43,9 @@ def test_every_mail_and_send_route_refuses(mail_off: TestClient):
     assert refusal == {"detail": "La messagerie est désactivée sur ce serveur."}
 
 
-def test_the_rest_of_the_app_works_without_mail(mail_off: TestClient):
+def test_the_rest_of_the_app_works_without_mail(client: TestClient, mail_off: TestClient):
+    assert client.get("/api/me").json()["mail_enabled"] is True
+    assert mail_off.get("/api/me").json()["mail_enabled"] is False
     created = mail_off.post("/api/applications", json={"title": "Data engineer"})
     assert created.status_code in (200, 201)
     assert mail_off.get(f"/api/applications/{created.json()['id']}").status_code == 200

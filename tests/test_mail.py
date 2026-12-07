@@ -39,21 +39,14 @@ LINKEDIN_SENDER = "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>"
 # --- the alert reader, in code --------------------------------------------------
 
 
-def test_an_alert_gives_each_job_card_once():
+def test_an_alert_gives_each_job_card_once_with_its_link_rebuilt_without_tracking():
     offers = parse_linkedin_alert(LINKEDIN_ALERT)
     assert [(o.job_id, o.title, o.company_name, o.location) for o in offers] == [
         ("3901234567", "Ingénieur logiciel Python", "Plume Énergie", "Lyon, Auvergne-Rhône-Alpes"),
         ("3907654321", "Data engineer", "Voltéo", "Paris (Hybride)"),
     ]
-
-
-def test_an_alert_link_is_rebuilt_without_tracking():
-    assert parse_linkedin_alert(LINKEDIN_ALERT)[0].url == (
-        "https://www.linkedin.com/jobs/view/3901234567"
-    )
-
-
-def test_links_that_are_not_jobs_are_ignored():
+    assert offers[0].url == "https://www.linkedin.com/jobs/view/3901234567"
+    # Links that are not jobs are ignored.
     assert parse_linkedin_alert("<a href='https://www.linkedin.com/feed'>Fil</a>") == []
 
 

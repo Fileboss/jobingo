@@ -3,45 +3,25 @@ import pytest
 from jobingo.domain.personal_data import find_personal_data, redact
 
 
-def test_detects_email():
-    findings = find_personal_data("Contact: prenom.nom@example.org pour plus d'infos.")
-    assert len(findings) == 1
-    assert findings[0].kind == "email"
-    assert findings[0].line_no == 1
-
-
-def test_detects_french_phone_number():
-    findings = find_personal_data("Tel: 06 12 34 56 78")
-    assert any(f.kind == "phone" for f in findings)
-
-
-def test_detects_international_phone_number():
-    findings = find_personal_data("Tel: +33 6 00 00 00 00")
-    assert any(f.kind == "phone" for f in findings)
-
-
 @pytest.mark.parametrize(
-    "text",
+    ("text", "found"),
     [
-        "Voir https://www.linkedin.com/in/pseudo",
-        "Voir www.pseudo.example",
-        "Voir linkedin.com/in/pseudo",
-        "Voir github.com/pseudo",
+        ("Contact: prenom.nom@example.org pour plus d'infos.", [("email", 1)]),
+        (
+            "## Résumé\nTexte. <!-- id=resume -->\n\n- Contact: a@b.fr <!-- id=x -->\n",
+            [("email", 4)],
+        ),
+        ("Tel: 06 12 34 56 78", [("phone", 1)]),
+        ("Tel: +33 6 00 00 00 00", [("phone", 1)]),
+        ("Voir https://www.linkedin.com/in/pseudo", [("url", 1)]),
+        ("Voir www.pseudo.example", [("url", 1)]),
+        ("Voir linkedin.com/in/pseudo", [("url", 1)]),
+        ("Voir github.com/pseudo", [("url", 1)]),
+        ("## Résumé\nTexte libre, réécrit à la demande. <!-- id=resume -->\n", []),
     ],
 )
-def test_detects_profile_url(text: str):
-    assert any(f.kind == "url" for f in find_personal_data(text))
-
-
-def test_reports_correct_line_number():
-    text = "## Résumé\nTexte libre. <!-- id=resume -->\n\n- Contact: a@b.fr <!-- id=x -->\n"
-    findings = find_personal_data(text)
-    assert findings[0].line_no == 4
-
-
-def test_clean_cv_has_no_findings():
-    text = "## Résumé\nTexte libre, réécrit à la demande. <!-- id=resume -->\n"
-    assert find_personal_data(text) == []
+def test_contact_details_are_found_on_their_line(text: str, found: list[tuple[str, int]]):
+    assert [(f.kind, f.line_no) for f in find_personal_data(text)] == found
 
 
 IDENTITY = ["Camille Durand", "camille.durand@example.net", "06 12 34 56 78", "Hélène", "Morel"]

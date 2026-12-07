@@ -38,12 +38,6 @@ def test_every_route_but_health_and_login_needs_a_session(anonymous: TestClient)
     assert sorted(open_routes) == ["DELETE /api/session", "GET /api/health", "POST /api/session"]
 
 
-def test_without_a_session_the_api_answers_401(anonymous: TestClient):
-    assert anonymous.get("/api/me").status_code == 401
-    assert anonymous.get("/api/cv/fr").status_code == 401
-    assert anonymous.get("/api/health").status_code == 200
-
-
 def test_a_login_opens_a_session_in_a_protected_cookie(anonymous: TestClient, conn: Conn):
     accounts.create_account(conn, TEST_USERNAME, TEST_PASSWORD)
 
@@ -202,9 +196,13 @@ def test_an_account_needs_a_valid_name_and_a_long_password(
 
 
 def test_an_account_is_created_once(conn: Conn):
-    accounts.create_account(conn, "alex", TEST_PASSWORD)
+    created = accounts.create_account(conn, "alex", TEST_PASSWORD)
     with pytest.raises(accounts.AccountError, match="already exists"):
         accounts.create_account(conn, "ALEX", TEST_PASSWORD)
+    assert accounts.ensure_account(conn, "alex") == accounts.ensure_account(conn, "alex")
+    assert accounts.ensure_account(conn, "alex").id == created.id
+    assert accounts.ensure_account(conn, "sam").id != created.id
+    assert accounts.get_account(conn, "nobody") is None
 
 
 def test_the_command_line_creates_lists_and_resets(

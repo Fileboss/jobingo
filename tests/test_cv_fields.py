@@ -92,18 +92,15 @@ def test_keywords_take_a_hash_or_not_and_bad_ones_are_reported():
     assert split_tags(["3d", "ok"]) == (["ok"], ["3d"])
 
 
-def test_an_experience_without_title_keeps_its_achievements():
+def test_an_experience_without_title_keeps_its_achievements_and_an_empty_row_is_dropped():
     fields = CvFields(experiences=[ExperienceFields(bullets=["une réalisation"])])
     written = fields_to_markdown(fields)
     assert written == f"## Expériences\n\n### {UNTITLED_EXPERIENCE}\n\n- une réalisation\n"
     assert parse_fields(written).others == []
-
-
-def test_an_empty_row_is_dropped():
     assert fields_to_markdown(CvFields(experiences=[ExperienceFields()])) == ""
 
 
-def test_typed_bullet_markers_and_blank_lines_are_tidied():
+def test_typed_bullet_markers_blank_lines_and_line_breaks_are_tidied():
     fields = CvFields(
         experiences=[
             ExperienceFields(
@@ -118,9 +115,7 @@ def test_typed_bullet_markers_and_blank_lines_are_tidied():
         "deux",
         "trois",
     ]
-
-
-def test_a_line_break_in_a_title_field_does_not_split_the_title():
+    # A line break in a title field does not split the title.
     fields = CvFields(experiences=[ExperienceFields(company="A\nB", role="C")])
     assert fields_to_markdown(fields) == "## Expériences\n\n### A B — C\n"
 

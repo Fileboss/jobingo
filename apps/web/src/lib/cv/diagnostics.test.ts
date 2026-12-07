@@ -31,22 +31,16 @@ const at = (line_no: number): CvDiagnostic => ({
 });
 
 describe('experienceIndexOf', () => {
-	it('finds the experience holding the line', () => {
+	it('finds the experience holding the line, its title line included', () => {
 		expect(experienceIndexOf(at(9), text)).toBe(0);
 		expect(experienceIndexOf(at(13), text)).toBe(1);
-	});
-
-	it('counts the title line as part of its experience', () => {
 		expect(experienceIndexOf(at(11), text)).toBe(1);
 	});
 
-	it('returns null outside the experiences', () => {
+	it('returns null outside the experiences, or for a diagnostic without a line', () => {
 		expect(experienceIndexOf(at(3), text)).toBeNull();
 		expect(experienceIndexOf(at(5), text)).toBeNull();
 		expect(experienceIndexOf(at(17), text)).toBeNull();
-	});
-
-	it('returns null for a diagnostic without a line', () => {
 		expect(experienceIndexOf(at(0), text)).toBeNull();
 	});
 });

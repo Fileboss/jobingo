@@ -20,13 +20,6 @@ from jobingo_api.main import create_app
 CONTRACT = Path(__file__).resolve().parent.parent / "apps" / "web" / "openapi.json"
 
 
-def test_me_is_the_logged_in_account(client: TestClient):
-    response = client.get("/api/me")
-
-    assert response.status_code == 200
-    assert response.json()["username"] == TEST_USERNAME
-
-
 def test_health_reports_the_database(client: TestClient):
     response = client.get("/api/health")
 
@@ -45,13 +38,6 @@ def test_health_is_503_when_the_database_fails(client: TestClient, monkeypatch: 
 
     assert response.status_code == 503
     assert response.json() == {"database": "unavailable"}
-
-
-def test_an_unknown_api_path_is_a_json_404(client: TestClient):
-    response = client.get("/api/nope")
-
-    assert response.status_code == 404
-    assert response.headers["content-type"] == "application/json"
 
 
 def test_the_committed_contract_matches_the_app():
@@ -83,9 +69,11 @@ class TestRequestProtections:
         with TestClient(app, base_url="http://127.0.0.1") as test_client:
             yield test_client
 
-    def test_another_host_is_refused(self, client: TestClient):
+    def test_another_host_is_refused_with_the_headers(self, client: TestClient):
         # What a DNS rebinding attack looks like from the server.
-        assert client.get("/api/me", headers={"Host": "evil.example"}).status_code == 400
+        response = client.get("/api/me", headers={"Host": "evil.example"})
+        assert response.status_code == 400
+        assert response.headers["x-content-type-options"] == "nosniff"
 
     @pytest.mark.parametrize("host", ["127.0.0.1:8000", "localhost:8000", "localhost:5173"])
     def test_local_hosts_are_accepted(self, client: TestClient, host: str):
@@ -114,10 +102,7 @@ class TestRequestProtections:
         assert headers["cache-control"] == "no-store"
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'"
-
-    def test_every_response_refuses_framing_and_device_access(self, client: TestClient):
-        headers = client.get("/api/health").headers
-
+        headers = client.get("/api/health").headers  # every response, even without a session
         assert headers["x-frame-options"] == "DENY"
         assert headers["cross-origin-opener-policy"] == "same-origin"
         assert "camera=()" in headers["permissions-policy"]
@@ -159,10 +144,6 @@ class TestRequestProtections:
         with pytest.raises(ValueError, match="https:// origin"):
             Settings(public_url=url, _env_file=None)  # type: ignore[call-arg]
 
-    def test_a_refused_host_still_gets_the_headers(self, client: TestClient):
-        response = client.get("/api/me", headers={"Host": "evil.example"})
-        assert response.headers["x-content-type-options"] == "nosniff"
-
 
 class TestServingTheClient:
     @pytest.fixture
@@ -184,11 +165,11 @@ class TestServingTheClient:
     def test_a_client_route_gets_the_page(self, with_build: TestClient, path: str):
         assert "client" in with_build.get(path).text
 
-    def test_an_unknown_api_path_stays_a_404(self, with_build: TestClient):
-        assert with_build.get("/api/nope").status_code == 404
-
     def test_the_api_wins_over_the_client(self, with_build: TestClient, settings: Settings):
         assert with_build.get("/api/me").json()["username"] == TEST_USERNAME
+        unknown = with_build.get("/api/nope")
+        assert unknown.status_code == 404
+        assert unknown.headers["content-type"] == "application/json"
 
     def test_nothing_outside_the_build_is_served(self, with_build: TestClient):
         assert "secret" not in with_build.get("/%2e%2e/secret.txt").text

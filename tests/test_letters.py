@@ -66,16 +66,13 @@ def test_the_shipped_template_uses_exactly_its_declared_slots():
     assert used == {spec.name for spec in load_letter_manifest().slots}
 
 
-def test_dates_are_written_in_french():
+def test_dates_are_written_in_french_and_a_figure_keeps_its_unit():
     from datetime import date
+
+    from jobingo.render.letter import paragraphs
 
     assert french_date(date(2026, 11, 1)) == "1er novembre 2026"
     assert french_date(date(2026, 8, 15)) == "15 août 2026"
-
-
-def test_paragraphs_keep_a_figure_with_its_unit():
-    from jobingo.render.letter import paragraphs
-
     assert paragraphs("De 20 à 85 %,\nsur 60 k€.\n\nSuite.") == [
         "De 20 à 85\u00a0%, sur 60\u00a0k€.",
         "Suite.",

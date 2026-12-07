@@ -52,6 +52,12 @@ def _b64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
 
+def _gif() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(out, format="GIF")
+    return out.getvalue()
+
+
 def _upload(client: TestClient, data: bytes) -> Any:
     return client.put("/api/identity/photo", json={"data_base64": _b64(data)})
 
@@ -99,14 +105,10 @@ def test_a_saved_identity_replaces_the_previous_and_survives_a_restart(
         assert second.get("/api/identity/photo").status_code == 200
 
 
-def test_saving_the_identity_keeps_the_photo(client: TestClient):
+def test_saving_the_identity_keeps_the_photo_and_neither_is_cached(client: TestClient):
     _upload(client, jpeg_bytes())
 
     assert client.put("/api/identity", json=ALEX).json()["has_photo"] is True
-
-
-def test_identity_and_photo_responses_are_not_cached(client: TestClient):
-    _upload(client, jpeg_bytes())
     for path in ("/api/identity", "/api/identity/photo"):
         assert client.get(path).headers["cache-control"] == "no-store"
 
@@ -169,6 +171,7 @@ def test_a_large_photo_is_scaled_down(client: TestClient):
         ("pas du base64 !", "illisible"),
         (_b64(b"du texte, pas une image"), "illisible"),
         (_b64(b"GIF89a"), "illisible"),
+        (_b64(_gif()), "JPEG et PNG"),
         ("A" * ((photo.MAX_UPLOAD_BYTES + 2) // 3 * 4 + 4), "trop lourde"),
     ],
 )
@@ -178,16 +181,6 @@ def test_an_unusable_upload_is_refused_in_french(client: TestClient, body: str, 
     assert response.status_code == 400
     assert expected in response.json()["message"]
     assert client.get("/api/identity").json()["has_photo"] is False
-
-
-def test_a_format_other_than_jpeg_or_png_is_refused(client: TestClient):
-    out = io.BytesIO()
-    Image.new("RGB", (10, 10)).save(out, format="GIF")
-
-    response = _upload(client, out.getvalue())
-
-    assert response.status_code == 400
-    assert "JPEG et PNG" in response.json()["message"]
 
 
 def test_a_picture_over_the_pixel_limit_is_refused(
@@ -264,11 +257,11 @@ def test_a_cv_never_saved_has_an_empty_page(client: TestClient):
 def test_the_choice_survives_a_reload_and_can_be_undone(client: TestClient):
     _save_cv(client)
 
-    saved = _choose(client, ["nordlys-02", "skill-java"], panneau_competences=False)
+    saved = _choose(client, ["nordlys-02", "n-existe-pas", "skill-java"], panneau_competences=False)
 
     assert saved.status_code == 200
     page = client.get("/api/cv/fr/selection").json()
-    assert page["excluded_ids"] == ["nordlys-02", "skill-java"]
+    assert page["excluded_ids"] == ["nordlys-02", "skill-java"]  # an unknown id is not stored
     assert page["options"]["panneau_competences"] is False
     bullets = {b["id"]: b["selected"] for b in page["experiences"][0]["bullets"]}
     assert bullets["nordlys-02"] is False and bullets["nordlys-01"] is True
@@ -297,12 +290,6 @@ def test_a_removed_id_is_ignored_and_a_new_item_is_selected(client: TestClient):
     assert {c["id"]: c["selected"] for c in page["competences"]}["skill-rust"] is True
 
 
-def test_an_unknown_id_is_not_stored(client: TestClient):
-    _save_cv(client)
-
-    assert _choose(client, ["n-existe-pas", "skill-java"]).json()["excluded_ids"] == ["skill-java"]
-
-
 def test_the_selection_of_one_user_does_not_reach_another(conn: Conn, client: TestClient):
     _save_cv(client)
     _choose(client, ["skill-java"])
@@ -329,6 +316,9 @@ def test_the_photo_option_needs_a_photo(client: TestClient):
     assert client.get("/api/cv/fr/selection").json()["option_blockers"]["photo"] is None
     assert _choose(client, [], photo=True).json()["options"]["photo"] is True
 
+    client.delete("/api/identity/photo")  # turns the option off, without an error
+    assert client.get("/api/cv/fr/selection").json()["options"]["photo"] is False
+
 
 def test_the_hobbies_option_needs_hobbies(client: TestClient):
     _save_cv(client)
@@ -337,31 +327,13 @@ def test_the_hobbies_option_needs_hobbies(client: TestClient):
     assert page["options"]["loisirs"] is False
     assert "Loisirs" in page["option_blockers"]["loisirs"]
     assert _choose(client, [], loisirs=True).status_code == 400
+    # A choice made while the option is blocked sends it off, as the screen shows it,
+    # without turning it off for later.
+    _choose(client, ["skill-java"])
 
     _save_cv(client, FIXTURE + HOBBIES)
     page = client.get("/api/cv/fr/selection").json()
     assert page["options"]["loisirs"] is True and page["option_blockers"]["loisirs"] is None
-
-
-def test_a_choice_made_while_an_option_is_blocked_does_not_turn_it_off_for_later(
-    client: TestClient,
-):
-    _save_cv(client)
-    _choose(client, ["skill-java"])  # sends loisirs off, as the screen shows it
-
-    _save_cv(client, FIXTURE + HOBBIES)
-
-    assert client.get("/api/cv/fr/selection").json()["options"]["loisirs"] is True
-
-
-def test_removing_the_photo_turns_its_option_off_without_an_error(client: TestClient):
-    _save_cv(client)
-    _upload(client, jpeg_bytes())
-    _choose(client, [], photo=True)
-
-    client.delete("/api/identity/photo")
-
-    assert client.get("/api/cv/fr/selection").json()["options"]["photo"] is False
 
 
 # --- PDF --------------------------------------------------------------------------
@@ -387,7 +359,7 @@ def test_the_pdf_carries_identity_selection_and_headers(client: TestClient):
 
 
 @needs_engine
-def test_without_an_identity_the_pdf_still_renders_with_a_neutral_name(client: TestClient):
+def test_the_filename_is_neutral_without_a_name_and_ascii_with_accents(client: TestClient):
     _save_cv(client)
     _choose(client, [])
 
@@ -397,9 +369,6 @@ def test_without_an_identity_the_pdf_still_renders_with_a_neutral_name(client: T
     assert response.headers["content-disposition"] == 'inline; filename="cv.pdf"'
     assert "Nordlys" in extract_pdf_text(response.content)
 
-
-@needs_engine
-def test_a_name_with_accents_gives_an_ascii_filename(client: TestClient):
     client.put("/api/identity", json={**ALEX, "name": "Élodie Lefèvre-Çelik"})
 
     disposition = client.get("/api/cv/fr/pdf").headers["content-disposition"]
@@ -424,22 +393,15 @@ def test_the_photo_goes_on_the_page_only_with_its_option(client: TestClient):
 
 
 @needs_engine
-def test_a_cv_over_one_page_is_served_and_counted(client: TestClient):
+def test_pages_over_one_and_items_cut_from_the_panel_are_counted(client: TestClient):
     long_cv = "## Expériences\n\n" + "\n\n".join(
         f"### Société {n} — Développeur — 2000 – 2001\n\n"
         + "\n".join(f"- Réalisation {b} chez {n}" for b in range(8))
         for n in range(10)
     )
     _save_cv(client, long_cv)
+    assert int(client.get("/api/cv/fr/pdf").headers["x-page-count"]) > 1
 
-    response = client.get("/api/cv/fr/pdf")
-
-    assert response.status_code == 200
-    assert int(response.headers["x-page-count"]) > 1
-
-
-@needs_engine
-def test_items_cut_from_the_panel_are_counted(client: TestClient):
     _save_cv(client)
     assert client.get("/api/cv/fr/pdf").headers["x-missing-items"] == "0"
 
