@@ -326,3 +326,17 @@ test('every field shows where the keyboard is, in both modes', async ({ page }) 
 	await textEditor(page).focus();
 	expect(await marked(textEditor(page))).toBe(true);
 });
+
+test('the interface shows its own fonts, whatever the system has', async ({ page }) => {
+	await open(page);
+	await textMode(page).click();
+	await expect(textEditor(page)).toBeVisible();
+	const loaded = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.fonts]
+			.filter((font) => font.status === 'loaded')
+			.map((font) => font.family.replace(/"/g, ''));
+	});
+	expect(loaded).toContain('Ysabeau Variable');
+	expect(loaded).toContain('JetBrains Mono Variable');
+});
