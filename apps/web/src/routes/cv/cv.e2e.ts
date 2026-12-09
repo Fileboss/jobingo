@@ -291,3 +291,73 @@ test('long texts wrap inside their cards, on a phone and on a wide screen', asyn
 	await page.getByRole('textbox', { name: 'Entreprise' }).fill('Nordlys\nOslo');
 	await expect(page.getByRole('textbox', { name: 'Entreprise' })).toHaveValue('Nordlys Oslo');
 });
+
+test('every field shows where the keyboard is, in both modes', async ({ page }) => {
+	await open(page);
+	// @tailwindcss/forms makes a focused field's outline transparent: each field brings its own mark.
+	const marked = (field: ReturnType<Page['getByRole']>) =>
+		field.evaluate((element) => {
+			const style = getComputedStyle(element);
+			const outline =
+				style.outlineStyle !== 'none' &&
+				parseFloat(style.outlineWidth) > 0 &&
+				!/rgba\(.*,\s*0\)|transparent/.test(style.outlineColor);
+			// A shadow counts when one of its layers has a colour and a size: a ring of 0 does not.
+			const shadow = style.boxShadow
+				.split(/,(?![^(]*\))/)
+				.some(
+					(layer) =>
+						!/rgba\([^)]*,\s*0\)|transparent/.test(layer) &&
+						/(^|\s)-?[1-9][\d.]*px/.test(layer.replace(/rgba?\([^)]*\)/g, ''))
+				);
+			return outline || shadow;
+		});
+	const fields = [
+		resume(page),
+		page.getByRole('textbox', { name: /^Poste de/ }),
+		page.getByRole('textbox', { name: /^Mots-clés de/ })
+	];
+	for (const field of fields) {
+		await field.focus();
+		expect(await marked(field)).toBe(true);
+	}
+
+	await textMode(page).click();
+	await textEditor(page).focus();
+	expect(await marked(textEditor(page))).toBe(true);
+});
+
+test('the interface shows its own fonts, whatever the system has', async ({ page }) => {
+	await open(page);
+	await textMode(page).click();
+	await expect(textEditor(page)).toBeVisible();
+	const loaded = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.fonts]
+			.filter((font) => font.status === 'loaded')
+			.map((font) => font.family.replace(/"/g, ''));
+	});
+	expect(loaded).toContain('Ysabeau Variable');
+	expect(loaded).toContain('JetBrains Mono Variable');
+});
+
+test('the first Tab offers to skip the navigation, straight to the one main area', async ({
+	page
+}) => {
+	await open(page);
+	await expect(resume(page)).toBeVisible();
+	await expect(page.getByRole('main')).toHaveCount(1);
+
+	await page.keyboard.press('Tab');
+	const skip = page.getByRole('link', { name: 'Aller au contenu' });
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeInViewport();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('main')).toBeFocused();
+	// The next Tab goes into the page, past the navigation.
+	await page.keyboard.press('Tab');
+	const inMain = await page.evaluate(() =>
+		document.querySelector('main')?.contains(document.activeElement)
+	);
+	expect(inMain).toBe(true);
+});

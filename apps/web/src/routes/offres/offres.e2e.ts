@@ -222,7 +222,12 @@ test('a missed salary is corrected on the offer, and its score goes stale', asyn
 	await form.getByLabel('Salaire minimum').fill('70000');
 	await form.getByLabel('Salaire maximum').fill('60000');
 	await expect(form.getByRole('alert')).toHaveText('Le salaire minimum dépasse le maximum.');
-	await expect(form.getByRole('button', { name: 'Enregistrer la correction' })).toBeDisabled();
+	await expect(form.getByLabel('Salaire maximum')).toHaveAttribute('aria-invalid', 'true');
+	// The button stays: a click says what is wrong, and puts the keyboard on it.
+	await form.getByLabel('Salaire minimum').focus();
+	await form.getByRole('button', { name: 'Enregistrer la correction' }).click();
+	await expect(form.getByLabel('Salaire maximum')).toBeFocused();
+	expect(api.edits).toEqual([]);
 	await form.getByLabel('Salaire maximum').fill('80000');
 	await form.getByLabel('Lieux').fill('Lyon, Grenoble');
 	await form.getByRole('button', { name: 'Enregistrer la correction' }).click();

@@ -16,3 +16,4 @@ Bugs the user reported and corrections of how Claude worked. Don't repeat them. 
 - [Long texts wrap inside their card, at every width](2026-12-03-long-texts-overflowed-the-cv-form.md): when styling a form field, a list of bubbles or a card that holds typed text, or checking a screen's layout
 - [Place an element after text by the text's real width, not a fixed step](2026-12-03-tabs-placed-by-a-fixed-step-overlapped.md): when laying out staggered tabs or anything placed after text whose width depends on the font, or choosing the interface's font
 - [A field in a column takes the column's width](2026-12-03-criteria-fields-overlapped.md): when putting inputs, sliders or buttons in grid or flex columns, on any screen
+- [Start new work from the release branch in progress, not from `main`](2026-12-09-base-work-on-the-release-branch.md): when creating a branch or worktree for new work while a `release/**` branch holds work not yet merged into `main`

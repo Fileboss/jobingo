@@ -47,7 +47,7 @@
 
 <main class="flex flex-1 items-center justify-center px-4 py-12">
 	<div class="w-full max-w-md">
-		<p class="mb-8 text-center text-5xl font-extrabold text-ink">Jobingo</p>
+		<h1 class="mb-8 text-center text-5xl font-extrabold text-ink">Jobingo</h1>
 		<BristolCard title="Connexion" colour="blue">
 			<form class="flex flex-col gap-5" {onsubmit}>
 				<label class="flex flex-col gap-1 font-bold text-ink">

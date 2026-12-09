@@ -292,6 +292,8 @@
 					<span class="font-bold">Poste</span>
 					<input
 						bind:value={title}
+						name="title"
+						autocomplete="off"
 						required
 						maxlength="300"
 						class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
@@ -301,6 +303,8 @@
 					<span class="font-bold">Entreprise</span>
 					<input
 						bind:value={company}
+						name="company"
+						autocomplete="off"
 						maxlength="300"
 						class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 					/>

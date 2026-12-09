@@ -349,6 +349,11 @@ const sent: Schemas['ActionView'] = {
 /** Every API path the screens ask for, answered from the data above. */
 function answer(method: string, path: string): unknown {
 	const routes: [RegExp, () => unknown][] = [
+		// The fictional account, on a local server: mail and « Suivi de l'IA » on.
+		[
+			/^\/api\/me$/,
+			(): Schemas['Me'] => ({ id: 1, username: 'alex', mail_enabled: true, observability: true })
+		],
 		[/^\/api\/cv\/fr(\/convert)?$/, () => cvDocument()],
 		[/^\/api\/letter-example$/, () => ({ text: '', updated_at: null })],
 		[/^\/api\/offers$/, () => offers],

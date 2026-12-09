@@ -8,7 +8,7 @@ applies_when: Laying out staggered tabs, labels or any element placed after text
 
 ## What happened
 
-In production, the empty « Mon CV » binder showed its tabs overlapping: « Expériences » ran under « Projets », « Compétences » under « Loisirs ». Each tab was shifted by a fixed 7.25rem, and a label wider than that ran under the next one. The interface's font, `Ysabeau Variable`, is declared but never loaded, so a Mac falls back to Avenir Next, which is wider. Whether to load Ysabeau or drop it is left to the user.
+In production, the empty « Mon CV » binder showed its tabs overlapping: « Expériences » ran under « Projets », « Compétences » under « Loisirs ». Each tab was shifted by a fixed 7.25rem, and a label wider than that ran under the next one. The interface's font, `Ysabeau Variable`, was declared but not loaded then, so a Mac fell back to Avenir Next, which is wider. It is bundled since 2026-12-09, but the fallback still shows while it loads.
 
 ## What to do instead
 

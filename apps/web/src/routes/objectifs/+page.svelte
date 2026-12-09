@@ -106,6 +106,10 @@
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
+		if (criteriaProblem) {
+			criterionFields[criteriaProblem.index]?.focus();
+			return;
+		}
 		saving = true;
 		failure = null;
 		try {
@@ -137,14 +141,19 @@
 			criteria = [...criteria, { label: '', description: '', weight: 1 }];
 	}
 
-	/** What the server would refuse, said before sending. */
-	let criteriaProblem = $derived.by(() => {
+	/** What the server would refuse, said before sending, on the criterion at fault. */
+	let criteriaProblem = $derived.by((): { index: number; message: string } | null => {
 		const labels = criteria.map((c) => c.label.trim().toLocaleLowerCase('fr'));
-		if (!criteria.length) return 'Gardez au moins un critère.';
-		if (labels.some((label) => !label)) return 'Chaque critère a besoin d’un nom.';
-		if (new Set(labels).size !== labels.length) return 'Deux critères portent le même nom.';
+		if (!criteria.length) return { index: -1, message: 'Gardez au moins un critère.' };
+		const unnamed = labels.findIndex((label) => !label);
+		if (unnamed >= 0) return { index: unnamed, message: 'Chaque critère a besoin d’un nom.' };
+		const repeated = labels.findIndex((label, i) => labels.indexOf(label) !== i);
+		if (repeated >= 0) return { index: repeated, message: 'Deux critères portent le même nom.' };
 		return null;
 	});
+	/** The name field of each criterion, to put the keyboard on the one at fault. */
+	const criterionFields: HTMLInputElement[] = [];
+	const criterionErrorId = 'objectifs-critere-erreur';
 
 	let dirty = $derived(phase === 'ready' && JSON.stringify(body()) !== savedKey);
 	let passing = $derived(view?.offers.filter((offer) => offer.passed) ?? []);
@@ -210,7 +219,7 @@
 								bind:value={locations}
 								label="Lieux"
 								item="le lieu"
-								placeholder="Lyon, Villeurbanne"
+								placeholder="Lyon, Villeurbanne…"
 								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
 							<span class="text-sm text-ink-soft"
@@ -221,11 +230,13 @@
 							<span class="font-bold">Salaire minimum</span>
 							<input
 								bind:value={salary}
+								name="salary-min"
+								autocomplete="off"
 								type="number"
 								min="0"
 								step="any"
 								inputmode="numeric"
-								placeholder="55000"
+								placeholder="55&#8239;000…"
 								class="rounded-sm border-ink/40 bg-paper tabular-nums focus:border-ink focus:ring-ink"
 							/>
 							<span class="text-sm text-ink-soft"
@@ -238,7 +249,7 @@
 							<TagInput
 								bind:value={keywords}
 								label="Mots-clés exclus"
-								placeholder="régie, ESN, centre d’appels"
+								placeholder="régie, ESN, centre d’appels…"
 								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
 							<span class="text-sm text-ink-soft"
@@ -290,9 +301,16 @@
 								<label class="grid min-w-0 gap-1">
 									<span class="text-sm font-bold">Critère {index + 1}</span>
 									<input
+										bind:this={criterionFields[index]}
 										bind:value={criterion.label}
+										aria-invalid={criteriaProblem?.index === index || undefined}
+										aria-describedby={criteriaProblem?.index === index
+											? criterionErrorId
+											: undefined}
+										name="criterion-{index + 1}"
+										autocomplete="off"
 										maxlength="60"
-										placeholder="Mission"
+										placeholder="Mission…"
 										class="w-full min-w-0 rounded-sm border-ink/40 bg-paper font-bold focus:border-ink focus:ring-ink"
 									/>
 								</label>
@@ -300,8 +318,10 @@
 									<span class="text-sm text-ink-soft">Ce qu’il juge</span>
 									<input
 										bind:value={criterion.description}
+										name="criterion-{index + 1}-description"
+										autocomplete="off"
 										maxlength="300"
-										placeholder="ce que le poste fait faire"
+										placeholder="ce que le poste fait faire…"
 										class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 									/>
 								</label>
@@ -330,6 +350,15 @@
 								>
 									<TrashIcon />
 								</button>
+								{#if criteriaProblem?.index === index}
+									<p
+										id={criterionErrorId}
+										role="alert"
+										class="col-span-full text-sm font-bold text-alert"
+									>
+										{criteriaProblem.message}
+									</p>
+								{/if}
 							</li>
 						{/each}
 					</ol>
@@ -341,8 +370,10 @@
 						>
 						<span class="text-sm text-ink-soft">{criteria.length} sur {MAX_CRITERIA} au plus.</span>
 					</div>
-					{#if criteriaProblem}
-						<p role="alert" class="mt-3 bg-paper px-4 py-2 font-bold text-ink">{criteriaProblem}</p>
+					{#if criteriaProblem?.index === -1}
+						<p role="alert" class="mt-3 bg-paper px-4 py-2 font-bold text-ink">
+							{criteriaProblem.message}
+						</p>
 					{/if}
 				</BristolCard>
 
@@ -351,6 +382,7 @@
 						<span class="sr-only">Préférences</span>
 						<textarea
 							bind:value={preferences}
+							name="preferences"
 							rows="6"
 							maxlength="4000"
 							placeholder="Le poste, l’équipe, les pratiques qui comptent pour vous, ce que vous évitez…"
@@ -366,9 +398,7 @@
 					<p role="alert" class="bg-alert px-4 py-2 font-bold text-white">{failure}</p>
 				{/if}
 				<div class="flex flex-wrap items-center gap-4">
-					<Button type="submit" disabled={!dirty || saving || criteriaProblem !== null}
-						>Enregistrer</Button
-					>
+					<Button type="submit" disabled={!dirty || saving}>Enregistrer</Button>
 					<p role="status" class="text-ink-soft">
 						{#if saving}
 							Enregistrement…

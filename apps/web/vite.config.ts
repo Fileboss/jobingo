@@ -33,6 +33,10 @@ export default defineConfig({
 			}
 		})
 	],
+	// Fonts stay files: an inlined `data:` font would break the CSP's `default-src 'self'`.
+	build: {
+		assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined)
+	},
 	// Each worktree has its own ports (scripts/worktree.sh).
 	server: {
 		port: Number(process.env.WEB_PORT ?? 5173),

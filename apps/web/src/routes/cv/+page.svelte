@@ -156,13 +156,13 @@
 				</p>
 			{/if}
 
-			<main inert={editor.busy === 'switch'} class="min-w-0">
+			<div inert={editor.busy === 'switch'} class="min-w-0">
 				{#if editor.mode === 'form'}
 					<CvForm {editor} />
 				{:else}
 					<CvTextEditor bind:this={textEditor} bind:value={editor.text} label="Texte du CV" />
 				{/if}
-			</main>
+			</div>
 			<div class="max-xl:order-first max-xl:mb-6">
 				<CvDiagnostics diagnostics={editor.diagnostics} {place} onselect={select} />
 			</div>

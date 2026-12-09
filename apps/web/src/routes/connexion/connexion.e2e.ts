@@ -44,6 +44,8 @@ test('a screen without a session goes to the login, then comes back to it', asyn
 
 	await expect(page).toHaveURL(/\/connexion\?suite=%2Fidentite$/);
 	await expect(page.getByRole('navigation')).toHaveCount(0);
+	await expect(page.getByRole('heading', { level: 1, name: 'Jobingo' })).toBeVisible();
+	await expect(page.getByRole('main')).toHaveCount(1);
 	await logIn(page);
 
 	await expect(page).toHaveURL(/\/identite$/);

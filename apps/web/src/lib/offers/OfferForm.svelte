@@ -55,15 +55,26 @@
 	let saving = $state(false);
 	let failure = $state<string | null>(null);
 
-	/** What the server would refuse, said before sending. */
-	let problem = $derived.by(() => {
-		if (!title.trim()) return 'L’intitulé est obligatoire.';
+	type Field = 'title' | 'salaryMax' | 'url';
+	/** What the server would refuse, said before sending, under the field at fault. */
+	let problem = $derived.by((): { field: Field; message: string } | null => {
+		if (!title.trim()) return { field: 'title', message: 'L’intitulé est obligatoire.' };
 		if (salaryMin != null && salaryMax != null && salaryMin > salaryMax)
-			return 'Le salaire minimum dépasse le maximum.';
+			return { field: 'salaryMax', message: 'Le salaire minimum dépasse le maximum.' };
 		if (url.trim() && !/^https?:\/\/\S+$/i.test(url.trim()))
-			return 'L’adresse de l’annonce doit commencer par http:// ou https://.';
+			return {
+				field: 'url',
+				message: 'L’adresse de l’annonce doit commencer par http:// ou https://.'
+			};
 		return null;
 	});
+	const fields: Partial<Record<Field, HTMLInputElement>> = {};
+	const errorId = (field: Field) => `offre-${initial.id}-${field}-erreur`;
+	/** The attributes of a field, invalid while it holds the problem. */
+	const check = (field: Field) =>
+		problem?.field === field
+			? { 'aria-invalid': true as const, 'aria-describedby': errorId(field) }
+			: {};
 
 	/** An empty number field is `null`, or an empty string in some browsers. */
 	const amount = (value: number | null | string) =>
@@ -71,7 +82,10 @@
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
-		if (problem) return;
+		if (problem) {
+			fields[problem.field]?.focus();
+			return;
+		}
 		saving = true;
 		failure = null;
 		try {
@@ -111,6 +125,14 @@
 		'w-full rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink disabled:opacity-60';
 </script>
 
+{#snippet error(field: Field)}
+	{#if problem?.field === field}
+		<span id={errorId(field)} role="alert" class="text-sm font-bold text-alert">
+			{problem.message}
+		</span>
+	{/if}
+{/snippet}
+
 <form
 	class="mt-5 grid gap-5 bg-bristol-yellow px-5 py-5"
 	onsubmit={save}
@@ -129,24 +151,42 @@
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-2">
-		<label class="grid gap-1">
-			<span class="text-sm font-bold">Intitulé</span>
-			<input class={input} bind:value={title} required maxlength="300" />
-		</label>
+		<div class="grid gap-1">
+			<label class="grid gap-1">
+				<span class="text-sm font-bold">Intitulé</span>
+				<input
+					class={input}
+					bind:this={fields.title}
+					bind:value={title}
+					{...check('title')}
+					name="title"
+					autocomplete="off"
+					required
+					maxlength="300"
+				/>
+			</label>
+			{@render error('title')}
+		</div>
 		<label class="grid gap-1">
 			<span class="text-sm font-bold">Entreprise</span>
-			<input class={input} bind:value={company} maxlength="300" />
+			<input class={input} bind:value={company} name="company" autocomplete="off" maxlength="300" />
 		</label>
 		<label class="grid gap-1 sm:col-span-2">
 			<span class="text-sm font-bold">Lieux</span>
-			<input class={input} bind:value={places} placeholder="Lyon, Grenoble" />
+			<input
+				class={input}
+				bind:value={places}
+				name="places"
+				autocomplete="off"
+				placeholder="Lyon, Grenoble…"
+			/>
 			<span class="text-sm text-ink-soft"
 				>Séparés par des virgules ; le premier sert à reconnaître l’offre.</span
 			>
 		</label>
 		<label class="grid gap-1">
 			<span class="text-sm font-bold">Contrat</span>
-			<select class={input} bind:value={contract}>
+			<select class={input} bind:value={contract} name="contract">
 				{#each CONTRACTS as choice (choice)}
 					<option value={choice}>{choice || 'Non précisé'}</option>
 				{/each}
@@ -154,7 +194,7 @@
 		</label>
 		<label class="grid gap-1">
 			<span class="text-sm font-bold">Télétravail</span>
-			<select class={input} bind:value={remote}>
+			<select class={input} bind:value={remote} name="remote">
 				{#each REMOTES as choice (choice)}
 					<option value={choice}>{choice ? remoteLabels[choice] : 'Non précisé'}</option>
 				{/each}
@@ -168,44 +208,63 @@
 				min="0"
 				step="1000"
 				bind:value={salaryMin}
-				placeholder="55000"
+				name="salary-min"
+				autocomplete="off"
+				placeholder="55&#8239;000…"
 			/>
 		</label>
-		<label class="grid gap-1">
-			<span class="text-sm font-bold">Salaire maximum (€ brut par an)</span>
-			<input
-				class={input}
-				type="number"
-				min="0"
-				step="1000"
-				bind:value={salaryMax}
-				placeholder="62000"
-			/>
-		</label>
-		<label class="grid gap-1 sm:col-span-2">
-			<span class="text-sm font-bold">Adresse de l’annonce</span>
-			<input class={input} type="url" bind:value={url} placeholder="https://…" maxlength="2000" />
-		</label>
+		<div class="grid gap-1">
+			<label class="grid gap-1">
+				<span class="text-sm font-bold">Salaire maximum (€ brut par an)</span>
+				<input
+					class={input}
+					type="number"
+					min="0"
+					step="1000"
+					bind:this={fields.salaryMax}
+					bind:value={salaryMax}
+					{...check('salaryMax')}
+					name="salary-max"
+					autocomplete="off"
+					placeholder="62&#8239;000…"
+				/>
+			</label>
+			{@render error('salaryMax')}
+		</div>
+		<div class="grid gap-1 sm:col-span-2">
+			<label class="grid gap-1">
+				<span class="text-sm font-bold">Adresse de l’annonce</span>
+				<input
+					class={input}
+					type="url"
+					bind:this={fields.url}
+					bind:value={url}
+					{...check('url')}
+					name="url"
+					autocomplete="off"
+					spellcheck="false"
+					placeholder="https://…"
+					maxlength="2000"
+				/>
+			</label>
+			{@render error('url')}
+		</div>
 		<label class="grid gap-1 sm:col-span-2">
 			<span class="text-sm font-bold">Annonce</span>
 			<textarea
 				class={[input, 'leading-relaxed']}
 				rows="10"
+				name="description"
 				bind:value={description}
 				maxlength="50000"></textarea>
 		</label>
 	</div>
 
-	{#if failure || problem}
-		<p
-			role="alert"
-			class={['px-4 py-2 font-bold', failure ? 'bg-alert text-white' : 'bg-paper text-ink']}
-		>
-			{failure ?? problem}
-		</p>
+	{#if failure}
+		<p role="alert" class="bg-alert px-4 py-2 font-bold text-white">{failure}</p>
 	{/if}
 	<div class="flex flex-wrap items-center gap-3">
-		<Button type="submit" disabled={saving || problem !== null}>
+		<Button type="submit" disabled={saving}>
 			{saving ? 'Enregistrement…' : 'Enregistrer la correction'}
 		</Button>
 		<Button variant="quiet" onclick={cancel} disabled={saving}>Annuler</Button>

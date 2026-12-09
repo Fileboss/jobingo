@@ -50,6 +50,8 @@
 		"vitest-browser-svelte": "^2.1.1"
 	},
 	"dependencies": {
+		"@fontsource-variable/jetbrains-mono": "^5.3.1",
+		"@fontsource-variable/ysabeau": "^5.3.1",
 		"openapi-fetch": "^0.17.0"
 	}
 }

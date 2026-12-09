@@ -384,6 +384,7 @@
 						<span class="text-sm font-bold">Événement</span>
 						<select
 							bind:value={kind}
+							name="event"
 							class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
 						>
 							{#each EVENT_TYPES as value (value)}<option {value}>{eventLabels[value]}</option
@@ -395,6 +396,7 @@
 						<input
 							type="date"
 							bind:value={day}
+							name="date"
 							required
 							class="rounded-sm border-ink/40 tabular-nums focus:border-ink focus:ring-ink"
 						/>
@@ -403,6 +405,8 @@
 						<span class="text-sm font-bold">Commentaire</span>
 						<input
 							bind:value={note}
+							name="comment"
+							autocomplete="off"
 							maxlength="2000"
 							placeholder="Facultatif"
 							class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
@@ -574,6 +578,7 @@
 							<span class="sr-only">Notes sur l’entreprise</span>
 							<textarea
 								bind:value={notes}
+								name="notes"
 								rows="4"
 								maxlength="10000"
 								placeholder="Ce que vous savez de l’équipe, du produit, d’une rencontre…"
@@ -598,6 +603,8 @@
 							<span class="text-sm font-bold">Nom</span>
 							<input
 								bind:value={contactName}
+								name="contact-name"
+								autocomplete="off"
 								maxlength="200"
 								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 							/>
@@ -607,6 +614,9 @@
 							<input
 								bind:value={contactEmail}
 								type="email"
+								name="contact-email"
+								autocomplete="off"
+								spellcheck="false"
 								maxlength="254"
 								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 							/>
@@ -615,6 +625,9 @@
 							<span class="text-sm font-bold">Téléphone</span>
 							<input
 								bind:value={contactPhone}
+								type="tel"
+								name="contact-phone"
+								autocomplete="off"
 								maxlength="50"
 								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 							/>

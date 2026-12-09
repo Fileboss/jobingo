@@ -128,7 +128,14 @@ test('the criteria start from a preset, then are the user’s own', async ({ pag
 	await page.getByRole('button', { name: 'Ajouter un critère' }).click();
 	const save = page.getByRole('button', { name: 'Enregistrer' });
 	await expect(page.getByText('Chaque critère a besoin d’un nom.')).toBeVisible();
-	await expect(save).toBeDisabled();
+	// The button stays: a click puts the keyboard on the criterion to name.
+	await save.click();
+	await expect(page.getByRole('textbox', { name: 'Critère 4' })).toBeFocused();
+	await expect(page.getByRole('textbox', { name: 'Critère 4' })).toHaveAttribute(
+		'aria-invalid',
+		'true'
+	);
+	expect(sent).toEqual([]);
 	await page.getByRole('textbox', { name: 'Critère 4' }).fill('Mission');
 	await expect(page.getByText('Deux critères portent le même nom.')).toBeVisible();
 	await page.getByRole('textbox', { name: 'Critère 4' }).fill('Trajet');
