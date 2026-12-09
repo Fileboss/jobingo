@@ -36,7 +36,7 @@
 	aria-label={label}
 	rows={1}
 	class={[
-		'field-sizing-content w-full max-w-full min-w-0 resize-none border-0 border-b border-transparent bg-transparent p-0 font-medium wrap-anywhere text-ink placeholder:text-ink-soft hover:border-ink/40 focus:border-transparent focus:ring-0',
+		'field-sizing-content w-full max-w-full min-w-0 resize-none border-0 border-b border-transparent bg-transparent p-0 font-medium wrap-anywhere text-ink placeholder:text-ink-soft hover:border-ink/40 focus:ring-0 focus-visible:border-ink focus-visible:shadow-[0_1px_0_0_var(--color-ink)]',
 		extra
 	]}
 	{...rest}></textarea>

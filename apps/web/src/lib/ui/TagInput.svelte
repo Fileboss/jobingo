@@ -104,6 +104,6 @@
 		aria-label={label}
 		placeholder={bubbles.length ? '' : placeholder}
 		type="text"
-		class="min-w-32 flex-1 border-0 border-b border-transparent bg-transparent p-0 font-medium text-ink placeholder:text-ink-soft hover:border-ink/40 focus:border-transparent focus:ring-0"
+		class="min-w-32 flex-1 border-0 border-b border-transparent bg-transparent p-0 font-medium text-ink placeholder:text-ink-soft hover:border-ink/40 focus:ring-0 focus-visible:border-ink focus-visible:shadow-[0_1px_0_0_var(--color-ink)]"
 	/>
 </div>

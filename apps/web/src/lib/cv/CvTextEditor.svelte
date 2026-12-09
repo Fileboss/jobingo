@@ -23,5 +23,5 @@
 	aria-label={label}
 	spellcheck="false"
 	rows="24"
-	class="field-sizing-content w-full resize-none rounded-sm border-0 bg-paper p-4 font-mono text-sm leading-relaxed text-ink focus:ring-0"
+	class="field-sizing-content w-full resize-none rounded-sm border-0 bg-paper p-4 font-mono text-sm leading-relaxed text-ink focus:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
 ></textarea>

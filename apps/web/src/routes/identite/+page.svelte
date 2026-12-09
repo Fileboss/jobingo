@@ -89,7 +89,7 @@
 									autocomplete={field.autocomplete}
 									placeholder={field.placeholder}
 									maxlength={300}
-									class="block w-full border-0 border-b border-ink/40 bg-transparent px-0 py-1 font-medium text-ink placeholder:text-ink-soft focus:border-ink focus:ring-0"
+									class="block w-full border-0 border-b border-ink/40 bg-transparent px-0 py-1 font-medium text-ink placeholder:text-ink-soft focus:border-ink focus:ring-0 focus-visible:shadow-[0_1px_0_0_var(--color-ink)]"
 								/>
 							</label>
 						{/each}

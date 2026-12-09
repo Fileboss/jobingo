@@ -291,3 +291,38 @@ test('long texts wrap inside their cards, on a phone and on a wide screen', asyn
 	await page.getByRole('textbox', { name: 'Entreprise' }).fill('Nordlys\nOslo');
 	await expect(page.getByRole('textbox', { name: 'Entreprise' })).toHaveValue('Nordlys Oslo');
 });
+
+test('every field shows where the keyboard is, in both modes', async ({ page }) => {
+	await open(page);
+	// @tailwindcss/forms makes a focused field's outline transparent: each field brings its own mark.
+	const marked = (field: ReturnType<Page['getByRole']>) =>
+		field.evaluate((element) => {
+			const style = getComputedStyle(element);
+			const outline =
+				style.outlineStyle !== 'none' &&
+				parseFloat(style.outlineWidth) > 0 &&
+				!/rgba\(.*,\s*0\)|transparent/.test(style.outlineColor);
+			// A shadow counts when one of its layers has a colour and a size: a ring of 0 does not.
+			const shadow = style.boxShadow
+				.split(/,(?![^(]*\))/)
+				.some(
+					(layer) =>
+						!/rgba\([^)]*,\s*0\)|transparent/.test(layer) &&
+						/(^|\s)-?[1-9][\d.]*px/.test(layer.replace(/rgba?\([^)]*\)/g, ''))
+				);
+			return outline || shadow;
+		});
+	const fields = [
+		resume(page),
+		page.getByRole('textbox', { name: /^Poste de/ }),
+		page.getByRole('textbox', { name: /^Mots-clés de/ })
+	];
+	for (const field of fields) {
+		await field.focus();
+		expect(await marked(field)).toBe(true);
+	}
+
+	await textMode(page).click();
+	await textEditor(page).focus();
+	expect(await marked(textEditor(page))).toBe(true);
+});
