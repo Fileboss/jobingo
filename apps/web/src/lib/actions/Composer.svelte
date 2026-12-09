@@ -129,6 +129,7 @@
 			<span class="text-sm font-bold">Intention</span>
 			<select
 				bind:value={intent}
+				name="intent"
 				class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 			>
 				{#each Object.entries(intentLabels) as [value, label] (value)}
@@ -140,6 +141,8 @@
 			<span class="text-sm font-bold">Consigne</span>
 			<input
 				bind:value={instruction}
+				name="instruction"
+				autocomplete="off"
 				maxlength="2000"
 				placeholder="Ce que vous voulez dire : vos disponibilités, une raison…"
 				class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
@@ -170,8 +173,10 @@
 		<span class="text-sm font-bold">À</span>
 		<input
 			bind:value={to}
+			name="to"
 			required
 			autocomplete="off"
+			spellcheck="false"
 			class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
 		/>
 	</label>
@@ -179,8 +184,10 @@
 		<span class="text-sm font-bold">Copie</span>
 		<input
 			bind:value={cc}
+			name="cc"
 			placeholder="Facultatif"
 			autocomplete="off"
+			spellcheck="false"
 			class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
 		/>
 	</label>
@@ -188,6 +195,8 @@
 		<span class="text-sm font-bold">Objet</span>
 		<input
 			bind:value={subject}
+			name="subject"
+			autocomplete="off"
 			required
 			maxlength="300"
 			class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
@@ -197,6 +206,7 @@
 		<span class="text-sm font-bold">Message</span>
 		<textarea
 			bind:value={body}
+			name="body"
 			required
 			rows="8"
 			maxlength="20000"
