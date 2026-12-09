@@ -340,3 +340,24 @@ test('the interface shows its own fonts, whatever the system has', async ({ page
 	expect(loaded).toContain('Ysabeau Variable');
 	expect(loaded).toContain('JetBrains Mono Variable');
 });
+
+test('the first Tab offers to skip the navigation, straight to the one main area', async ({
+	page
+}) => {
+	await open(page);
+	await expect(resume(page)).toBeVisible();
+	await expect(page.getByRole('main')).toHaveCount(1);
+
+	await page.keyboard.press('Tab');
+	const skip = page.getByRole('link', { name: 'Aller au contenu' });
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeInViewport();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('main')).toBeFocused();
+	// The next Tab goes into the page, past the navigation.
+	await page.keyboard.press('Tab');
+	const inMain = await page.evaluate(() =>
+		document.querySelector('main')?.contains(document.activeElement)
+	);
+	expect(inMain).toBe(true);
+});

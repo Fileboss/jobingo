@@ -49,6 +49,12 @@
 </script>
 
 <div class="flex min-h-dvh flex-col">
+	<a
+		href="#contenu"
+		class="sr-only rounded-sm bg-paper px-4 py-2 font-bold text-ink shadow-sm focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+	>
+		Aller au contenu
+	</a>
 	<header class="flex flex-wrap items-baseline gap-x-8 gap-y-1 px-4 py-3.5 sm:px-6">
 		<a href={resolve('/cv')} class="text-2xl font-extrabold text-ink no-underline">Jobingo</a>
 		<nav aria-label="Navigation principale">
@@ -86,5 +92,8 @@
 			</button>
 		</p>
 	</header>
-	{@render children()}
+	<!-- Focusable so that the skip link moves the keyboard here, with no mark of its own. -->
+	<main id="contenu" tabindex="-1" class="flex min-w-0 flex-1 flex-col outline-none">
+		{@render children()}
+	</main>
 </div>
