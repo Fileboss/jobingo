@@ -3,6 +3,29 @@
 The hosted release's versions. Each is a `v*` tag on a `release/**` branch, published to
 `ghcr.io/<owner>/jobingo` as `<version>` and `sha-<commit>` (`docs/release.md`).
 
+## 0.3.1 — 2026-12-09
+
+From an audit against the Vercel Web Interface Guidelines. Client only.
+
+### Fixed
+
+- The keyboard focus shows on every inline field of the CV and identity forms: tabbing
+  into a field showed nothing.
+- The Ysabeau and JetBrains Mono fonts are bundled with the app. They were declared but
+  never loaded, so each system showed its own fallback.
+- Every screen has one `<main>` landmark, reached by an « Aller au contenu » link that the
+  first Tab shows, and the login's title is its `h1`.
+- The offer and objectives save buttons stay on: a click on a form with a problem shows
+  the message under the field at fault and puts the keyboard on it. Password managers no
+  longer offer logins in the app's fields.
+- Durations on « Suivi de l'IA » are formatted with `Intl`, as its other figures.
+- The binder stays light in a dark system theme, scrollbars, lists and date pickers
+  included, and taps on links and buttons act at once, without the double-tap zoom delay.
+
+### Upgrading
+
+- No migration, no new setting.
+
 ## 0.3.0 — 2026-12-03
 
 ### Added

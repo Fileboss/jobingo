@@ -828,7 +828,7 @@ wheels = [
 
 [[package]]
 name = "jobingo-api"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "fastapi" },
@@ -845,7 +845,7 @@ requires-dist = [
 
 [[package]]
 name = "jobingo-core"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "anthropic" },
@@ -878,7 +878,7 @@ requires-dist = [
 
 [[package]]
 name = "jobingo-workspace"
-version = "0.3.0"
+version = "0.3.1"
 source = { virtual = "." }
 dependencies = [
     { name = "jobingo-api" },
