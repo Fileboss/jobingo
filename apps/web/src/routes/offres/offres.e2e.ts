@@ -372,6 +372,9 @@ test('an offer chosen as a file fills the field, to read before extracting', asy
 test('an offer dropped anywhere on the page fills the field', async ({ page }) => {
 	await open(page, '/offres');
 	await installFileRoute(page);
+	// A dispatched event does not wait for the page, unlike a click.
+	const field = page.getByRole('textbox', { name: 'Texte des offres' });
+	await expect(field).toBeVisible();
 	const drop = await page.evaluateHandle(() => {
 		const transfer = new DataTransfer();
 		transfer.items.add(new File(['Ingénieur plateforme — Voltéo'], 'annonce.txt'));
@@ -380,7 +383,5 @@ test('an offer dropped anywhere on the page fills the field', async ({ page }) =
 	await page.dispatchEvent('body', 'dragover', { dataTransfer: drop });
 	await expect(page.getByText('Déposez le fichier : son texte s’affichera ici.')).toBeVisible();
 	await page.dispatchEvent('body', 'drop', { dataTransfer: drop });
-	await expect(page.getByRole('textbox', { name: 'Texte des offres' })).toHaveValue(
-		'Ingénieur plateforme — Voltéo'
-	);
+	await expect(field).toHaveValue('Ingénieur plateforme — Voltéo');
 });
