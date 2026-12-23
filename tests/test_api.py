@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from tests.accounts import TEST_USERNAME, log_in_as
 
 from jobingo.config import Settings
@@ -56,6 +57,19 @@ def test_routes_are_sync():
     ]
     assert api_routes
     assert [route.path for route in api_routes if iscoroutinefunction(route.endpoint)] == []
+
+
+def test_a_refused_setting_stops_before_the_migrations(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    migrated: list[object] = []
+    monkeypatch.setattr("jobingo_api.main.migrate", migrated.append)
+    refused = settings.model_copy(
+        update={"anthropic_api_key": SecretStr("fictional"), "llm_writing_thinking": "off"}
+    )
+    with pytest.raises(ValueError, match="LLM_WRITING_THINKING"), TestClient(create_app(refused)):
+        pass
+    assert migrated == []
 
 
 class TestRequestProtections:

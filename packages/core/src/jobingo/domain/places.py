@@ -25,6 +25,17 @@ _AREA_ALIASES = {
     "banlieue parisienne": "ile de france",
     "paca": "provence alpes cote d azur",
 }
+# Job areas that are no town: each read as a town at its heart. Without them, the first reads
+# as the Saint-Quentin 130 km north of Paris, and the others as nothing.
+_TOWN_ALIASES = {
+    "saint quentin en yvelines": "montigny le bretonneux",
+    "la defense": "puteaux",
+    "marne la vallee": "noisy le grand",
+    "roissy": "roissy en france",
+    "roissy cdg": "roissy en france",
+    "roissy charles de gaulle": "roissy en france",
+    "sophia antipolis": "valbonne",
+}
 _EARTH_KM = 6371.0
 
 
@@ -93,6 +104,7 @@ _NUMBER = re.compile(r"\b(?:\d{5}|\d{2,3}|2[ab])\b")
 
 def _lookup(name: str) -> Place | None:
     known = _gazetteer()
+    name = _TOWN_ALIASES.get(name, name)
     towns = known.by_name.get(name, [])
     areas = known.areas.get(_AREA_ALIASES.get(name, name), frozenset[str]())
     if towns or areas:

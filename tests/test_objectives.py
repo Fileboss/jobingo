@@ -88,6 +88,13 @@ def test_an_offer_in_several_cities_passes_on_any_one_of_them():
         ("Paris", "Saint-Ouen", True),  # Saint-Ouen-sur-Seine, not only the villages
         ("Paris", "La Défense, Puteaux", True),
         ("Paris", "Île-de-France", True),
+        ("Paris", "Saint-Quentin-en-Yvelines", True),  # not Saint-Quentin, in Aisne
+        ("Île-de-France", "St-Quentin-en-Yvelines (78)", True),
+        ("Paris", "Saint-Quentin", False),
+        ("Paris", "La Défense", True),
+        ("Paris", "Marne-la-Vallée", True),
+        ("Île-de-France", "Roissy CDG", True),
+        ("Nice", "Sophia Antipolis", True),
         ("Paris", "Grand Est", False),  # not the village of Grand
         ("Paris", "Orléans", False),
         ("Toulouse", "Blagnac", True),

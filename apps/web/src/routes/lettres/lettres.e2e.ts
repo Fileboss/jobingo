@@ -64,21 +64,30 @@ async function open(page: Page, paragraphs: ParagraphView[]) {
 		block(2, 'Fin classique', 'Je serais heureux d’en parler avec vous.')
 	];
 	const settled: unknown[] = [];
-	const seen = { pages: 1, pdfs: 0, blocks, settled, saved: () => current.paragraphs };
 	await installBlocks(page, blocks);
 	await page.route('**/api/letters/3', (route) => route.fulfill({ json: current }));
-	await page.route('**/api/letters/3/content', (route) => {
-		const body = route.request().postDataJSON() as components['schemas']['LetterContent'];
-		current = {
-			...current,
-			recipient: body.recipient ?? '',
-			paragraphs: body.paragraphs.map((p) => ({
-				...(paragraphs.find((known) => known.id === p.id) ?? passage(p.id, '', '')),
-				...p
-			}))
-		};
-		return route.fulfill({ json: current });
-	});
+	const serveContent = () =>
+		page.route('**/api/letters/3/content', (route) => {
+			const body = route.request().postDataJSON() as components['schemas']['LetterContent'];
+			current = {
+				...current,
+				recipient: body.recipient ?? '',
+				paragraphs: body.paragraphs.map((p) => ({
+					...(paragraphs.find((known) => known.id === p.id) ?? passage(p.id, '', '')),
+					...p
+				}))
+			};
+			return route.fulfill({ json: current });
+		});
+	await serveContent();
+	const seen = {
+		pages: 1,
+		pdfs: 0,
+		blocks,
+		settled,
+		serveContent,
+		saved: () => current.paragraphs
+	};
 	await page.route('**/api/letters/3/text', (route) =>
 		route.fulfill({
 			json: {
@@ -179,6 +188,29 @@ test('the whole letter shows as text, to copy into an e-mail', async ({ page, co
 	await text.getByRole('button', { name: 'Copier l’objet' }).click();
 	await expect.poll(clipboard).toBe('Candidature — Data engineer');
 	expect(seen.pdfs).toBe(0);
+});
+
+test('a change that cannot be saved is neither copied nor lost', async ({ page }) => {
+	const seen = await open(page, drafted.slice(0, 1));
+	const field = page.getByLabel('Texte : Accroche');
+	const copy = page.getByRole('button', { name: 'Copier la lettre' });
+	await expect(copy).toBeEnabled();
+	await page.route('**/api/letters/3/content', (route) => route.abort());
+
+	await field.fill('Un autre début.');
+	await expect(copy).toBeDisabled();
+	await expect(page.getByRole('alert')).toContainText('Votre lettre est intacte ici');
+	await expect(copy).toBeDisabled();
+
+	// Another screen and back: the text is there, and saved once the server answers.
+	await page.getByRole('link', { name: 'Gérer mes blocs' }).click();
+	await expect(page.getByRole('heading', { name: 'Blocs de lettre' })).toBeVisible();
+	await page.unroute('**/api/letters/3/content', undefined);
+	await seen.serveContent();
+	await page.goBack();
+	await expect(field).toHaveValue('Un autre début.');
+	await expect.poll(() => seen.saved()[0].text).toBe('Un autre début.');
+	await expect(copy).toBeEnabled();
 });
 
 test('the preview opens on request and follows the text', async ({ page }) => {

@@ -13,7 +13,7 @@
 
 	const editor = new LetterEditor(Number(page.params.id));
 	editor.load();
-	onDestroy(() => editor.flush());
+	onDestroy(() => editor.leave());
 
 	let letter = $derived(editor.letter);
 	let blocks = $state.raw<LetterBlock[] | null>(null);
@@ -57,6 +57,12 @@
 		document.querySelector<HTMLTextAreaElement>(`[data-paragraph="${id}"]`)?.focus();
 	}
 </script>
+
+<svelte:window
+	onbeforeunload={(event) => {
+		if (editor.dirty) event.preventDefault();
+	}}
+/>
 
 <svelte:head>
 	<title>Atelier de lettre | Jobingo</title>
@@ -226,7 +232,14 @@
 						editor.previewing && 'xl:hidden'
 					]}
 				>
-					<LetterText text={editor.text} busy={editor.busy} />
+					<LetterText
+						text={editor.text}
+						waiting={editor.failure
+							? 'Pas à jour : la lettre n’est pas enregistrée.'
+							: editor.dirty || editor.busy
+								? 'Mise à jour…'
+								: ''}
+					/>
 				</aside>
 
 				<div class="grid min-w-0 gap-3 lg:col-start-2 xl:row-start-2">

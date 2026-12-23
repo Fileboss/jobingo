@@ -1,13 +1,17 @@
 import { api } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
+import { keep, take } from '#lib/unsaved/unsaved.svelte.ts';
 
 export type LetterView = components['schemas']['LetterView'];
 export type Paragraph = components['schemas']['LetterParagraph'];
 export type LetterBlock = components['schemas']['LetterBlock'];
 type LetterText = components['schemas']['LetterText'];
+type Content = { paragraphs: Paragraph[]; recipient: string };
 type Pdf = { url: string; pages: number; filename: string };
 
 const SAVE_DELAY_MS = 500;
+
+const keyOf = (content: Content) => JSON.stringify([content.paragraphs, content.recipient]);
 
 function filenameOf(response: Response) {
 	const header = response.headers.get('Content-Disposition') ?? '';
@@ -37,14 +41,20 @@ export class LetterEditor {
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#tail: Promise<void> = Promise.resolve();
 	#queued: Promise<void> | undefined;
-	#savedKey = '';
+	#savedKey = $state('');
+	/** What is on screen is not stored yet. */
+	dirty = $derived(this.status === 'ready' && this.#key() !== this.#savedKey);
 
 	constructor(id: number) {
 		this.#id = id;
 	}
 
+	get #unsavedKey() {
+		return `lettre:${this.#id}`;
+	}
+
 	#key() {
-		return JSON.stringify([this.paragraphs, this.recipient]);
+		return keyOf({ paragraphs: this.paragraphs, recipient: this.recipient });
 	}
 
 	async load() {
@@ -62,6 +72,9 @@ export class LetterEditor {
 			this.paragraphs = data.paragraphs.map(({ id, name, text }) => ({ id, name, text }));
 			this.recipient = data.recipient;
 			this.#savedKey = this.#key();
+			// Left before it could be saved: back on screen, and saved below.
+			const kept = take<Content>(this.#unsavedKey);
+			if (kept) ({ paragraphs: this.paragraphs, recipient: this.recipient } = kept);
 			this.status = 'ready';
 			void this.refresh();
 		} catch {
@@ -242,11 +255,24 @@ export class LetterEditor {
 		}
 	}
 
-	/** Leaving the screen before the delay is over must not lose the last change. */
-	flush() {
-		if (this.#timer === undefined) return;
+	/** The screen goes, maybe before the last change is stored: it is kept until it is, for
+	 * the user to find it again if the save fails. */
+	leave() {
 		clearTimeout(this.#timer);
 		this.#timer = undefined;
-		void this.#store().catch(() => {});
+		// Before the load ends, the empty letter is not the user's.
+		if (this.status !== 'ready' || this.#key() === this.#savedKey) return;
+		const left = $state.snapshot({ paragraphs: this.paragraphs, recipient: this.recipient });
+		keep(this.#unsavedKey, left);
+		// After the save in progress, which must not land last.
+		void this.#tail
+			.then(() => this.#store())
+			.then((stored) => {
+				if (!stored) return;
+				// Kept again since, by another visit: that one is newer.
+				const kept = take<Content>(this.#unsavedKey);
+				if (kept && keyOf(kept) !== keyOf(left)) keep(this.#unsavedKey, kept);
+			})
+			.catch(() => {});
 	}
 }

@@ -4,10 +4,10 @@
 
 	type Props = {
 		text: components['schemas']['LetterText'] | null;
-		/** A change is on its way: the text shown is not the last one yet. */
-		busy: boolean;
+		/** Why the text shown is not the letter on screen yet; empty when it is. */
+		waiting: string;
 	};
-	let { text, busy }: Props = $props();
+	let { text, waiting }: Props = $props();
 
 	let said = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -26,10 +26,13 @@
 
 <div class="rounded-sm bg-paper px-5 py-5">
 	<div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-		<Button disabled={!text || busy} onclick={() => text && copy(text.body, 'Lettre copiée.')}>
+		<Button
+			disabled={!text || waiting !== ''}
+			onclick={() => text && copy(text.body, 'Lettre copiée.')}
+		>
 			Copier la lettre
 		</Button>
-		<p role="status" class="text-sm font-bold text-ink">{said}</p>
+		<p role="status" class="text-sm font-bold text-ink">{waiting || said}</p>
 	</div>
 	{#if text}
 		<div class="mb-4 flex items-baseline gap-x-3 border-b border-ink/25 pb-2 text-sm">

@@ -59,6 +59,8 @@ async def _purge_regularly(pool: Pool) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings: Settings = app.state.settings
+    # Before the migrations, which cannot be undone: a refused setting stops here.
+    app.state.llm_client = create_llm_client(settings)
     with connect(settings.database_url) as conn:
         migrate(conn)
     pool = create_pool(settings.database_url)
@@ -66,7 +68,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     events_pool = create_pool(settings.database_url, max_size=1)
     events_pool.open(wait=True)
     app.state.pool = pool
-    app.state.llm_client = create_llm_client(settings)
     events = app_log.install(events_pool)
     purge = asyncio.create_task(_purge_regularly(pool))
     try:
