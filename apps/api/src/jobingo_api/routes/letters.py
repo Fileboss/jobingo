@@ -118,6 +118,61 @@ def save_letter_content(
     return letter
 
 
+class AdaptBody(BaseModel):
+    # None: every paragraph.
+    paragraph_ids: list[str] | None = Field(default=None, max_length=30)
+
+
+@router.post(
+    "/letters/{letter_id}/adapt",
+    response_model=LetterView,
+    responses={
+        400: {"model": Refused, "description": "Nothing to adapt, or contact details"},
+        **_LETTER_404,
+        **LLM_RESPONSES,
+    },
+)
+def adapt_letter(
+    letter_id: int,
+    body: Annotated[AdaptBody, Body()],
+    user: CurrentUser,
+    conn: DbConn,
+    client: LlmClient,
+    budget: LlmBudget,
+) -> LetterView | JSONResponse:
+    """One call that proposes a text for each paragraph, checked by code. The letter does
+    not change until the user takes a proposal."""
+    if client is None:
+        return not_configured()
+    try:
+        letter = letters.adapt_letter(conn, client, budget, user.id, letter_id, body.paragraph_ids)
+    except letters.LetterNotPossibleError as error:
+        return refused(400, str(error))
+    except Exception as error:
+        answer = llm_refusal(error)
+        if answer is None:
+            raise
+        return answer
+    if letter is None:
+        raise HTTPException(status_code=404, detail=_NO_LETTER)
+    return letter
+
+
+class SettleBody(BaseModel):
+    paragraph: str = Field(max_length=64)
+    accepted: bool
+
+
+@router.post("/letters/{letter_id}/adaptations/settle", status_code=204, responses=_LETTER_404)
+def settle_adaptation(
+    letter_id: int, body: Annotated[SettleBody, Body()], user: CurrentUser, conn: DbConn
+) -> Response:
+    """The user took a proposal, or kept their text: it is no longer shown."""
+    if not letters.settle_adaptation(conn, user.id, letter_id, body.paragraph, body.accepted):
+        raise HTTPException(status_code=404, detail="Proposition introuvable")
+    return Response(status_code=204)
+
+
 @router.get(
     "/letters/{letter_id}/pdf",
     response_class=Response,

@@ -11,9 +11,11 @@ from pydantic import BaseModel
 from evals.harness import CachingClient, EvalBudgetExceededError, EvalConfig, Workspace
 from evals.run import run_suite
 from evals.suites import SUITES, load_cases, run_select_cv
+from jobingo.domain.letter_adaptation import AdaptedParagraph
 from jobingo.llm.anthropic_client import AnthropicLLMClient
 from jobingo.llm.client import LLMUnavailable, LLMValidationError, Prompt, Usage
 from jobingo.llm.fake import FakeLLMClient
+from jobingo.llm.tasks.adapt_letter import AdaptLetterOutput
 from jobingo.llm.tasks.select_cv_content import SELECT_CV_CONTENT_TASK
 from jobingo.render.pdf import engine_available
 
@@ -422,3 +424,30 @@ def test_what_does_not_serve_the_offer_may_complete_the_page_but_not_serve_it(
 
     assert fine["passed"] and fine["serving_wrongly"] == []
     assert not wrong["passed"] and wrong["serving_wrongly"] == ["colibri-01"]
+
+
+def test_the_adaptation_suite_grades_the_letter_as_it_would_leave(
+    tmp_path: Path, config: EvalConfig, inner: AnthropicLLMClient, database_url: str
+):
+    cases = load_cases("adapt_letter")
+    fake = FakeLLMClient(usage=Usage(input_tokens=900, output_tokens=150, attempts=1))
+    for case in cases:
+        text = case["paragraphs"]["p1"]
+        if case["id"] != "ada-02":  # which keeps the name of another employer
+            text = f"Pour {case['must_mention'][0]}."
+        fake.queue(
+            "adapt_letter", AdaptLetterOutput(paragraphs=[AdaptedParagraph(id="p1", text=text)])
+        )
+
+    run_suite(
+        SUITES["adapt_letter"],
+        config,
+        CachingClient(inner, Decimal(5), tmp_path / "cache", live=fake),
+        results_dir=tmp_path / "results",
+    )
+
+    stored = json.loads(next((tmp_path / "results").iterdir()).read_text(encoding="utf-8"))
+    failed = {row["id"]: row for row in stored["rows"] if not row["passed"]}
+    assert list(failed) == ["ada-02"]
+    assert failed["ada-02"]["absent"] == ["Clairière"]
+    assert failed["ada-02"]["present"] == ["Musée des Vagues"]

@@ -26,6 +26,8 @@ export class LetterEditor {
 	pages = $state(0);
 	busy = $state(false);
 	downloading = $state(false);
+	/** The paragraph being adapted, `all` for the whole letter. */
+	adapting = $state<string | null>(null);
 	failure = $state<string | null>(null);
 
 	#id: number;
@@ -66,6 +68,58 @@ export class LetterEditor {
 	/** What the model wrote for a paragraph, and what the checks said, if it wrote it. */
 	trail(id: string) {
 		return this.letter?.paragraphs.find((p) => p.id === id && p.proposed);
+	}
+
+	/** What the model proposes for a paragraph, while it still has the text it was made from. */
+	proposal(paragraph: Paragraph) {
+		const found = this.letter?.paragraphs.find((p) => p.id === paragraph.id)?.adaptation;
+		return found && found.original === paragraph.text.trim() ? found : null;
+	}
+
+	/** Asks the model to adapt one paragraph, or all of them. Nothing changes in the letter:
+	 * each proposal waits for the user. */
+	async adapt(id?: string) {
+		this.adapting = id ?? 'all';
+		try {
+			// The server adapts what is stored.
+			await this.refresh();
+			if (this.failure) return;
+			const { data, error } = await api.POST('/api/letters/{letter_id}/adapt', {
+				params: { path: { letter_id: this.#id } },
+				body: { paragraph_ids: id ? [id] : null }
+			});
+			if (data) this.letter = data;
+			else
+				this.failure =
+					error && 'message' in error ? String(error.message) : 'L’adaptation a échoué.';
+		} catch {
+			this.failure = 'Le serveur ne répond pas. Votre lettre est intacte ici : réessayez.';
+		} finally {
+			this.adapting = null;
+		}
+	}
+
+	/** The user takes the proposal, or keeps their text: either way, it goes. */
+	async settle(paragraph: Paragraph, accepted: boolean) {
+		const proposal = this.proposal(paragraph);
+		if (!proposal || !this.letter) return;
+		this.letter = {
+			...this.letter,
+			paragraphs: this.letter.paragraphs.map((p) =>
+				p.id === paragraph.id ? { ...p, adaptation: null } : p
+			)
+		};
+		if (accepted) {
+			paragraph.text = proposal.proposed;
+			this.changed();
+		}
+		// Failing to record it only shows the proposal again next time.
+		await api
+			.POST('/api/letters/{letter_id}/adaptations/settle', {
+				params: { path: { letter_id: this.#id } },
+				body: { paragraph: paragraph.id, accepted }
+			})
+			.catch(() => {});
 	}
 
 	/** A copy: changing it later leaves the block as it is. */

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api/client.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import { added } from './diff.ts';
 	import type { LetterBlock, LetterEditor, Paragraph } from './letter.svelte.ts';
 
 	type Props = {
@@ -14,6 +15,7 @@
 	let { editor, paragraph, index, stored, onblock }: Props = $props();
 
 	let trail = $derived(editor.trail(paragraph.id));
+	let proposal = $derived(editor.proposal(paragraph));
 	let naming = $state(false);
 	let name = $state('');
 	let failure = $state<string | null>(null);
@@ -71,6 +73,16 @@
 				onclick={() => editor.move(index, 1)}>Descendre</Button
 			>
 		{/if}
+		{#if paragraph.text.trim() && !proposal}
+			<Button
+				variant="quiet"
+				class="!px-0"
+				disabled={editor.adapting !== null}
+				aria-label="Adapter à l’offre : {paragraph.name}"
+				onclick={() => editor.adapt(paragraph.id)}
+				>{editor.adapting === paragraph.id ? 'Adaptation…' : 'Adapter'}</Button
+			>
+		{/if}
 		{#if paragraph.text.trim() && !stored && !naming}
 			<Button
 				variant="quiet"
@@ -97,6 +109,49 @@
 		class="mt-1 field-sizing-content min-h-8 w-full min-w-0 resize-none border-0 bg-transparent p-0 leading-relaxed wrap-anywhere focus:ring-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
 	></textarea>
 
+	{#if proposal?.rejected_reason}
+		<div class="mt-2 bg-postit px-3 py-2 text-sm">
+			<p>
+				<span class="font-bold">Proposition refusée par le code</span>
+				({proposal.rejected_reason}) : votre texte est gardé.
+			</p>
+			<details class="mt-1">
+				<summary class="cursor-pointer font-bold text-ink">Voir ce que l’IA proposait</summary>
+				<p class="mt-1 wrap-anywhere whitespace-pre-line">{proposal.proposed}</p>
+			</details>
+			<Button variant="quiet" class="!px-0" onclick={() => editor.settle(paragraph, false)}
+				>Fermer</Button
+			>
+		</div>
+	{:else if proposal}
+		<div class="mt-2 bg-bristol-green px-4 py-3">
+			<p class="text-sm font-extrabold text-ink">Proposition de l’IA</p>
+			<p class="mt-1 leading-relaxed wrap-anywhere whitespace-pre-line">
+				{#each added(proposal.original, proposal.proposed) as piece, i (i)}{#if piece.added}<mark
+							class="bg-paper font-bold text-ink-deep">{piece.text}</mark
+						>{:else}{piece.text}{/if}{/each}
+			</p>
+			{#if proposal.unsourced_names.length}
+				<p class="mt-1 text-sm font-bold text-alert">
+					À vérifier : {proposal.unsourced_names.join(', ')}, absent{proposal.unsourced_names
+						.length > 1
+						? 's'
+						: ''} de l’offre, de votre CV et de vos notes.
+				</p>
+			{/if}
+			<div class="mt-2 flex flex-wrap items-center gap-4">
+				<Button
+					aria-label="Accepter la proposition : {paragraph.name}"
+					onclick={() => editor.settle(paragraph, true)}>Accepter</Button
+				>
+				<Button
+					variant="quiet"
+					aria-label="Garder mon texte : {paragraph.name}"
+					onclick={() => editor.settle(paragraph, false)}>Garder mon texte</Button
+				>
+			</div>
+		</div>
+	{/if}
 	{#if naming}
 		<form class="mt-2 flex flex-wrap items-center gap-3 bg-bristol-lilac px-3 py-2" onsubmit={keep}>
 			<label class="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm font-bold">

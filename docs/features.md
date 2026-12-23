@@ -66,7 +66,7 @@ The diff screen shows the whole CV with what the model kept, rewrote, had refuse
 
 ### Cover letters with checked sources
 
-A letter's frame (date, subject, closing, signature) belongs to the template. Between the two, you compose it in a workshop: paragraphs picked from your own library of named blocks, or written on the spot, then edited and reordered, with no model needed. The model can also draft a letter for you. It then writes three passages, each allowed to draw its facts only from declared sources: your achievements, the offer, your notes on the company. Your blocks give it the tone and form only. A passage with a figure from nowhere, over its word limit or with a forbidden phrase comes back empty, with the proposal and the reason beside it: you write it, or adopt it knowingly.
+A letter's frame (date, subject, closing, signature) belongs to the template. Between the two, you compose it in a workshop: paragraphs picked from your own library of named blocks, or written on the spot, then edited and reordered, with no model needed. The model can also draft a letter for you. It then writes three passages, each allowed to draw its facts only from declared sources: your achievements, the offer, your notes on the company. Your blocks give it the tone and form only. Or it adapts the letter you composed: one proposal per paragraph, with its changes marked, that you accept or not. A passage with a figure from nowhere, over its word limit or with a forbidden phrase comes back empty, with the proposal and the reason beside it: you write it, or adopt it knowingly.
 
 ![A cover letter: three passages next to the real PDF](images/letter.png)
 
@@ -97,6 +97,7 @@ The prompts in service, on fictional cases. The committed results are in [`evals
 | `select_cv_content` v14 | Sonnet 5.5 | cases keeping all that is expected and nothing that does not serve the offer, page filled 80 % to 100 % | 13/14 | 0.137 $ | 2026-11-12 |
 | `draft_letter` v5 | Sonnet 5.5 | letters with no passage refused or left empty | 8/8 | 0.025 $ (6 of 8 calls cached) | 2026-12-03 |
 | `classify_message` v2 | Haiku 5.5 | messages in the expected category (threshold 0.90) | 49/50, 11/11 interview dates | 0.004 $ | 2026-11-09 |
+| `adapt_letter` v1 | Sonnet 5.5 | letters tied to the offer with no invented fact and no refused paragraph | not measured yet | | |
 | `draft_reply` v4 | Sonnet 5.5 | drafts with no problem found by code | 6/6 | 0.021 $ | 2026-11-10 |
 
 These sets are small, from 6 to 50 cases. They catch a regression, they do not prove general quality. The `injection` suite, which checks that instructions hidden in mail are not followed, is written but not measured yet. The Evals tab holds the current figures.

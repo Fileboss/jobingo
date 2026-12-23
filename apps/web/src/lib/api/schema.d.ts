@@ -857,6 +857,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/letters/{letter_id}/adapt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adapt Letter
+         * @description One call that proposes a text for each paragraph, checked by code. The letter does
+         *     not change until the user takes a proposal.
+         */
+        post: operations["adapt_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/adaptations/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Adaptation
+         * @description The user took a proposal, or kept their text: it is no longer shown.
+         */
+        post: operations["settle_adaptation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}/pdf": {
         parameters: {
             query?: never;
@@ -1353,6 +1394,27 @@ export interface components {
             error: string | null;
             /** Decided At */
             decided_at: string | null;
+        };
+        /** AdaptBody */
+        AdaptBody: {
+            /** Paragraph Ids */
+            paragraph_ids?: string[] | null;
+        };
+        /**
+         * Adaptation
+         * @description A proposal for one paragraph.
+         */
+        Adaptation: {
+            /** Original */
+            original: string;
+            /** Proposed */
+            proposed: string;
+            /** Rejected Reason */
+            rejected_reason: string;
+            /** Unsourced Names */
+            unsourced_names: string[];
+            /** Llm Call Id */
+            llm_call_id: number;
         };
         /** AppEvent */
         AppEvent: {
@@ -2878,6 +2940,7 @@ export interface components {
             rejected_reason: string;
             /** Unsourced Names */
             unsourced_names: string[];
+            adaptation: components["schemas"]["Adaptation"] | null;
         };
         /** PhotoUpload */
         PhotoUpload: {
@@ -3054,6 +3117,13 @@ export interface components {
             attachments: components["schemas"]["Attachment"][];
             /** Message Id */
             message_id: string;
+        };
+        /** SettleBody */
+        SettleBody: {
+            /** Paragraph */
+            paragraph: string;
+            /** Accepted */
+            accepted: boolean;
         };
         /** StaleCount */
         StaleCount: {
@@ -5424,6 +5494,124 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LetterView"];
                 };
+            };
+            /** @description No such letter */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adapt_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterView"];
+                };
+            };
+            /** @description Nothing to adapt, or contact details */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such letter */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description A spending cap is reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The model's answer was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No API key, or the API is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    settle_adaptation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No such letter */
             404: {

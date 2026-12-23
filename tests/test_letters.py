@@ -9,10 +9,12 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from jobingo.domain.letter import LetterProposal, LetterSources, SlotSpec, validate_slot
+from jobingo.domain.letter_adaptation import AdaptedParagraph, check_adaptations
 from jobingo.domain.offers import ExtractedOffer
 from jobingo.domain.style import StyleGuide
 from jobingo.llm.fake import FakeLLMClient
 from jobingo.llm.journal import render_prompt
+from jobingo.llm.tasks.adapt_letter import AdaptLetterOutput
 from jobingo.llm.tasks.draft_letter import (
     DRAFT_LETTER_TASK,
     AchievementInput,
@@ -361,3 +363,70 @@ def test_a_block_with_contact_details_is_refused(client: TestClient, contact: st
     assert response.status_code == 409
     assert contact.split("/")[0] in response.json()["message"]
     assert client.get("/api/letter-blocks").json() == []
+
+
+# --- adapting the user's paragraphs --------------------------------------------------------
+
+
+def test_an_adaptation_keeps_to_the_sources_and_the_length():
+    originals = {"a": "J'ai suivi 4 budgets.", "b": "Je suis prête.", "c": "Bonjour."}
+    answer = [
+        AdaptedParagraph(id="a", text="J'ai suivi 4 budgets, comme ceux de Plume."),
+        AdaptedParagraph(id="a", text="Une seconde version."),
+        AdaptedParagraph(id="b", text="Je suis prête."),
+        AdaptedParagraph(id="inconnu", text="Un ajout."),
+    ]
+    checked = check_adaptations(originals, answer, "Plume cherche 12 personnes.", 7)
+    assert list(checked) == ["a"]  # unchanged, unknown and repeated are dropped
+    assert (checked["a"].rejected_reason, checked["a"].unsourced_names) == ("", [])
+
+    def reason(text: str) -> str:
+        found = check_adaptations(originals, [AdaptedParagraph(id="c", text=text)], "", 7)
+        return found["c"].rejected_reason
+
+    assert reason("Bonjour, j'ai 9 ans de métier.") == "chiffre absent des sources : 9"
+    assert reason("mot " * 27).startswith("27 mots, 26 au plus")
+    assert "nom est masqué" in reason("Bonjour, [CANDIDAT].")
+    assert "coordonnée" in reason("Bonjour, alex@example.org.")
+
+
+def test_the_model_proposes_and_the_user_decides(client: TestClient, application: int):
+    letter = client.post(f"/api/applications/{application}/letters/empty").json()
+    path = f"/api/letters/{letter['id']}"
+    assert client.post(f"{path}/adapt", json={}).status_code == 400  # nothing written yet
+    mine = [
+        {"id": "a", "name": "Accroche", "text": "J'aime les données utiles."},
+        {"id": "b", "name": "Budget", "text": "J'ai suivi des budgets."},
+        {"id": "c", "name": "Fin", "text": "À bientôt."},
+    ]
+    _save(client, letter, mine)
+    answer = AdaptLetterOutput(
+        paragraphs=[
+            AdaptedParagraph(id="a", text="J'aime les données utiles, comme chez Plume Énergie."),
+            AdaptedParagraph(id="b", text="J'ai suivi 40 budgets."),
+        ]
+    )
+    _fake(client).queue("adapt_letter", answer)
+
+    adapted = client.post(f"{path}/adapt", json={"paragraph_ids": ["a", "b"]}).json()
+
+    paragraphs = {p["id"]: p for p in adapted["paragraphs"]}
+    assert [p["text"] for p in adapted["paragraphs"]] == [p["text"] for p in mine]  # untouched
+    assert paragraphs["a"]["adaptation"]["rejected_reason"] == ""
+    assert "40" in paragraphs["b"]["adaptation"]["rejected_reason"]
+    _, prompt = _fake(client).prompts[-1]
+    assert "[à adapter | id=a |" in prompt.user and "[contexte | id=c |" in prompt.user
+
+    # Once the paragraph is edited, a proposal made for the former text is not shown.
+    mine[0]["text"] = "Autre chose."
+    edited = _save(client, letter, mine).json()
+    assert edited["paragraphs"][0]["adaptation"] is None
+    settled = {"paragraph": "b", "accepted": False}
+    assert client.post(f"{path}/adaptations/settle", json=settled).status_code == 204
+    assert client.post(f"{path}/adaptations/settle", json=settled).status_code == 404
+    assert client.get(path).json()["paragraphs"][1]["adaptation"] is None
+
+    mine[2]["text"] = "Écrivez-moi : alex@example.org"
+    _save(client, letter, mine)
+    response = client.post(f"{path}/adapt", json={})
+    assert response.status_code == 400 and "« Fin »" in response.json()["message"]

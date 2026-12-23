@@ -2852,6 +2852,151 @@
         }
       }
     },
+    "/api/letters/{letter_id}/adapt": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Adapt Letter",
+        "description": "One call that proposes a text for each paragraph, checked by code. The letter does\nnot change until the user takes a proposal.",
+        "operationId": "adapt_letter",
+        "parameters": [
+          {
+            "name": "letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Letter Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdaptBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing to adapt, or contact details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such letter"
+          },
+          "429": {
+            "description": "A spending cap is reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model's answer was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No API key, or the API is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letters/{letter_id}/adaptations/settle": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Settle Adaptation",
+        "description": "The user took a proposal, or kept their text: it is no longer shown.",
+        "operationId": "settle_adaptation",
+        "parameters": [
+          {
+            "name": "letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Letter Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such letter"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/letters/{letter_id}/pdf": {
       "get": {
         "tags": [
@@ -4318,6 +4463,64 @@
           "decided_at"
         ],
         "title": "ActionView"
+      },
+      "AdaptBody": {
+        "properties": {
+          "paragraph_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph Ids"
+          }
+        },
+        "type": "object",
+        "title": "AdaptBody"
+      },
+      "Adaptation": {
+        "properties": {
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "proposed": {
+            "type": "string",
+            "title": "Proposed"
+          },
+          "rejected_reason": {
+            "type": "string",
+            "title": "Rejected Reason"
+          },
+          "unsourced_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsourced Names"
+          },
+          "llm_call_id": {
+            "type": "integer",
+            "title": "Llm Call Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "proposed",
+          "rejected_reason",
+          "unsourced_names",
+          "llm_call_id"
+        ],
+        "title": "Adaptation",
+        "description": "A proposal for one paragraph."
       },
       "AppEvent": {
         "properties": {
@@ -8526,6 +8729,16 @@
             },
             "type": "array",
             "title": "Unsourced Names"
+          },
+          "adaptation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Adaptation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8536,7 +8749,8 @@
           "words",
           "proposed",
           "rejected_reason",
-          "unsourced_names"
+          "unsourced_names",
+          "adaptation"
         ],
         "title": "ParagraphView"
       },
@@ -9028,6 +9242,25 @@
         ],
         "title": "SendEmailPayload",
         "description": "Everything that leaves, frozen at proposal. The sender's name is the identity's,\nput in by code: this payload never reaches the model. `message_id` is generated\nonce, so a retry sends the same Message-ID."
+      },
+      "SettleBody": {
+        "properties": {
+          "paragraph": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Paragraph"
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paragraph",
+          "accepted"
+        ],
+        "title": "SettleBody"
       },
       "StaleCount": {
         "properties": {

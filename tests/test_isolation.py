@@ -44,6 +44,8 @@ BODIES: dict[str, Any] = {
     "PUT /api/applications/{application_id}/rating": {"rating": 1},
     "PUT /api/applications/{application_id}/company-notes": {"notes": "Notes de B."},
     "PUT /api/letters/{letter_id}/content": {"paragraphs": []},
+    "POST /api/letters/{letter_id}/adapt": {},
+    "POST /api/letters/{letter_id}/adaptations/settle": {"paragraph": "accroche", "accepted": True},
     "PUT /api/letter-blocks/{block_id}": {"name": "De B", "text": "Un texte de B."},
     "PUT /api/mail/messages/{message_id}/application": {"application_id": None},
     "PUT /api/mail/messages/{message_id}/hidden": {"hidden": True},

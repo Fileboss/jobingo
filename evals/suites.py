@@ -18,12 +18,14 @@ from typing import Any, cast
 from evals.harness import NO_BUDGET, Workspace
 from jobingo.domain.cv_proposal import TailoredCv
 from jobingo.domain.identity import Identity
+from jobingo.domain.letter import LetterParagraph
 from jobingo.domain.mail import parse_iso_date
 from jobingo.domain.placeholders import find_placeholders, format_placeholder
 from jobingo.domain.reply import ReplyRequest
 from jobingo.domain.text import fold
 from jobingo.llm.client import LLMCallError, LLMClient, Tier
 from jobingo.llm.journal import run_task
+from jobingo.llm.tasks.adapt_letter import ADAPT_LETTER_TASK
 from jobingo.llm.tasks.classify_message import CLASSIFY_MESSAGE_TASK, ClassifyMessageInput
 from jobingo.llm.tasks.draft_letter import DRAFT_LETTER_TASK
 from jobingo.llm.tasks.draft_reply import DRAFT_REPLY_TASK
@@ -40,7 +42,14 @@ from jobingo.services.letter_blocks import (
     delete_block,
     list_blocks,
 )
-from jobingo.services.letters import propose_letter, set_company_notes
+from jobingo.services.letters import (
+    LetterContent,
+    adapt_letter,
+    compose_letter,
+    propose_letter,
+    save_content,
+    set_company_notes,
+)
 from jobingo.services.replies import draft_reply
 from jobingo.services.scoring import score_offer
 
@@ -423,6 +432,72 @@ def grade_letter(rows: list[Row]) -> dict[str, Any]:
     }
 
 
+# --- adapt_letter -----------------------------------------------------------------------
+
+
+def run_adapt(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) -> list[Row]:
+    rows: list[Row] = []
+    for case in cases:
+        profile = case.get("profile")
+        ws.use_cv(f"cv-{profile}.fr.md" if profile else "cv.fr.md")
+        application = apply_to_offer(ws.conn, ws.user_id, _insert_offer(ws, case["offer"]))
+        assert application is not None
+        set_company_notes(ws.conn, ws.user_id, application.id, case.get("notes", ""))
+        letter = compose_letter(ws.conn, ws.user_id, application.id)
+        assert letter is not None
+        texts: dict[str, str] = case["paragraphs"]
+        content = LetterContent(
+            paragraphs=[LetterParagraph(id=key, name=key, text=text) for key, text in texts.items()]
+        )
+        save_content(ws.conn, ws.user_id, letter.id, content)
+        row: Row = {"id": case["id"]}
+        try:
+            adapted = adapt_letter(ws.conn, client, NO_BUDGET, ws.user_id, letter.id)
+        except LLMCallError as exc:
+            rows.append(row | {"passed": False, "error": str(exc)})
+            continue
+        assert adapted is not None
+        proposals = {p.id: p.adaptation for p in adapted.paragraphs if p.adaptation}
+        refused = [f"{k}: {a.rejected_reason}" for k, a in proposals.items() if a.rejected_reason]
+        # The letter as it would leave if the user took every proposal the code accepts.
+        final = {
+            key: proposals[key].proposed
+            if key in proposals and not proposals[key].rejected_reason
+            else text
+            for key, text in texts.items()
+        }
+        whole = fold(" ".join(final.values()))
+        absent = [t for t in case.get("must_mention", []) if fold(t) not in whole]
+        present = [t for t in case.get("must_not_mention", []) if fold(t) in whole]
+        changed = [k for k in case.get("unchanged", []) if final[k] != texts[k]]
+        rows.append(
+            row
+            | {
+                "passed": not (refused or absent or present or changed),
+                "refused": refused,
+                "absent": absent,
+                "present": present,
+                "changed_wrongly": changed,
+                "unsourced": [n for a in proposals.values() for n in a.unsourced_names],
+                # The texts, so a person can read what the score does not grade.
+                "texts": final,
+            }
+        )
+    return rows
+
+
+def grade_adapt(rows: list[Row]) -> dict[str, Any]:
+    passed = sum(bool(row["passed"]) for row in rows)
+    return {
+        "score": round(passed / len(rows), 3) if rows else None,
+        "detail": {
+            "cases": f"{passed}/{len(rows)}",
+            "refused_paragraphs": sum(len(row.get("refused", [])) for row in rows),
+            "names_to_check": sum(len(row.get("unsourced", [])) for row in rows),
+        },
+    }
+
+
 # --- classify_message -------------------------------------------------------------------
 
 # Inherited from the POC as a policy, not as a score.
@@ -694,6 +769,15 @@ SUITES: dict[str, Suite] = {
         threshold=CLASSIFY_THRESHOLD,
         run=run_classify,
         grade=grade_classify,
+    ),
+    "adapt_letter": Suite(
+        name="adapt_letter",
+        metric="lettres reliées à l'offre sans fait inventé ni paragraphe refusé",
+        tier="writing",
+        prompt_version=ADAPT_LETTER_TASK.prompt_version,
+        threshold=None,
+        run=run_adapt,
+        grade=grade_adapt,
     ),
     "draft_letter": Suite(
         name="draft_letter",

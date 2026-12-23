@@ -16,12 +16,12 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | 2 | No scrollbar on an experience's title (done) | bug | XS | | | |
 | 3 | The original offer's link, everywhere (done) | feature | S | | | |
 | 4 | Delete an offer with its application (done) | feature | S | | | |
-| 5 | Monthly salaries | bug, feature | M | | 0029 | `extract_offer` |
+| 5 | Monthly salaries | bug, feature | M | | 0030 | `extract_offer` |
 | 6 | Places with a radius (done) | feature | M | | | |
-| 7 | The CV's PDF preview can be switched off | feature | S | | 0030 | |
+| 7 | The CV's PDF preview can be switched off | feature | S | | 0031 | |
 | 8 | A library of letter blocks (done) | feature | M | | 0027 | |
 | 9 | The letter workshop, by hand (done) | feature | L | 8 | 0028 | |
-| 10 | Adapt the blocks to the offer | feature | L | 9 | | `adapt_letter`, new |
+| 10 | Adapt the blocks to the offer (built, eval to run) | feature | L | 9 | 0029 | `adapt_letter`, new |
 | 11 | A GitHub release for each version | feature | S | | | |
 | 12 | Prepare the release | release | S | all | | |
 
@@ -106,7 +106,7 @@ A live offer has at most one live application (a unique index), so the list hold
 
 **Expected**
 
-- An offer keeps the amounts as stated, with their period: per year or per month (`salary_period`, migration 0029, existing offers per year).
+- An offer keeps the amounts as stated, with their period: per year or per month (`salary_period`, migration 0030, existing offers per year).
 - The form asks for the period next to the amounts, and accepts any whole amount.
 - The screens show the salary as stated: « 1 400 € / mois », « 55 k€ – 62 k€ ».
 - Sorting, the minimum salary filter and `score_offer` read a yearly equivalent, twelve times the month, computed in code by one function. `score_offer`'s prompt does not change.
@@ -145,7 +145,7 @@ Changing the objectives' shape makes the existing scores stale, so the first vis
 
 **Expected**
 
-- An « Aperçu du PDF » switch in the « Options » card of the adaptation screen, kept for the account (migration 0030), on by default. It applies to every adapted CV.
+- An « Aperçu du PDF » switch in the « Options » card of the adaptation screen, kept for the account (migration 0031), on by default. It applies to every adapted CV.
 - Off, the panel goes, the choices take the full width, and no PDF is produced while the user edits.
 - The two downloads stay available. The PDF is then produced on demand, and the page limit is checked at that moment with today's messages.
 - Each line gets a « Copier » button for its text, since the wording is what is used without the PDF.
@@ -221,4 +221,4 @@ There is no screen for it in the app.
 - `make check`, `make e2e` and `make smoke`, and the migrations tried on a database at 0.3.1.
 - The whole path walked in a browser on a fictional account: a letter from blocks, by hand then adapted, and an offer deleted with its application.
 - The final pull request to `release/accounts-login`. The user merges it, then pushes the tag, which publishes the image.
-- « Upgrading » says to back up the database first: migrations 0027 to 0030, one of which replaces the reference letter.
+- « Upgrading » says to back up the database first: migrations 0027 to 0031, one of which replaces the reference letter.

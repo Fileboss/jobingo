@@ -26,6 +26,7 @@ const passage = (
 	proposed: text,
 	rejected_reason: '',
 	unsourced_names: [],
+	adaptation: null,
 	...extra
 });
 
@@ -62,7 +63,8 @@ async function open(page: Page, paragraphs: ParagraphView[]) {
 		block(1, 'Accroche énergie', 'Depuis six ans, je suis des parcs solaires.'),
 		block(2, 'Fin classique', 'Je serais heureux d’en parler avec vous.')
 	];
-	const seen = { pages: 1, pdfs: 0, blocks, saved: () => current.paragraphs };
+	const settled: unknown[] = [];
+	const seen = { pages: 1, pdfs: 0, blocks, settled, saved: () => current.paragraphs };
 	await installBlocks(page, blocks);
 	await page.route('**/api/letters/3', (route) => route.fulfill({ json: current }));
 	await page.route('**/api/letters/3/content', (route) => {
@@ -87,6 +89,30 @@ async function open(page: Page, paragraphs: ParagraphView[]) {
 			},
 			body: pdf
 		});
+	});
+	await page.route('**/api/letters/3/adapt', (route) => {
+		const only = route.request().postDataJSON().paragraph_ids as string[] | null;
+		current = {
+			...current,
+			paragraphs: current.paragraphs.map((p, index) => ({
+				...p,
+				adaptation:
+					only && !only.includes(p.id)
+						? p.adaptation
+						: {
+								original: p.text,
+								proposed: `${p.text} Comme chez Plume Énergie.`,
+								rejected_reason: index === 1 ? 'chiffre absent des sources : 12' : '',
+								unsourced_names: [],
+								llm_call_id: 40
+							}
+			}))
+		};
+		return route.fulfill({ json: current });
+	});
+	await page.route('**/api/letters/3/adaptations/settle', (route) => {
+		settled.push(route.request().postDataJSON());
+		return route.fulfill({ status: 204 });
 	});
 	await page.goto('/lettres/3');
 	await expect(page.getByRole('heading', { name: 'Atelier de lettre' })).toBeVisible();
@@ -149,6 +175,35 @@ test('a passage the code refused is empty until the user decides', async ({ page
 
 	await expect.poll(() => seen.saved()[2].text).toBe('Votre plateforme sert 400 collectivités.');
 	await expect(page.getByRole('button', { name: 'Télécharger le PDF' })).toBeEnabled();
+});
+
+test('the model proposes, and nothing changes before the user takes it', async ({ page }) => {
+	const seen = await open(page, []);
+	const adapt = page.getByRole('button', { name: 'Adapter à l’offre', exact: true });
+	await expect(adapt).toBeDisabled();
+	for (const name of ['Accroche énergie', 'Fin classique', 'Accroche énergie'])
+		await page.getByRole('button', { name: `Ajouter à la lettre : ${name}` }).click();
+	const texts = page.getByLabel(/^Texte : /);
+
+	await adapt.click();
+
+	await expect(page.getByText('2 propositions à examiner.')).toBeVisible();
+	await expect(page.getByText('Proposition refusée par le code')).toBeVisible();
+	await expect(page.locator('mark').first()).toHaveText('Comme chez Plume Énergie.');
+	await expect(texts.first()).toHaveValue(seen.blocks[0].text);
+
+	await page
+		.getByRole('button', { name: /^Accepter la proposition/ })
+		.first()
+		.click();
+	await page.getByRole('button', { name: /^Garder mon texte/ }).click();
+	await expect(texts.first()).toHaveValue(`${seen.blocks[0].text} Comme chez Plume Énergie.`);
+	await expect(texts.last()).toHaveValue(seen.blocks[0].text);
+	await expect.poll(() => seen.settled.length).toBe(2);
+	expect(seen.settled).toMatchObject([{ accepted: true }, { accepted: false }]);
+	await expect
+		.poll(() => seen.saved()[0]?.text)
+		.toBe(`${seen.blocks[0].text} Comme chez Plume Énergie.`);
 });
 
 test('the screen fits a phone, with no horizontal scroll', async ({ page }) => {

@@ -33,11 +33,21 @@
 	onMount(loadBlocks);
 
 	let empty = $derived(editor.paragraphs.filter((p) => !p.text.trim()).map((p) => p.name));
+	let waiting = $derived(
+		editor.paragraphs.filter((p) => editor.proposal(p)?.rejected_reason === '').length
+	);
+	let written = $derived(editor.paragraphs.some((p) => p.text.trim()));
 	let overflow = $derived(letter !== null && editor.pages > letter.max_pages);
 
 	function addBlock(block: LetterBlock) {
 		editor.add(block.name, block.text);
 		announced = `« ${block.name} » ajouté à la lettre.`;
+	}
+
+	let adapted = $state(false);
+	async function adaptAll() {
+		await editor.adapt();
+		adapted = !editor.failure;
 	}
 
 	async function addFree() {
@@ -144,6 +154,26 @@
 				</aside>
 
 				<div class="min-w-0">
+					<div class="mb-3 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
+						<Button disabled={!written || editor.adapting !== null} onclick={adaptAll}>
+							{editor.adapting === 'all' ? 'Adaptation…' : 'Adapter à l’offre'}
+						</Button>
+						<p role="status" class="min-w-0 flex-1 basis-60 text-sm">
+							{#if editor.adapting}
+								Le modèle lit la lettre et l’annonce, une dizaine de secondes…
+							{:else if waiting}
+								<span class="font-bold text-ink"
+									>{waiting} proposition{waiting > 1 ? 's' : ''} à examiner.</span
+								> Rien ne change sans votre accord.
+							{:else if adapted}
+								Rien d’autre à proposer.
+							{:else}
+								<span class="text-ink-soft"
+									>Facultatif : l’IA propose, paragraphe par paragraphe, et vous choisissez.</span
+								>
+							{/if}
+						</p>
+					</div>
 					<div class="rounded-sm bg-paper px-5 py-5 sm:px-8 sm:py-7">
 						<label class="flex flex-wrap items-baseline gap-x-2 text-sm">
 							<span class="font-bold text-ink-soft">Destinataire</span>

@@ -12,6 +12,9 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
   model is needed. « Rédiger une lettre avec l'IA » still drafts three passages, which can
   now be edited, moved and removed like the others. The reference letter becomes a block,
   and existing letters open as before.
+- **« Adapter à l'offre »** in the workshop: the model proposes a text for each paragraph, or
+  for one, with its changes marked. Code refuses an invented figure or a text that drifts too
+  far in length, and nothing changes until you accept.
 - **Places accept their surroundings.** « Paris » now keeps an offer in Bagneux, and
   « Toulouse » one in Blagnac: a radius goes with the places, 30 km by default. A department
   or a region works too. The screen shows how each place is understood and what it covers.
@@ -32,7 +35,7 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 
 ### Upgrading
 
-- Back up the database first: migrations 0027 and 0028 run at startup, replace the reference
+- Back up the database first: migrations 0027 to 0029 run at startup, replace the reference
   letter with a block and turn each letter's passages into paragraphs. They cannot be undone.
 
 ## 0.3.1 — 2026-12-09

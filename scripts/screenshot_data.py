@@ -186,6 +186,7 @@ def letter_view() -> LetterView:
                 proposed=text,
                 rejected_reason="",
                 unsourced_names=[],
+                adaptation=None,
             )
             for name, text in LETTER.items()
         ],

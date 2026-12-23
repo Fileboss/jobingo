@@ -19,6 +19,7 @@ from jobingo.domain.letter import (
     build_letter_draft,
     letter_problems,
 )
+from jobingo.domain.letter_adaptation import Adaptation, check_adaptations, max_words
 from jobingo.domain.personal_data import find_personal_data
 from jobingo.domain.profile import parse_cv_markdown
 from jobingo.domain.style import StyleGuide
@@ -26,6 +27,7 @@ from jobingo.domain.text import fold
 from jobingo.domain.text_checks import count_words
 from jobingo.llm.client import LLMClient
 from jobingo.llm.journal import Budget, run_task
+from jobingo.llm.tasks.adapt_letter import ADAPT_LETTER_TASK, AdaptLetterInput, ParagraphInput
 from jobingo.llm.tasks.draft_letter import (
     DRAFT_LETTER_TASK,
     AchievementInput,
@@ -58,6 +60,8 @@ class ParagraphView(LetterParagraph):
     proposed: str
     rejected_reason: str
     unsourced_names: list[str]
+    # What the model proposes to adapt it to the offer, until the user decides.
+    adaptation: Adaptation | None
 
 
 class LetterSummary(BaseModel):
@@ -260,9 +264,9 @@ def compose_letter(conn: Conn, user_id: int, application_id: int) -> LetterView 
 
 
 _COLUMNS = """
-    l.id, l.application_id, l.recipient, l.proposal, l.paragraphs, l.llm_call_id, l.created_at,
-    l.updated_at, a.title AS application_title, a.company_name, o.url AS offer_url,
-    COALESCE(o.description_md, '') AS offer_description
+    l.id, l.application_id, l.recipient, l.proposal, l.paragraphs, l.adaptations,
+    l.llm_call_id, l.created_at, l.updated_at, a.title AS application_title, a.company_name,
+    o.url AS offer_url, COALESCE(o.description_md, '') AS offer_description
 """
 
 
@@ -304,9 +308,14 @@ def get_letter(conn: Conn, user_id: int, letter_id: int) -> LetterView | None:
     )
     slots = {slot.name: slot for slot in draft.slots}
     stored = [LetterParagraph.model_validate(paragraph) for paragraph in row["paragraphs"]]
+    adaptations = {k: Adaptation.model_validate(v) for k, v in row["adaptations"].items()}
     paragraphs: list[ParagraphView] = []
     for paragraph in stored:
         slot = slots.get(paragraph.id)
+        # Made for another text once the user has edited the paragraph: then not shown.
+        adaptation = adaptations.get(paragraph.id)
+        if adaptation is not None and adaptation.original != paragraph.text:
+            adaptation = None
         paragraphs.append(
             ParagraphView(
                 **paragraph.model_dump(),
@@ -314,6 +323,7 @@ def get_letter(conn: Conn, user_id: int, letter_id: int) -> LetterView | None:
                 proposed=slot.proposed if slot else "",
                 rejected_reason=slot.rejected_reason if slot else "",
                 unsourced_names=slot.unsourced_names if slot else [],
+                adaptation=adaptation,
             )
         )
     return LetterView(
@@ -348,6 +358,132 @@ def save_content(
         (Jsonb(paragraphs), body.recipient.strip(), user_id, letter_id),
     ).rowcount
     return get_letter(conn, user_id, letter_id) if updated else None
+
+
+def _sources(conn: Conn, user_id: int, application: dict[str, Any]) -> tuple[str, str, str]:
+    """The role, the company and the posting a letter answers. A spontaneous application
+    has no posting."""
+    offer = get_offer(conn, user_id, application["offer_id"]) if application["offer_id"] else None
+    if offer is None:
+        return application["title"], application["company_name"], ""
+    return offer.title, offer.company_name, offer.description_md
+
+
+def adapt_letter(
+    conn: Conn,
+    client: LLMClient,
+    budget: Budget,
+    user_id: int,
+    letter_id: int,
+    paragraph_ids: list[str] | None = None,
+) -> LetterView | None:
+    """One call that proposes a text for each paragraph, or for `paragraph_ids`. The letter
+    itself does not change: the user takes each proposal or not. None: no such letter.
+    Raises `LetterNotPossibleError` before any call, and what `run_task` raises."""
+    letter = get_letter(conn, user_id, letter_id)
+    if letter is None:
+        return None
+    application = _application(conn, user_id, letter.application_id)
+    assert application is not None
+    written = [p for p in letter.paragraphs if p.text.strip()]
+    originals = {
+        p.id: p.text for p in written if paragraph_ids is None or p.id in set(paragraph_ids)
+    }
+    if not originals:
+        raise LetterNotPossibleError("Il n'y a pas encore de texte à adapter dans cette lettre.")
+    for paragraph in written:
+        if find_personal_data(paragraph.text):
+            raise LetterNotPossibleError(
+                f"« {paragraph.name} » contient une adresse e-mail, un téléphone ou un lien. "
+                "Retirez-le : le modèle lit la lettre, et vos coordonnées sont ajoutées par le "
+                "code."
+            )
+    achievements = [
+        item
+        for item in _achievements(conn, user_id, letter.application_id)
+        if not find_personal_data(item.text)
+    ]
+    title, company, description = _sources(conn, user_id, application)
+    notes = application["company_notes"]
+    output, call_id = run_task(
+        conn,
+        client,
+        budget,
+        user_id,
+        ADAPT_LETTER_TASK,
+        AdaptLetterInput(
+            offer_title=title,
+            offer_company=company,
+            offer_description=description,
+            company_notes=notes,
+            paragraphs=[
+                ParagraphInput(
+                    id=p.id, text=p.text, max_words=max_words(p.text), adapt=p.id in originals
+                )
+                for p in written
+            ],
+            achievements=achievements,
+        ),
+        redaction_values=redaction_values(conn, user_id),
+    )
+    cv = "\n".join(item.text for item in achievements)
+    others = "\n".join(p.text for p in written)
+    adaptations = check_adaptations(
+        originals,
+        output.paragraphs,
+        f"{cv}\n{others}\n{title}\n{company}\n{description}\n{notes}",
+        call_id,
+    )
+    # A paragraph adapted again loses its former proposal, the others keep theirs.
+    conn.execute(
+        "UPDATE letters SET adaptations = (adaptations - %s::text[]) || %s"
+        " WHERE user_id = %s AND id = %s",
+        (
+            list(originals),
+            Jsonb({key: a.model_dump(mode="json") for key, a in adaptations.items()}),
+            user_id,
+            letter_id,
+        ),
+    )
+    event(
+        log,
+        "letter.adapted",
+        user_id=user_id,
+        llm_call_id=call_id,
+        letter_id=letter_id,
+        asked=len(originals),
+        proposed=len(adaptations),
+        refused=sum(bool(a.rejected_reason) for a in adaptations.values()),
+        unsourced=sum(len(a.unsourced_names) for a in adaptations.values()),
+    )
+    return get_letter(conn, user_id, letter_id)
+
+
+def settle_adaptation(
+    conn: Conn, user_id: int, letter_id: int, paragraph: str, accepted: bool
+) -> bool:
+    """The user's decision on a proposal, which goes away. The text itself is saved with the
+    letter's content. False: no such proposal."""
+    row = conn.execute(
+        "SELECT adaptations -> %s ->> 'llm_call_id' AS call_id FROM letters"
+        " WHERE user_id = %s AND id = %s FOR UPDATE",
+        (paragraph, user_id, letter_id),
+    ).fetchone()
+    if row is None or row["call_id"] is None:
+        return False
+    conn.execute(
+        "UPDATE letters SET adaptations = adaptations - %s WHERE user_id = %s AND id = %s",
+        (paragraph, user_id, letter_id),
+    )
+    event(
+        log,
+        "letter.adaptation_settled",
+        user_id=user_id,
+        llm_call_id=int(row["call_id"]),
+        letter_id=letter_id,
+        accepted=accepted,
+    )
+    return True
 
 
 def _filename(name: str) -> str:
