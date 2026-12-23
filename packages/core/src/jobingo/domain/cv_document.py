@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from jobingo.domain.cv_diagnostics import CvDiagnostic, diagnose_cv, diagnose_fields
+from jobingo.domain.cv_diagnostics import CvDiagnostic, diagnose_cv
 from jobingo.domain.cv_fields import CvFields, canonical_stored, fields_to_markdown, parse_fields
 from jobingo.domain.cv_markdown import to_clean_view
 
@@ -59,4 +59,4 @@ def convert_draft(draft: TextDraft | FormDraft, lang: CvLang) -> CvView:
     view = view_of_stored(canonical_stored(draft_markdown(draft, lang), "", lang), lang)
     if isinstance(draft, TextDraft):
         return view.model_copy(update={"diagnostics": diagnose_cv(draft.text)})
-    return view.model_copy(update={"diagnostics": diagnose_fields(draft.fields) + view.diagnostics})
+    return view

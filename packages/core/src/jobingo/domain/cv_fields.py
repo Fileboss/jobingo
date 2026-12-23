@@ -30,7 +30,6 @@ import re
 from pydantic import BaseModel, ConfigDict
 
 from jobingo.domain.cv_markdown import (
-    TRAILING_TAGS_RE,
     normalize_cv,
     split_head,
     to_clean_view,
@@ -48,12 +47,11 @@ from jobingo.domain.profile import (
     RESUME_SECTION,
     canonical_section,
     extract_comment,
+    split_tags,
     tag_text,
-    typed_tags,
+    take_typed_tags,
 )
 
-# A keyword starts with a letter; it may be several words, one space apart.
-_TAG_WORD_RE = re.compile(r"[^\W\d_][\w.+'’-]*(?: [\w.+'’-]+)*")
 _TITLE_SEP_RE = re.compile(r"\s+—\s+")
 _DATES_SEP_RE = re.compile(r"\s+–\s+")
 _MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
@@ -139,24 +137,6 @@ def _one_line(value: str) -> str:
     return " ".join(value.split())
 
 
-def split_tags(words: list[str]) -> tuple[list[str], list[str]]:
-    """(keywords, rejected words) of keywords typed with or without ``#``. A comma
-    separates keywords; a keyword may hold spaces, as in `gestion de projet`."""
-    good: list[str] = []
-    bad: list[str] = []
-    for value in words:
-        for word in value.split(","):
-            word = " ".join(word.strip().lstrip("#").strip('"').split())
-            if not word:
-                continue
-            if _TAG_WORD_RE.fullmatch(word):
-                if word not in good:
-                    good.append(word)
-            else:
-                bad.append(word)
-    return good, bad
-
-
 def _decompose(title: str) -> ExperienceFields:
     parts = _TITLE_SEP_RE.split(title)
     candidate = ExperienceFields(title=title, structured=False)
@@ -210,12 +190,7 @@ def _fill_experiences(lines: list[str]) -> list[ExperienceFields] | None:
         if heading:
             if heading.group(1) != "###":
                 return None
-            title = extract_comment(heading.group(2))[0]
-            tags = TRAILING_TAGS_RE.search(title)
-            tag_words: list[str] = []
-            if tags:
-                tag_words = typed_tags(tags.group(0))
-                title = title[: tags.start()].rstrip()
+            title, tag_words = take_typed_tags(extract_comment(heading.group(2))[0])
             experience = _decompose(title)
             experience.tags = tag_words
             result.append(experience)
@@ -353,7 +328,7 @@ def _section_blocks(fields: CvFields) -> dict[str, str]:
     for experience in fields.experiences:
         if experience.is_empty():
             continue
-        words = split_tags(experience.tags)[0]
+        words = split_tags(experience.tags)
         title = experience.full_title() or UNTITLED_EXPERIENCE
         block = "### " + title + "".join(f" {tag_text(word)}" for word in words)
         bullets = _bullet_block(experience.bullets)

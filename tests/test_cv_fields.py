@@ -87,9 +87,54 @@ def test_partly_filled_titles_come_back_in_the_same_fields(experience: Experienc
     assert parse_fields(fields_to_markdown(fields)).experiences == [experience]
 
 
-def test_keywords_take_a_hash_or_not_and_bad_ones_are_reported():
-    assert split_tags(["python", "#api, data"]) == (["python", "api", "data"], [])
-    assert split_tags(["3d", "ok"]) == (["ok"], ["3d"])
+@pytest.mark.parametrize(
+    ("typed", "tags"),
+    [
+        ("#montage #3D", ["montage", "3D"]),
+        ("#fiction, #documentaire,#série", ["fiction", "documentaire", "série"]),
+        ("#R&D #16mm #film/série #l'image", ["R&D", "16mm", "film/série", "l'image"]),
+        ("#C# #C++ #.NET", ["C#", "C++", ".NET"]),
+        ('#"3D" #"VFX (3D)" #"son, image"', ["3D", "VFX (3D)", "son", "image"]),
+    ],
+)
+def test_keywords_of_any_trade_are_read_in_both_views_and_never_left_in_the_dates(
+    typed: str, tags: list[str]
+):
+    line = f"### Studio Plume — Productrice — 2020 – 2023 {typed}"
+    stored = canonical_stored(f"## Expériences\n\n{line}\n\n- Un tournage {typed}\n", "")
+    clean = to_clean_view(stored)
+    [experience] = parse_fields(clean).experiences
+    assert (experience.end, experience.tags) == ("2023", tags)
+    bullet = next(item for item in parse_cv_markdown(stored).items if item.kind == "bullet")
+    assert (bullet.text, bullet.tags) == ("Un tournage", tags)
+    assert canonical_stored(clean, stored) == stored
+    # The bubbles of the form write the same thing.
+    assert split_tags(tags) == tags
+    assert fields_to_markdown(parse_fields(clean)) == clean
+
+
+def test_a_cv_stored_with_keywords_in_its_dates_is_repaired_by_a_save():
+    stored = "## Expériences\n\n### A — B — 2020 – 2023 #montage #3D <!-- id=a -->\n"
+    assert parse_fields(to_clean_view(canonical_stored(stored, stored))).experiences == [
+        ExperienceFields(company="A", role="B", start="2020", end="2023", tags=["montage", "3D"])
+    ]
+
+
+def test_what_is_typed_in_a_bubble_is_kept():
+    assert split_tags(["python", "#api, data", "360°", "Python", '"Scrum"', " # "]) == [
+        "python",
+        "api",
+        "data",
+        "360°",
+        "Python",
+        "Scrum",
+    ]
+
+
+def test_a_number_after_a_hash_stays_text():
+    typed = "## Expériences\n\n### Saison #2 — Productrice\n\n- Classée #1\n"
+    [experience] = parse_fields(to_clean_view(canonical_stored(typed, ""))).experiences
+    assert (experience.company, experience.bullets) == ("Saison #2", ["Classée #1"])
 
 
 def test_an_experience_without_title_keeps_its_achievements_and_an_empty_row_is_dropped():

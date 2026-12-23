@@ -26,7 +26,6 @@ import yaml
 from jobingo.domain.frontmatter import lenient_front_matter, split_front_matter
 from jobingo.domain.profile import (
     COMMENT_RE,
-    TAG_TOKEN,
     ProfileItem,
     comment_tags,
     extract_comment,
@@ -35,12 +34,11 @@ from jobingo.domain.profile import (
     scan_cv_body,
     split_comment_tags,
     tag_text,
+    take_typed_tags,
 )
-from jobingo.domain.profile import typed_tags as read_typed_tags
 from jobingo.domain.text import fold
 
 _FRONT_RE = re.compile(r"\A---[ \t]*\n.*?\n---[ \t]*(?:\n|\Z)", re.S)
-TRAILING_TAGS_RE = re.compile(rf"(?:\s+{TAG_TOKEN})+\s*$")
 _SIMILARITY = 0.6
 _ID_PREFIX = {
     "formation": "edu",
@@ -88,11 +86,7 @@ def _front_matter(metadata: dict[str, Any]) -> str:
 
 def _entry(line: int, kind: str, prefix: str, raw_text: str, parent: "_Entry | None") -> _Entry:
     text, meta = extract_comment(raw_text)
-    typed = TRAILING_TAGS_RE.search(text)
-    typed_tags: list[str] = []
-    if typed:
-        typed_tags = read_typed_tags(typed.group(0))
-        text = text[: typed.start()].rstrip()
+    text, typed_tags = take_typed_tags(text)
     tags = split_comment_tags(meta.get("tags"))
     tags += [tag for tag in typed_tags if tag not in tags]
     explicit = meta.get("id")

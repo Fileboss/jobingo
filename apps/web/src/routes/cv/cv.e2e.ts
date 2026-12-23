@@ -255,6 +255,26 @@ test('keywords are bubbles: a comma closes one, and one may hold several words',
 	await expect.poll(() => sent.at(-1)).toEqual(['Scrum', 'Conduite du changement']);
 });
 
+test('no field of the form scrolls, with a short name or one that wraps', async ({ page }) => {
+	const api = new FakeCvApi();
+	api.store(
+		fictionalCv.replace(
+			'## Compétences',
+			'### Studio Plume et les Images du Nord — Productrice — 2020 – 2021\n\n- Un film\n\n## Compétences'
+		)
+	);
+	await api.install(page);
+	await page.goto('/cv');
+	await expect(page.getByRole('textbox', { name: 'Entreprise' })).toHaveCount(2);
+	const scrolling = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.querySelectorAll('main textarea')]
+			.filter((field) => field.scrollHeight > field.clientHeight)
+			.map((field) => `${field.ariaLabel}: ${field.scrollHeight} > ${field.clientHeight}`);
+	});
+	expect(scrolling).toEqual([]);
+});
+
 test('long texts wrap inside their cards, on a phone and on a wide screen', async ({ page }) => {
 	const api = new FakeCvApi();
 	api.store(fictionalCv);

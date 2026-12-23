@@ -3,6 +3,16 @@
 The hosted release's versions. Each is a `v*` tag on a `release/**` branch, published to
 `ghcr.io/<owner>/jobingo` as `<version>` and `sha-<commit>` (`docs/release.md`).
 
+## Unreleased
+
+### Fixed
+
+- Keywords such as `3D`, `R&D`, `16mm` or `C#` are kept, in the form and in the text, and
+  keywords separated by commas are read one by one. They used to be removed, or left in the
+  experience's end date and printed on the CV. A CV already affected is repaired the next
+  time it is saved. A keyword that cannot be read is now pointed out on its line.
+- The company's name in the CV form no longer shows a scrollbar.
+
 ## 0.3.1 — 2026-12-09
 
 From an audit against the Vercel Web Interface Guidelines. Client only.

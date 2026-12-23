@@ -171,26 +171,6 @@ def test_other_diagnostics_do_not_block_the_save(client: TestClient, text: str, 
     assert sorted(d["code"] for d in saved["diagnostics"]) == codes
 
 
-def test_a_dropped_keyword_is_reported_when_saving_the_form(client: TestClient):
-    fields = client.get("/api/cv/fr").json()["fields"]
-    fields["experiences"] = [
-        {
-            "company": "A",
-            "role": "B",
-            "start": "",
-            "end": "",
-            "title": "",
-            "structured": True,
-            "tags": ["3d"],
-            "bullets": [],
-        }
-    ]
-
-    saved = _save(client, {"mode": "form", "fields": fields}, None)
-
-    assert [d["code"] for d in saved["diagnostics"]] == ["invalid_tag"]
-
-
 class TestConvert:
     def test_converting_stores_nothing(self, client: TestClient):
         response = client.post("/api/cv/fr/convert", json={"draft": _text(TYPED)})

@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from jobingo.domain.cv_fields import UNTITLED_EXPERIENCE, CvFields, split_tags
+from jobingo.domain.cv_fields import UNTITLED_EXPERIENCE
 from jobingo.domain.cv_markdown import split_head
 from jobingo.domain.frontmatter import split_front_matter
 from jobingo.domain.personal_data import find_personal_data
@@ -18,10 +18,12 @@ from jobingo.domain.profile import (
     FORMATION_SECTION,
     LANGUES_SECTION,
     LOISIRS_SECTION,
+    UNREAD_TAG_RE,
     ScannedLine,
     extract_comment,
     parse_cv_markdown,
     scan_cv_body,
+    take_typed_tags,
 )
 
 type DiagnosticCode = Literal[
@@ -162,6 +164,24 @@ def _section_at(line_no: int, scanned: list[ScannedLine], first_line: int) -> st
     return section
 
 
+def _unread_keyword(line: ScannedLine, line_no: int) -> CvDiagnostic | None:
+    """A `#word` at the end of an element that is not read as a keyword: it stays in the
+    text, so it would be printed on the CV."""
+    if line.role != "item":
+        return None
+    unread = UNREAD_TAG_RE.search(take_typed_tags(extract_comment(line.raw)[0])[0])
+    if unread is None:
+        return None
+    return CvDiagnostic(
+        code="invalid_tag",
+        level="warning",
+        line_no=line_no,
+        section=line.section,
+        message=f"Mot-clé non reconnu, laissé dans le texte : « {unread.group(1)} »",
+        suggestion='Écrivez-le entre guillemets : #"mot-clé".',
+    )
+
+
 def _front_matter_problem(text: str) -> CvDiagnostic | None:
     try:
         split_front_matter(text)
@@ -195,7 +215,8 @@ def diagnose_cv(text: str) -> list[CvDiagnostic]:
         else [
             diagnostic
             for line in scanned
-            if (diagnostic := _from_scan(line, line.index + first_line)) is not None
+            for read in (_from_scan, _unread_keyword)
+            if (diagnostic := read(line, line.index + first_line)) is not None
         ]
     )
     found += [
@@ -226,22 +247,3 @@ def diagnose_cv(text: str) -> list[CvDiagnostic]:
             )
         )
     return sorted(found, key=lambda diagnostic: diagnostic.line_no)
-
-
-def diagnose_fields(fields: CvFields) -> list[CvDiagnostic]:
-    """What only the form can get wrong: a keyword that cannot be written is dropped."""
-    found: list[CvDiagnostic] = []
-    for number, experience in enumerate(fields.experiences, start=1):
-        bad = split_tags(experience.tags)[1]
-        if bad:
-            found.append(
-                CvDiagnostic(
-                    code="invalid_tag",
-                    level="warning",
-                    line_no=0,
-                    section=EXPERIENCES_SECTION,
-                    message=f"Expérience n° {number} : mot-clé retiré ({', '.join(bad)}).",
-                    suggestion="Un mot-clé commence par une lettre.",
-                )
-            )
-    return found
