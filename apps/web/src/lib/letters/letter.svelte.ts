@@ -4,6 +4,7 @@ import type { components } from '#lib/api/schema.d.ts';
 export type LetterView = components['schemas']['LetterView'];
 export type Paragraph = components['schemas']['LetterParagraph'];
 export type LetterBlock = components['schemas']['LetterBlock'];
+type LetterText = components['schemas']['LetterText'];
 type Pdf = { url: string; pages: number; filename: string };
 
 const SAVE_DELAY_MS = 500;
@@ -13,8 +14,8 @@ function filenameOf(response: Response) {
 	return /filename="([^"]+)"/.exec(header)?.[1] ?? 'lettre.pdf';
 }
 
-/** One letter: its paragraphs, saved as the user composes them, and its real PDF, produced
- * only while the preview is open or for a download. */
+/** One letter: its paragraphs, saved as the user composes them, the whole of it as text to
+ * copy, and its real PDF, produced only while the preview is open or for a download. */
 export class LetterEditor {
 	status = $state<'loading' | 'ready' | 'missing' | 'unavailable'>('loading');
 	letter = $state.raw<LetterView | null>(null);
@@ -22,6 +23,8 @@ export class LetterEditor {
 	recipient = $state('');
 	previewing = $state(false);
 	preview = $state.raw<Pdf | null>(null);
+	/** The stored letter, whole, from the greeting to the signature. */
+	text = $state.raw<LetterText | null>(null);
 	/** Pages of the last PDF produced, 0 before any. */
 	pages = $state(0);
 	busy = $state(false);
@@ -60,6 +63,7 @@ export class LetterEditor {
 			this.recipient = data.recipient;
 			this.#savedKey = this.#key();
 			this.status = 'ready';
+			void this.refresh();
 		} catch {
 			this.status = 'unavailable';
 		}
@@ -153,7 +157,7 @@ export class LetterEditor {
 		else this.preview = null;
 	}
 
-	/** Saves, then renders if the preview is open. One at a time: a change made meanwhile
+	/** Saves, then shows the letter as text, and as its PDF if the preview is open. One at a time: a change made meanwhile
 	 * waits for its turn. */
 	refresh(): Promise<void> {
 		clearTimeout(this.#timer);
@@ -163,7 +167,10 @@ export class LetterEditor {
 		const run = this.#tail.then(async () => {
 			this.#queued = undefined;
 			try {
-				if ((await this.#store()) && this.previewing) this.preview = await this.#render();
+				if (await this.#store()) {
+					await this.#readText();
+					if (this.previewing) this.preview = await this.#render();
+				}
 			} catch {
 				this.failure = 'Le serveur ne répond pas. Votre lettre est intacte ici : réessayez.';
 			}
@@ -190,6 +197,14 @@ export class LetterEditor {
 		}
 		this.failure = null;
 		return true;
+	}
+
+	async #readText() {
+		const { data } = await api.GET('/api/letters/{letter_id}/text', {
+			params: { path: { letter_id: this.#id } }
+		});
+		if (!data) throw new Error('no text');
+		this.text = data;
 	}
 
 	async #render(): Promise<Pdf | null> {

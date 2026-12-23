@@ -79,6 +79,16 @@ async function open(page: Page, paragraphs: ParagraphView[]) {
 		};
 		return route.fulfill({ json: current });
 	});
+	await page.route('**/api/letters/3/text', (route) =>
+		route.fulfill({
+			json: {
+				subject: 'Candidature — Data engineer',
+				body: ['Madame, Monsieur,', ...current.paragraphs.map((p) => p.text), 'Alex Moreau'].join(
+					'\n\n'
+				)
+			}
+		})
+	);
 	await page.route('**/api/letters/3/pdf', (route) => {
 		seen.pdfs += 1;
 		return route.fulfill({
@@ -153,6 +163,22 @@ test('a letter is composed from blocks and free text, then downloaded', async ({
 	seen.pages = 1;
 	const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
 	expect(file.suggestedFilename()).toBe('lettre-alex-moreau.pdf');
+});
+
+test('the whole letter shows as text, to copy into an e-mail', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const seen = await open(page, drafted.slice(0, 1));
+	const text = page.getByRole('complementary', { name: 'Texte à copier' });
+	await page.getByLabel('Texte : Accroche').fill('Un autre début.');
+	await expect(text).toContainText('Un autre début.');
+
+	const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+	await text.getByRole('button', { name: 'Copier la lettre' }).click();
+	await expect(text.getByText('Lettre copiée.')).toBeVisible();
+	expect(await clipboard()).toBe('Madame, Monsieur,\n\nUn autre début.\n\nAlex Moreau');
+	await text.getByRole('button', { name: 'Copier l’objet' }).click();
+	await expect.poll(clipboard).toBe('Candidature — Data engineer');
+	expect(seen.pdfs).toBe(0);
 });
 
 test('the preview opens on request and follows the text', async ({ page }) => {

@@ -3031,6 +3031,51 @@
         }
       }
     },
+    "/api/letters/{letter_id}/text": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Get Letter Text",
+        "operationId": "get_letter_text",
+        "parameters": [
+          {
+            "name": "letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Letter Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterText"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such letter"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/letters/{letter_id}/pdf": {
       "get": {
         "tags": [
@@ -7464,6 +7509,25 @@
           "updated_at"
         ],
         "title": "LetterSummary"
+      },
+      "LetterText": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "LetterText",
+        "description": "The whole letter to paste into an e-mail."
       },
       "LetterView": {
         "properties": {

@@ -14,13 +14,13 @@
 <p class="date">{{ date }}</p>
 {% if recipient %}<p class="recipient">{{ recipient }}</p>{% endif %}
 
-<p class="subject">Objet : candidature — {{ offer_title }}</p>
+<p class="subject">Objet : {{ subject }}</p>
 
-<p>Madame, Monsieur,</p>
+<p>{{ greeting }}</p>
 
 {% for paragraph in paragraphs %}<p>{{ paragraph }}</p>
 {% endfor %}
-<p>Dans l’attente de vous rencontrer, je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.</p>
+<p>{{ closing }}</p>
 
 {% if identity.name %}<p class="signature">{{ identity.name }}</p>{% endif %}
 </body>

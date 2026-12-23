@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from jobingo.services import letters
 from jobingo.services.applications import get_application
-from jobingo.services.letters import LetterContent, LetterSummary, LetterView
+from jobingo.services.letters import LetterContent, LetterSummary, LetterText, LetterView
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
 from jobingo_api.schemas import Refused
@@ -171,6 +171,17 @@ def settle_adaptation(
     if not letters.settle_adaptation(conn, user.id, letter_id, body.paragraph, body.accepted):
         raise HTTPException(status_code=404, detail="Proposition introuvable")
     return Response(status_code=204)
+
+
+@router.get(
+    "/letters/{letter_id}/text",
+    responses={404: {"description": "No such letter"}},
+)
+def get_letter_text(letter_id: int, user: CurrentUser, conn: DbConn) -> LetterText:
+    text = letters.as_text(conn, user.id, letter_id)
+    if text is None:
+        raise HTTPException(status_code=404, detail=_NO_LETTER)
+    return text
 
 
 @router.get(

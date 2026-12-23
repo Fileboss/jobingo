@@ -63,3 +63,4 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [The eval cases `inj-09` and `ada-05` stay as they are](2026-12-23-keep-the-two-strict-eval-cases.md): when reading a failure of `inj-09` or `ada-05`, or tempted to loosen an eval case that a sensible answer fails
 - [Releases are made from main](2026-12-23-release-from-main.md): when publishing the hosted release's image, choosing the branch new work starts from or merges into, or tagging a version
 - [Letter blocks have their own screen, and a letter is composed from an offer](2026-12-23-letter-blocks-have-their-screen.md): when changing the main navigation, or working on where letter blocks are managed or where a letter is started
+- [The workshop shows the whole letter as text, to copy into an e-mail](2026-12-23-letter-as-text-to-copy.md): when working on the letter workshop's screen, on what a letter can be exported as, or on how a letter reaches an e-mail

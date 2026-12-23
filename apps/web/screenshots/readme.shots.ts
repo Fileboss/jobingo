@@ -408,6 +408,15 @@ function answer(method: string, path: string): unknown {
 		],
 		[/^\/api\/cv\/drafts\/7$/, () => draft],
 		[/^\/api\/letters\/3$/, () => letter],
+		[
+			/^\/api\/letters\/3\/text$/,
+			() => ({
+				subject: 'Candidature — Ingénieur data plateforme',
+				body: ['Madame, Monsieur,', ...letter.paragraphs.map((p) => p.text), 'Alex Moreau'].join(
+					'\n\n'
+				)
+			})
+		],
 		[/^\/api\/mail\/status$/, () => mailbox],
 		[/^\/api\/mail\/messages$/, () => (method === 'GET' ? messages : [])],
 		[/^\/api\/actions$/, () => [action, sent]],

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.ts';
 	import { LetterEditor, type LetterBlock } from '#lib/letters/letter.svelte.ts';
+	import LetterText from '#lib/letters/LetterText.svelte';
 	import ParagraphCard from '#lib/letters/ParagraphCard.svelte';
 	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import PdfSheet from '#lib/preview/PdfSheet.svelte';
@@ -72,7 +73,7 @@
 			<Button onclick={() => editor.load()}>Réessayer</Button>
 		</div>
 	{:else if letter}
-		<div class={['mx-auto', editor.previewing ? 'max-w-[110rem]' : 'max-w-[80rem]']}>
+		<div class="mx-auto max-w-[110rem]">
 			<p class="mb-2">
 				<a
 					href={resolve('/candidatures/[id]', { id: String(letter.application_id) })}
@@ -108,13 +109,17 @@
 				</ul>
 			{/if}
 
+			<!-- One column after the blocks: the letter, its text, the PDF. On a wide screen, the text
+			     or the PDF stands beside the letter. -->
 			<div
 				class={[
-					'mt-6 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]',
-					editor.previewing && 'xl:grid-cols-[17rem_minmax(0,1fr)_auto]'
+					'mt-6 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] xl:grid-rows-[auto_1fr]',
+					editor.previewing
+						? 'xl:grid-cols-[17rem_minmax(0,1fr)_auto]'
+						: 'xl:grid-cols-[17rem_minmax(0,1fr)_minmax(0,26rem)]'
 				]}
 			>
-				<aside aria-label="Mes blocs" class="lg:sticky lg:top-3">
+				<aside aria-label="Mes blocs" class="lg:sticky lg:top-3 lg:row-span-4 xl:row-span-2">
 					<BristolCard title="Mes blocs" colour="lilac">
 						{#if blocksFailed}
 							<p role="alert" class="font-bold text-ink">Vos blocs n’ont pas pu être chargés.</p>
@@ -212,28 +217,40 @@
 							La formule de politesse et votre signature ferment la lettre.
 						</p>
 					</div>
+				</div>
 
+				<aside
+					aria-label="Texte à copier"
+					class={[
+						'min-w-0 lg:col-start-2 xl:sticky xl:top-3 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-y-auto',
+						editor.previewing && 'xl:hidden'
+					]}
+				>
+					<LetterText text={editor.text} busy={editor.busy} />
+				</aside>
+
+				<div class="grid min-w-0 gap-3 lg:col-start-2 xl:row-start-2">
 					{#if editor.failure}
 						<div
 							role="alert"
-							class="mt-3 flex flex-wrap items-center gap-x-3 bg-alert px-4 py-2 text-white"
+							class="flex flex-wrap items-center gap-x-3 bg-alert px-4 py-2 text-white"
 						>
 							<p class="min-w-0 flex-1 basis-48 font-bold">{editor.failure}</p>
 							<Button variant="inverse" onclick={() => editor.refresh()}>Réessayer</Button>
 						</div>
 					{/if}
 					{#if overflow}
-						<p role="alert" class="mt-3 bg-postit px-4 py-2 font-bold">
+						<p role="alert" class="bg-postit px-4 py-2 font-bold">
 							La lettre fait {editor.pages} pages : raccourcissez-la pour la télécharger.
 						</p>
 					{/if}
 					{#if empty.length}
-						<p class="mt-3 bg-postit px-4 py-2">
+						<p class="bg-postit px-4 py-2">
 							<span class="font-bold">À remplir ou à retirer avant de télécharger :</span>
 							{empty.join(', ')}.
 						</p>
 					{/if}
-					<div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+					<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 						<Button
 							disabled={!editor.paragraphs.length || empty.length > 0 || editor.downloading}
 							onclick={() => editor.download()}
@@ -256,7 +273,7 @@
 				{#if editor.previewing}
 					<aside
 						aria-label="Aperçu du PDF"
-						class="lg:col-span-2 xl:sticky xl:top-3 xl:col-span-1 xl:w-[calc((100dvh-5rem)*210/297*0.8)]"
+						class="lg:col-start-2 xl:sticky xl:top-3 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:w-[calc((100dvh-5rem)*210/297*0.8)]"
 					>
 						<PdfSheet
 							url={editor.preview?.url ?? null}

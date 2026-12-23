@@ -35,7 +35,7 @@ from jobingo.llm.tasks.draft_letter import (
     LetterSlotInput,
 )
 from jobingo.logs import event
-from jobingo.render.letter import load_letter_manifest, render_letter
+from jobingo.render.letter import letter_subject, letter_text, load_letter_manifest, render_letter
 from jobingo.render.pdf import PdfEngineUnavailable
 from jobingo.services.cv import load_cv
 from jobingo.services.cv_drafts import list_drafts, load_draft
@@ -97,6 +97,13 @@ class LetterContent(BaseModel):
         if len({paragraph.id for paragraph in paragraphs}) != len(paragraphs):
             raise ValueError("deux paragraphes ont le même identifiant")
         return paragraphs
+
+
+class LetterText(BaseModel):
+    """The whole letter to paste into an e-mail."""
+
+    subject: str
+    body: str
 
 
 @dataclass(frozen=True)
@@ -491,21 +498,39 @@ def _filename(name: str) -> str:
     return f"lettre-{slug}.pdf" if slug else "lettre.pdf"
 
 
+def _offer_title(conn: Conn, user_id: int, letter: LetterView) -> str:
+    application = _application(conn, user_id, letter.application_id)
+    assert application is not None
+    offer = get_offer(conn, user_id, application["offer_id"]) if application["offer_id"] else None
+    return offer.title if offer else letter.application_title
+
+
+def as_text(conn: Conn, user_id: int, letter_id: int) -> LetterText | None:
+    """None: no such letter. The identity joins here, as in the PDF."""
+    letter = get_letter(conn, user_id, letter_id)
+    if letter is None:
+        return None
+    subject = letter_subject(_offer_title(conn, user_id, letter))
+    texts = [paragraph.text for paragraph in letter.paragraphs]
+    return LetterText(
+        subject=subject[0].upper() + subject[1:],
+        body=letter_text(texts, load_identity(conn, user_id)),
+    )
+
+
 def render(conn: Conn, user_id: int, letter_id: int, day: date | None = None) -> LetterPdf | None:
     """None: no such letter. Raises `LetterRenderError`. Logs carry no message from the
     render, which could quote the letter."""
     letter = get_letter(conn, user_id, letter_id)
     if letter is None:
         return None
-    application = _application(conn, user_id, letter.application_id)
-    assert application is not None
-    offer = get_offer(conn, user_id, application["offer_id"]) if application["offer_id"] else None
+    offer_title = _offer_title(conn, user_id, letter)
     identity = load_identity(conn, user_id)
     try:
         rendered = render_letter(
             [paragraph.text for paragraph in letter.paragraphs],
             identity,
-            offer_title=offer.title if offer else letter.application_title,
+            offer_title=offer_title,
             recipient=letter.recipient,
             day=day or date.today(),
         )

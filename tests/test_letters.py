@@ -220,6 +220,13 @@ def test_the_pdf_puts_the_identity_back_at_render_time(client: TestClient, appli
     assert compact("Alex Moreau") in text
     assert compact("Objet : candidature — Data engineer") in text
     assert compact("J'ai migré 120 tâches ETL") in text
+    # The text to paste into an e-mail says the same, without the page's heading.
+    pasted = client.get(f"/api/letters/{letter['id']}/text").json()
+    assert pasted["subject"] == "Candidature — Data engineer"
+    lines = pasted["body"].split("\n\n")
+    assert (lines[0], lines[-1]) == ("Madame, Monsieur,", "Alex Moreau")
+    assert "alex@example.org" not in pasted["body"]
+    assert all(compact(line) in text for line in lines)
     # The identity went into the PDF, never into the prompt.
     _, prompt = _fake(client).prompts[-1]
     assert "Alex" not in (prompt.system or "") + prompt.user
