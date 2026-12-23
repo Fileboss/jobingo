@@ -67,6 +67,9 @@ export class Unsaved<T> {
 	/** The form shows input kept from an earlier visit, still unsaved. */
 	restored = $state(false);
 	#baseline = $state<string | null>(null);
+	// The same, for the component's end: there, a `$state` changed in the same update still
+	// reads as it was before, so a form closed by its own save would look unsaved.
+	#stored: string | null = null;
 	#read: () => T;
 	#write: (value: T) => void;
 	#key: string;
@@ -82,7 +85,7 @@ export class Unsaved<T> {
 			// Compared here, not read from `dirty`: while a component goes, a derived nothing
 			// read since its last change can still hold its old value.
 			const value = this.#snapshot();
-			if (!this.#abandoned && this.#baseline !== null && JSON.stringify(value) !== this.#baseline)
+			if (!this.#abandoned && this.#stored !== null && JSON.stringify(value) !== this.#stored)
 				keep(this.#key, value);
 			else drop(this.#key);
 		});
@@ -103,9 +106,14 @@ export class Unsaved<T> {
 		return JSON.stringify(this.#snapshot());
 	}
 
+	#refer(stored: string) {
+		this.#baseline = stored;
+		this.#stored = stored;
+	}
+
 	/** The form holds what is stored: it becomes the reference, then any kept input returns. */
 	loaded() {
-		this.#baseline = this.#current();
+		this.#refer(this.#current());
 		const before = take<T>(this.#key);
 		if (before !== undefined && JSON.stringify(before) !== this.#baseline) {
 			this.#write(before);
@@ -117,7 +125,7 @@ export class Unsaved<T> {
 
 	/** After a save: `sent` is what went to the server, so input typed meanwhile stays unsaved. */
 	saved(sent: T = this.#snapshot()) {
-		this.#baseline = JSON.stringify(sent);
+		this.#refer(JSON.stringify(sent));
 		this.restored = false;
 		drop(this.#key);
 	}

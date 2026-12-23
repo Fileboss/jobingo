@@ -12,6 +12,9 @@ test('letter blocks have their screen: named, edited, ordered and deleted', asyn
 	const forms = page.getByRole('form', { name: /^Bloc : / });
 	const add = async (name: string, text: string) => {
 		await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
+		// Empty, whatever was just saved.
+		await expect(forms.last().getByLabel('Nom du bloc')).toHaveValue('');
+		await expect(forms.last().getByLabel('Texte du bloc')).toHaveValue('');
 		await forms.last().getByLabel('Nom du bloc').fill(name);
 		await forms.last().getByLabel('Texte du bloc').fill(text);
 		await forms.last().getByRole('button', { name: 'Enregistrer' }).click();
