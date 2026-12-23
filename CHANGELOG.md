@@ -36,13 +36,12 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 ### Changed
 
 - The writing tasks run on Claude Sonnet 5.6, at the same price per token, with adaptive
-  thinking at medium effort. On their evals it does as well as Sonnet 5.5 or better, for
-  about 40 % more per call, since its thinking is billed.
+  thinking at low effort, to keep its cost down.
 
 ### Upgrading
 
 - If the server sets `LLM_MODEL_WRITING`, change it to `claude-sonnet-5-6`, with
-  `LLM_WRITING_THINKING=adaptive` and `LLM_WRITING_EFFORT=medium`: this model refuses `off`.
+  `LLM_WRITING_THINKING=adaptive` and `LLM_WRITING_EFFORT=low`: this model refuses `off`.
 - Back up the database first: migrations 0027 to 0029 run at startup, replace the reference
   letter with a block and turn each letter's passages into paragraphs. They cannot be undone.
 

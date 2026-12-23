@@ -14,10 +14,12 @@ Which model runs the tasks that ran on Sonnet 5.5: `select_cv_content`, `draft_l
 
 Sonnet 5.6 everywhere Sonnet 5.5 was. Haiku 5.5 stays on the fast tasks. The user runs every eval suite on it.
 
-Sonnet 5.6 cannot turn thinking off, as these tasks did. They run with adaptive thinking at effort medium, the setting the user's run measured, and with more room in `max_tokens`, since thinking counts in it. Anthropic's migration guide suggests effort low, which is not measured.
+Sonnet 5.6 cannot turn thinking off, as these tasks did. They run with adaptive thinking at effort low, chosen by the user after a first run at medium, and with more room in `max_tokens`, since thinking counts in it.
 
-Measured on 2026-12-23, Sonnet 5.6 against Sonnet 5.5 the same day, but for `select_cv_content` whose 5.5 figure is from 2026-11-12: `select_cv_content` 14/14 against 13/14, `draft_letter` 8/8 against 7/8, `draft_reply` 6/6 on both, `adapt_letter` 7/8 on both, `injection` 14/15 on both. The four writing suites cost 0.387 $ against 0.277 $.
+Measured on 2026-12-23 at effort medium, Sonnet 5.6 against Sonnet 5.5 the same day, but for `select_cv_content` whose 5.5 figure is from 2026-11-12: `select_cv_content` 14/14 against 13/14, `draft_letter` 8/8 against 7/8, `draft_reply` 6/6 on both, `adapt_letter` 7/8 on both, `injection` 14/15 on both. The four writing suites cost 0.387 $ against 0.277 $.
+
+Measured again the same day at effort low: the same score on every suite, for 0.332 $.
 
 ## Why
 
-Not stated.
+Effort low is for the cost: at medium, the writing suites cost about 40 % more than on Sonnet 5.5. The reason for the model itself is not stated.

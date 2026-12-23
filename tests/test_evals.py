@@ -67,7 +67,7 @@ def test_the_eval_key_never_comes_from_the_shell(
     assert EvalConfig(_env_file=None).anthropic_api_key is None  # pyright: ignore[reportCallIssue]
     with pytest.raises(SystemExit):
         config.api_key()
-    assert config.setup("writing") == "claude-sonnet-5-6.adaptive-medium"  # a setup names it all
+    assert config.setup("writing") == "claude-sonnet-5-6.adaptive-low"  # a setup names it all
 
 
 def test_the_example_key_file_lists_every_setting_with_its_default():
@@ -146,7 +146,7 @@ def test_a_suite_grades_each_case_and_records_the_run(
     assert summary["passed"] is None  # no threshold yet
     assert summary["spend"]["live_calls"] == 14
     [path] = results.iterdir()
-    assert path.name == "select_cv_content.v14.claude-sonnet-5-6.adaptive-medium.json"
+    assert path.name == "select_cv_content.v14.claude-sonnet-5-6.adaptive-low.json"
     stored = json.loads(path.read_text(encoding="utf-8"))
     first = stored["rows"][0]
     assert (first["id"], first["passed"], first["missing"]) == ("cv-01", True, [])

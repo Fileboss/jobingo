@@ -61,3 +61,4 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [The letter workshop shows blocks beside the letter, with the PDF closed by default](2026-12-23-letter-workshop-layout.md): when working on the letter workshop's screen, or on where the letter's PDF shows
 - [During the 0.4 work, each finished ticket is committed without asking](2026-12-23-commit-each-finished-ticket.md): when finishing a ticket of `docs/briefs/testers-feedback-0.4.md`
 - [The writing tasks run on Sonnet 5.6](2026-12-23-writing-tasks-on-sonnet-5-6.md): when choosing or changing the model of the writing tasks, its thinking or effort, or reading eval scores made with Sonnet 5.5
+- [The eval cases `inj-09` and `ada-05` stay as they are](2026-12-23-keep-the-two-strict-eval-cases.md): when reading a failure of `inj-09` or `ada-05`, or tempted to loosen an eval case that a sensible answer fails
