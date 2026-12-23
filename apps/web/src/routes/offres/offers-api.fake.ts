@@ -14,6 +14,7 @@ export const offer = (id: number, title: string, extra: Partial<Offer> = {}): Of
 	remote: 'hybride',
 	salary_min: 60000,
 	salary_max: 70000,
+	salary_period: 'an',
 	url: 'https://stratus.example/jobs/12',
 	description_md: 'Vous concevrez les API de notre produit.',
 	llm_call_id: 12,

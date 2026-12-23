@@ -13,6 +13,12 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_
 # 12 mois » would make a filter on a known value fail for the wrong reason.
 type Contract = Literal["CDI", "CDD", "freelance", "stage", "alternance", "interim", ""]
 type Remote = Literal["sur site", "hybride", "remote", ""]
+type SalaryPeriod = Literal["an", "mois"]
+
+
+def yearly(amount: int | None, period: SalaryPeriod) -> int | None:
+    """What a stated amount comes to in a year: the one figure offers are compared on."""
+    return amount * 12 if amount is not None and period == "mois" else amount
 
 
 class ExtractedOffer(BaseModel):
@@ -26,6 +32,8 @@ class ExtractedOffer(BaseModel):
     remote: Remote = ""
     salary_min: int | None = None
     salary_max: int | None = None
+    # What the amounts are for, as the offer states them.
+    salary_period: SalaryPeriod = "an"
     url: str | None = None
     description_md: str = ""
 
@@ -43,6 +51,8 @@ class Offer(BaseModel):
     remote: Remote
     salary_min: int | None
     salary_max: int | None
+    # The two amounts are as stated, for this period: compare them through `yearly`.
+    salary_period: SalaryPeriod
     url: str | None
     description_md: str
     # The extraction that created the offer, and the last one that completed it.
@@ -91,6 +101,7 @@ class OfferEdit(BaseModel):
     remote: Remote = ""
     salary_min: _Salary | None = None
     salary_max: _Salary | None = None
+    salary_period: SalaryPeriod = "an"
     url: Annotated[_Url | None, AfterValidator(_checked_url)] = None
     description_md: str = Field(default="", max_length=50_000)
 
@@ -193,10 +204,15 @@ def merged_fields(existing: Offer, incoming: ExtractedOffer) -> dict[str, object
     url = web_url(incoming.url)
     if existing.url is None and url:
         updates["url"] = url
-    if existing.salary_min is None and incoming.salary_min is not None:
-        updates["salary_min"] = incoming.salary_min
-    if existing.salary_max is None and incoming.salary_max is not None:
-        updates["salary_max"] = incoming.salary_max
+    # The amounts and their period go together: a monthly amount never joins a yearly one.
+    unknown = existing.salary_min is None and existing.salary_max is None
+    if unknown and (incoming.salary_min is not None or incoming.salary_max is not None):
+        updates["salary_period"] = incoming.salary_period
+    if unknown or existing.salary_period == incoming.salary_period:
+        if existing.salary_min is None and incoming.salary_min is not None:
+            updates["salary_min"] = incoming.salary_min
+        if existing.salary_max is None and incoming.salary_max is not None:
+            updates["salary_max"] = incoming.salary_max
     if len(incoming.description_md.strip()) > len(existing.description_md.strip()):
         updates["description_md"] = incoming.description_md
     return updates

@@ -281,6 +281,18 @@ test('a missed salary is corrected on the offer, and its score goes stale', asyn
 	]);
 });
 
+test('a monthly salary is entered as the offer states it', async ({ page }) => {
+	const api = await open(page, '/offres/1');
+	await page.getByRole('button', { name: 'Corriger l’offre' }).click();
+	const form = page.getByRole('form', { name: 'Corriger l’offre' });
+	await form.getByLabel('Ces montants sont').selectOption('mois');
+	await form.getByLabel('Salaire minimum (€ brut par mois)').fill('1400');
+	await form.getByLabel('Salaire maximum (€ brut par mois)').fill('1450');
+	await form.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page.getByText('1 400 € – 1 450 € / mois')).toBeVisible();
+	expect(api.edits[0]).toMatchObject({ salary_min: 1400, salary_max: 1450, salary_period: 'mois' });
+});
+
 test('an offer is deleted from its page', async ({ page }) => {
 	const api = await open(page, '/offres/1');
 	await page.getByRole('button', { name: 'Supprimer', exact: true }).click();

@@ -17,6 +17,7 @@ understand suburbs. From the testers' remarks.
   marked. Nothing changes until you accept.
 - **Places include their surroundings.** « Paris » keeps an offer in Bagneux, « Toulouse » one
   in Blagnac. The distance is yours to set, 30 km by default, and regions work too.
+- **Monthly salaries**, kept as the offer states them and compared over a year.
 - **Link to the original posting**, in the tables and on each page, with a field to give it.
 - **Delete an offer and its application together**, after a confirmation that lists what goes.
 - **Hide the PDF beside an adapted CV**, and copy any line with one click.
@@ -33,7 +34,7 @@ understand suburbs. From the testers' remarks.
 
 ### Upgrading
 
-- **Back up the database first.** Migrations 0027 to 0030 run at startup and cannot be undone:
+- **Back up the database first.** Migrations 0027 to 0031 run at startup and cannot be undone:
   the reference letter becomes a block, and each letter a list of paragraphs.
 - If the server sets `LLM_MODEL_WRITING`, change it to `claude-sonnet-5-6`, with
   `LLM_WRITING_THINKING=adaptive` and `LLM_WRITING_EFFORT=low`: this model refuses `off`.

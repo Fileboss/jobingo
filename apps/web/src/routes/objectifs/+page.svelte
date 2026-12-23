@@ -269,8 +269,8 @@
 								class="rounded-sm border-ink/40 bg-paper tabular-nums focus:border-ink focus:ring-ink"
 							/>
 							<span class="text-sm text-ink-soft"
-								>En euros bruts annuels, comparé au haut de la fourchette. 0 € accepte tout, stages
-								compris ; vide, rien n’est filtré.</span
+								>En euros bruts annuels, comparé au haut de la fourchette ; un salaire mensuel
+								compte pour douze mois. 0 € accepte tout, stages compris ; vide, rien n’est filtré.</span
 							>
 						</label>
 						<div class="grid content-start gap-1">

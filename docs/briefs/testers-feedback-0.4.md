@@ -16,7 +16,7 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | 2 | No scrollbar on an experience's title (done) | bug | XS | | | |
 | 3 | The original offer's link, everywhere (done) | feature | S | | | |
 | 4 | Delete an offer with its application (done) | feature | S | | | |
-| 5 | Monthly salaries | bug, feature | M | | 0031 | `extract_offer` |
+| 5 | Monthly salaries (done) | bug, feature | M | | 0031 | `extract_offer` |
 | 6 | Places with a radius (done) | feature | M | | | |
 | 7 | The CV's PDF preview can be switched off (done) | feature | S | | 0030 | |
 | 8 | A library of letter blocks (done) | feature | M | | 0027 | |

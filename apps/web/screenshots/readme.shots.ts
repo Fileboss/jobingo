@@ -24,6 +24,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Montpellier'],
 		salary_min: 55000,
 		salary_max: 62000,
+		salary_period: 'an',
 		application_id: 5,
 		current_score: score(2, 86, { salary_score: 70 })
 	}),
@@ -33,6 +34,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'remote',
 		salary_min: 58000,
 		salary_max: 68000,
+		salary_period: 'an',
 		application_id: 8,
 		current_score: score(3, 81, { salary_score: 80 })
 	}),
@@ -41,6 +43,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Grenoble'],
 		salary_min: 52000,
 		salary_max: 60000,
+		salary_period: 'an',
 		created_at: '2026-11-13T08:40:00Z',
 		current_score: score(9, 77, { salary_score: 60 })
 	}),
@@ -49,6 +52,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Toulouse'],
 		salary_min: 48000,
 		salary_max: 55000,
+		salary_period: 'an',
 		decision: 'shortlisted',
 		current_score: score(4, 74, { salary_score: 45 })
 	}),
@@ -57,6 +61,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Paris', 'Lyon'],
 		salary_min: 60000,
 		salary_max: 70000,
+		salary_period: 'an',
 		application_id: 11,
 		current_score: score(5, 69, { salary_score: 85 })
 	}),
@@ -66,6 +71,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'sur site',
 		salary_min: null,
 		salary_max: null,
+		salary_period: 'an',
 		current_score: score(6, 63, { salary_score: null })
 	}),
 	offer(7, 'Développeur full-stack', {
@@ -75,6 +81,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'remote',
 		salary_min: 45000,
 		salary_max: 52000,
+		salary_period: 'an',
 		current_score: score(7, 57, { salary_score: 35 })
 	}),
 	offer(8, 'Lead developer PHP', {
@@ -83,6 +90,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'sur site',
 		salary_min: 50000,
 		salary_max: 56000,
+		salary_period: 'an',
 		decision: 'dismissed',
 		current_score: score(8, 38, { salary_score: 40 })
 	}),
@@ -134,6 +142,7 @@ const summary = (
 	salary_score: null,
 	salary_min: null,
 	salary_max: null,
+	salary_period: 'an',
 	url: null,
 	...extra
 });

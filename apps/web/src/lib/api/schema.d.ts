@@ -1506,6 +1506,7 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"] | null;
             /** Url */
             url: string | null;
         };
@@ -1539,6 +1540,7 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"] | null;
             /** Url */
             url: string | null;
             contact: components["schemas"]["Contact"];
@@ -2748,6 +2750,7 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"];
             /** Url */
             url: string | null;
             /** Description Md */
@@ -2798,6 +2801,8 @@ export interface components {
             salary_min?: number | null;
             /** Salary Max */
             salary_max?: number | null;
+            /** @default an */
+            salary_period: components["schemas"]["SalaryPeriod"];
             /** Url */
             url?: string | null;
             /**
@@ -3040,6 +3045,8 @@ export interface components {
              */
             instruction: string;
         };
+        /** @enum {string} */
+        SalaryPeriod: "an" | "mois";
         /** SaveRequest */
         SaveRequest: {
             draft: components["schemas"]["CvDraft"];
@@ -3062,6 +3069,7 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"];
             /** Url */
             url: string | null;
             /** Description Md */

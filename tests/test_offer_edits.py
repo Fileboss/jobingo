@@ -56,6 +56,7 @@ def _edit(offer: dict[str, Any], **changes: Any) -> dict[str, Any]:
         "remote",
         "salary_min",
         "salary_max",
+        "salary_period",
         "url",
         "description_md",
     )
@@ -81,6 +82,26 @@ def test_a_missed_salary_is_corrected_and_the_score_goes_stale(
     fake.queue("score_offer", RATINGS)
     rescored = client.post(f"/api/offers/{offer['id']}/score").json()
     assert not rescored["current_score"]["stale"]
+
+
+def test_a_monthly_salary_is_stored_as_stated_and_rated_over_a_year(
+    client: TestClient, fake: FakeLLMClient
+):
+    internship = DATA.model_copy(
+        update={"contract": "stage", "salary_min": 1400, "salary_period": "mois"}
+    )
+    [offer] = _intake(client, fake, internship)
+    assert (offer["salary_min"], offer["salary_period"]) == (1400, "mois")
+    assert "Salaire : 16800 - None" in fake.prompts[-1][1].user
+
+    # A yearly amount from another source does not mix with the monthly one.
+    [merged] = _intake(client, fake, DATA.model_copy(update={"salary_max": 30000}))
+    assert (merged["id"], merged["salary_max"]) == (offer["id"], None)
+    edit = _edit(merged, salary_min=1450, salary_max=1500)
+    edited = client.put(f"/api/offers/{offer['id']}", json=edit).json()
+    assert (edited["salary_max"], edited["salary_period"]) == (1500, "mois")
+    applied = client.post(f"/api/offers/{offer['id']}/application").json()
+    assert applied["salary_period"] == "mois"
 
 
 def test_a_correction_is_kept_and_the_offer_still_merges_under_its_new_name(

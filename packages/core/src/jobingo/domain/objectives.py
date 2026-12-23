@@ -6,7 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from jobingo.domain.offers import Contract, Offer, Remote
+from jobingo.domain.offers import Contract, Offer, Remote, yearly
 from jobingo.domain.places import distance_km
 from jobingo.domain.text import fold
 
@@ -128,7 +128,8 @@ def apply_hard_filters(offer: Offer, filters: HardFilters) -> FilterResult:
 
     if filters.salary_min_eur is not None:
         # The top of the range: an offer that may reach the minimum stays.
-        stated = offer.salary_max if offer.salary_max is not None else offer.salary_min
+        top = offer.salary_max if offer.salary_max is not None else offer.salary_min
+        stated = yearly(top, offer.salary_period)
         if stated is None:
             unknown.append("salaire")
         elif stated < filters.salary_min_eur:

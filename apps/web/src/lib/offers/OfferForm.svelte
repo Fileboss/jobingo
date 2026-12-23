@@ -25,6 +25,7 @@
 	let remote = $state(initial.remote);
 	let salaryMin = $state<number | null>(initial.salary_min ?? null);
 	let salaryMax = $state<number | null>(initial.salary_max ?? null);
+	let salaryPeriod = $state(initial.salary_period);
 	let url = $state(initial.url ?? '');
 	let description = $state(initial.description_md);
 
@@ -38,11 +39,23 @@
 			remote,
 			salaryMin,
 			salaryMax,
+			salaryPeriod,
 			url,
 			description
 		}),
 		write: (kept) => {
-			({ title, company, places, contract, remote, salaryMin, salaryMax, url, description } = kept);
+			({
+				title,
+				company,
+				places,
+				contract,
+				remote,
+				salaryMin,
+				salaryMax,
+				salaryPeriod,
+				url,
+				description
+			} = kept);
 		}
 	});
 	unsaved.loaded();
@@ -102,6 +115,7 @@
 					remote,
 					salary_min: amount(salaryMin),
 					salary_max: amount(salaryMax),
+					salary_period: salaryPeriod,
 					url: url.trim() || null,
 					description_md: description
 				}
@@ -201,12 +215,12 @@
 			</select>
 		</label>
 		<label class="grid gap-1">
-			<span class="text-sm font-bold">Salaire minimum (€ brut par an)</span>
+			<span class="text-sm font-bold">Salaire minimum (€ brut par {salaryPeriod})</span>
 			<input
 				class={input}
 				type="number"
 				min="0"
-				step="1000"
+				step="any"
 				bind:value={salaryMin}
 				name="salary-min"
 				autocomplete="off"
@@ -215,12 +229,12 @@
 		</label>
 		<div class="grid gap-1">
 			<label class="grid gap-1">
-				<span class="text-sm font-bold">Salaire maximum (€ brut par an)</span>
+				<span class="text-sm font-bold">Salaire maximum (€ brut par {salaryPeriod})</span>
 				<input
 					class={input}
 					type="number"
 					min="0"
-					step="1000"
+					step="any"
 					bind:this={fields.salaryMax}
 					bind:value={salaryMax}
 					{...check('salaryMax')}
@@ -231,6 +245,13 @@
 			</label>
 			{@render error('salaryMax')}
 		</div>
+		<label class="grid gap-1 sm:max-w-xs">
+			<span class="text-sm font-bold">Ces montants sont</span>
+			<select class={input} bind:value={salaryPeriod} name="salary-period">
+				<option value="an">par an</option>
+				<option value="mois">par mois</option>
+			</select>
+		</label>
 		<div class="grid gap-1 sm:col-span-2">
 			<label class="grid gap-1">
 				<span class="text-sm font-bold">Adresse de l’annonce</span>

@@ -25,6 +25,7 @@ class FakeApplicationsApi {
 		salary_score: null,
 		salary_min: null,
 		salary_max: null,
+		salary_period: 'an',
 		url: 'https://agrimetrics.example/jobs/7',
 		contact: { name: '', email: '', phone: '' },
 		company_notes: '',

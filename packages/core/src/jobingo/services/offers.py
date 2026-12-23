@@ -27,8 +27,9 @@ from jobingo.services.identity import redaction_values
 log = logging.getLogger(__name__)
 
 _COLUMNS = """
-    id, title, company_name, locations, contract, remote, salary_min, salary_max, url,
-    description_md, llm_call_id, message_id, state, decision, created_at, updated_at
+    id, title, company_name, locations, contract, remote, salary_min, salary_max,
+    salary_period, url, description_md, llm_call_id, message_id, state, decision,
+    created_at, updated_at
 """
 # The columns a merge may fill, named here and never taken from the payload.
 _MERGEABLE = (
@@ -38,6 +39,7 @@ _MERGEABLE = (
     "url",
     "salary_min",
     "salary_max",
+    "salary_period",
     "description_md",
 )
 
@@ -88,7 +90,8 @@ def edit_offer(conn: Conn, user_id: int, offer_id: int, edit: OfferEdit) -> Offe
     updated = conn.execute(
         """
         UPDATE offers SET title = %s, company_name = %s, locations = %s, contract = %s,
-            remote = %s, salary_min = %s, salary_max = %s, url = %s, description_md = %s,
+            remote = %s, salary_min = %s, salary_max = %s, salary_period = %s, url = %s,
+            description_md = %s,
             dedup_key = %s, content_changed_at = now(), updated_at = now()
         WHERE user_id = %s AND id = %s
         """,
@@ -100,6 +103,7 @@ def edit_offer(conn: Conn, user_id: int, offer_id: int, edit: OfferEdit) -> Offe
             edit.remote,
             edit.salary_min,
             edit.salary_max,
+            edit.salary_period,
             web_url(edit.url),
             edit.description_md.strip(),
             key,
@@ -186,8 +190,9 @@ def _store(
     inserted = conn.execute(
         """
         INSERT INTO offers (user_id, title, company_name, locations, contract, remote,
-            salary_min, salary_max, url, description_md, dedup_key, llm_call_id, message_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            salary_min, salary_max, salary_period, url, description_md, dedup_key, llm_call_id,
+            message_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id
         """,
         (
@@ -199,6 +204,7 @@ def _store(
             extracted.remote,
             extracted.salary_min,
             extracted.salary_max,
+            extracted.salary_period,
             web_url(extracted.url),
             extracted.description_md,
             key,

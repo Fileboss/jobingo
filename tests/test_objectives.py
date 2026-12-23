@@ -24,6 +24,7 @@ def _offer(**fields: Any) -> Offer:
         "remote": "hybride",
         "salary_min": 55000,
         "salary_max": 62000,
+        "salary_period": "an",
         "url": None,
         "description_md": "API en Python.",
         "llm_call_id": None,
@@ -120,6 +121,13 @@ def test_the_top_of_the_salary_range_counts():
     assert apply_hard_filters(_offer(), HardFilters(salary_min_eur=60000)).passed
     only_low = _offer(salary_max=None)
     assert not apply_hard_filters(only_low, HardFilters(salary_min_eur=60000)).passed
+
+
+def test_a_monthly_salary_is_compared_over_a_year():
+    monthly = _offer(salary_min=2100, salary_max=2300, salary_period="mois")
+    assert apply_hard_filters(monthly, HardFilters(salary_min_eur=27600)).passed
+    result = apply_hard_filters(monthly, HardFilters(salary_min_eur=28000))
+    assert result.eliminated_by == ["salaire sous 28\u202f000 €"]
 
 
 # --- Through the API ---------------------------------------------------------------------

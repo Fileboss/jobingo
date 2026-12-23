@@ -4,14 +4,25 @@ export type Offer = components['schemas']['Offer'];
 export type ScoredOffer = components['schemas']['ScoredOffer'];
 export type OfferScore = components['schemas']['OfferScore'];
 
-const thousands = (euros: number) => `${Math.round(euros / 1000)} k€`;
+type Salary = {
+	salary_min: number | null;
+	salary_max: number | null;
+	/** Null for an application without an offer. */
+	salary_period: Offer['salary_period'] | null;
+};
 
-/** The stated salary, in thousands of euros, or a dash when the offer states none. */
-export function salaryLabel(offer: Pick<Offer, 'salary_min' | 'salary_max'>): string {
-	const { salary_min: low, salary_max: high } = offer;
-	if (low != null && high != null && low !== high) return `${thousands(low)} – ${thousands(high)}`;
-	if (low != null) return high == null ? `dès ${thousands(low)}` : thousands(low);
-	if (high != null) return `jusqu’à ${thousands(high)}`;
+const number = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+/** The salary as the offer states it: thousands of euros a year, or euros a month. A dash
+ * when it states none. */
+export function salaryLabel(offer: Salary): string {
+	const { salary_min: low, salary_max: high, salary_period: period } = offer;
+	const amount = (euros: number) =>
+		period === 'mois' ? `${number.format(euros)} €` : `${number.format(euros / 1000)} k€`;
+	const each = period === 'mois' ? ' / mois' : '';
+	if (low != null && high != null && low !== high) return `${amount(low)} – ${amount(high)}${each}`;
+	if (low != null) return (high == null ? `dès ${amount(low)}` : amount(low)) + each;
+	if (high != null) return `jusqu’à ${amount(high)}${each}`;
 	return '—';
 }
 
@@ -32,7 +43,8 @@ export function standing(
 	return 'open';
 }
 
-/** What the « Salaire » column sorts on: the top of the range, as the objectives read it. */
-export function salarySortValue(offer: Pick<Offer, 'salary_min' | 'salary_max'>): number | null {
-	return offer.salary_max ?? offer.salary_min ?? null;
+/** What the « Salaire » column sorts on: the top of the range, for a year, as the objectives read it. */
+export function salarySortValue(offer: Salary): number | null {
+	const top = offer.salary_max ?? offer.salary_min;
+	return top != null && offer.salary_period === 'mois' ? top * 12 : top;
 }

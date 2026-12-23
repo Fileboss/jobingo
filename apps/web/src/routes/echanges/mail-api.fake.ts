@@ -100,6 +100,7 @@ const application: Schemas['ApplicationSummary'] = {
 	salary_score: null,
 	salary_min: null,
 	salary_max: null,
+	salary_period: null,
 	url: null
 };
 

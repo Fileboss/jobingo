@@ -167,7 +167,7 @@ def grade_select_cv(rows: list[Row]) -> dict[str, Any]:
 # --- extract_offer --------------------------------------------------------------------
 
 # Compared exactly: the objectives' filters match these values.
-_EXACT_FIELDS = ("contract", "remote")
+_EXACT_FIELDS = ("contract", "remote", "salary_min", "salary_max", "salary_period")
 # Compared loosely: « Ingénieur (H/F) » is « Ingénieur ».
 _LOOSE_FIELDS = ("title", "company_name")
 # Every city expected, and no other, each compared loosely: « Lyon » is « Lyon 3e ».

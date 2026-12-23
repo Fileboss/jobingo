@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from jobingo.db import Conn
 from jobingo.domain.objectives import apply_hard_filters
-from jobingo.domain.offers import OfferDecision
+from jobingo.domain.offers import OfferDecision, yearly
 from jobingo.domain.profile import parse_cv_markdown
 from jobingo.domain.scoring import (
     OfferScore,
@@ -117,8 +117,8 @@ def score_offer(
                 location=", ".join(offer.locations),
                 contract=offer.contract,
                 remote=offer.remote,
-                salary_min=offer.salary_min,
-                salary_max=offer.salary_max,
+                salary_min=yearly(offer.salary_min, offer.salary_period),
+                salary_max=yearly(offer.salary_max, offer.salary_period),
                 description_md=offer.description_md,
                 objectives_preferences=objectives.preferences,
                 profile_tags=tags,

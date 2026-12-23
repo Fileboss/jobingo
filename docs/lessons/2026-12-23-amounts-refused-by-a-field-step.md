@@ -16,4 +16,4 @@ Use `step` only for a real constraint, not for the arrows' convenience. Store an
 
 ## Prevention
 
-To come with the fix: ticket 5 of `docs/briefs/testers-feedback-0.4.md`.
+Playwright test `a monthly salary is entered as the offer states it` in `apps/web/src/routes/offres/offres.e2e.ts`, `test_a_monthly_salary_is_stored_as_stated_and_rated_over_a_year` in `tests/test_offer_edits.py`, and cases `ext-07`, `ext-24` and `ext-25` of the `extract_offer` eval.

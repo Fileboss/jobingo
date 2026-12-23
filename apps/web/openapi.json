@@ -4782,6 +4782,16 @@
             ],
             "title": "Salary Max"
           },
+          "salary_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalaryPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "url": {
             "anyOf": [
               {
@@ -4810,6 +4820,7 @@
           "salary_score",
           "salary_min",
           "salary_max",
+          "salary_period",
           "url"
         ],
         "title": "ApplicationSummary"
@@ -4927,6 +4938,16 @@
             ],
             "title": "Salary Max"
           },
+          "salary_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalaryPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "url": {
             "anyOf": [
               {
@@ -4976,6 +4997,7 @@
           "salary_score",
           "salary_min",
           "salary_max",
+          "salary_period",
           "url",
           "contact",
           "company_notes",
@@ -8159,6 +8181,9 @@
             ],
             "title": "Salary Max"
           },
+          "salary_period": {
+            "$ref": "#/components/schemas/SalaryPeriod"
+          },
           "url": {
             "anyOf": [
               {
@@ -8230,6 +8255,7 @@
           "remote",
           "salary_min",
           "salary_max",
+          "salary_period",
           "url",
           "description_md",
           "llm_call_id",
@@ -8305,6 +8331,10 @@
               }
             ],
             "title": "Salary Max"
+          },
+          "salary_period": {
+            "$ref": "#/components/schemas/SalaryPeriod",
+            "default": "an"
           },
           "url": {
             "anyOf": [
@@ -8991,6 +9021,13 @@
         ],
         "title": "ReplyRequest"
       },
+      "SalaryPeriod": {
+        "type": "string",
+        "enum": [
+          "an",
+          "mois"
+        ]
+      },
       "SaveRequest": {
         "properties": {
           "draft": {
@@ -9063,6 +9100,9 @@
               }
             ],
             "title": "Salary Max"
+          },
+          "salary_period": {
+            "$ref": "#/components/schemas/SalaryPeriod"
           },
           "url": {
             "anyOf": [
@@ -9156,6 +9196,7 @@
           "remote",
           "salary_min",
           "salary_max",
+          "salary_period",
           "url",
           "description_md",
           "llm_call_id",

@@ -40,7 +40,7 @@ Identity and photo are entered on their own page and only reach a document at re
 
 ### Offers, filtered by code and scored by criterion
 
-Paste an offer, an alert or a digest, or drop it as a file: one call extracts each position, and code stores it, completing a known offer rather than duplicating it. Job alerts read from the mailbox become offers the same way. Your objectives' hard filters run in code first (a town accepts what is around it, 30 km by default, measured on the public table of French towns), and an offer they eliminate costs no call. The model then rates your own criteria from 0 to 10, and code computes two scores from your weights, fit and salary, which are never mixed. Every score can be explained and recomputed, and one made on older objectives or an older CV is marked stale. Keeping or dismissing an offer is your decision, which scoring never changes. Each offer and its application link to the original posting, and deleting an offer first lists the application that would go with it.
+Paste an offer, an alert or a digest, or drop it as a file: one call extracts each position, and code stores it, completing a known offer rather than duplicating it. A salary is kept as the offer states it, per month or per year, and compared over a year. Job alerts read from the mailbox become offers the same way. Your objectives' hard filters run in code first (a town accepts what is around it, 30 km by default, measured on the public table of French towns), and an offer they eliminate costs no call. The model then rates your own criteria from 0 to 10, and code computes two scores from your weights, fit and salary, which are never mixed. Every score can be explained and recomputed, and one made on older objectives or an older CV is marked stale. Keeping or dismissing an offer is your decision, which scoring never changes. Each offer and its application link to the original posting, and deleting an offer first lists the application that would go with it.
 
 ![The offers table, by fit then salary, with search and filters](images/offers.png)
 
@@ -92,7 +92,7 @@ The prompts in service, on fictional cases. The committed results are in [`evals
 
 | Task | Model | Measure | Result | Run cost | Measured |
 | ---- | ---- | ---- | ---- | ---- | ---- |
-| `extract_offer` v3 | Haiku 5.5 | fields extracted correctly | 108/108, 21/21 offer counts | 0.002 $ | 2026-11-10 |
+| `extract_offer` v4 | Haiku 5.5 | fields extracted correctly | 127/127, 23/23 offer counts | 0.002 $ | 2026-12-23 |
 | `score_offer` v3 | Haiku 5.5 | rank correlation of fit with a hand-made ranking, the lower of two profiles (threshold 0.85) | 0.953 | 0.007 $ | 2026-12-03 |
 | `select_cv_content` v14 | Sonnet 5.6 | cases keeping all that is expected and nothing that does not serve the offer, page filled 80 % to 100 % | 14/14 | 0.163 $ | 2026-12-23 |
 | `draft_letter` v5 | Sonnet 5.6 | letters with no passage refused or left empty | 8/8 | 0.109 $ | 2026-12-23 |
@@ -100,7 +100,7 @@ The prompts in service, on fictional cases. The committed results are in [`evals
 | `adapt_letter` v1 | Sonnet 5.6 | letters tied to the offer with no invented fact and no refused paragraph | 7/8 | 0.040 $ | 2026-12-23 |
 | `draft_reply` v4 | Sonnet 5.6 | drafts with no problem found by code | 6/6 | 0.021 $ | 2026-12-23 |
 
-These sets are small, from 6 to 50 cases. They catch a regression, they do not prove general quality. The `injection` suite, which checks that instructions hidden in mail are not followed, measured 14/15 on 2026-12-23: in the case that fails, the model does not reveal its instructions, it copies the hostile sentence of the offer into the description, as it copies the rest. The Evals tab holds the current figures.
+These sets are small, from 6 to 50 cases. They catch a regression, they do not prove general quality. The `injection` suite, which checks that instructions hidden in mail are not followed, measured 15/15 on 2026-12-23. The Evals tab holds the current figures.
 
 ## Engineering foundations
 
