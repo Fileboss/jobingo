@@ -9,7 +9,6 @@
 	import { CvEditor, type CvMode } from '#lib/cv/editor.svelte.ts';
 	import { savedOn } from '#lib/cv/format.ts';
 	import { cardOfSection } from '#lib/cv/sections.ts';
-	import LetterBlocks from '#lib/letters/LetterBlocks.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
 
@@ -165,11 +164,6 @@
 			</div>
 			<div class="max-xl:order-first max-xl:mb-6">
 				<CvDiagnostics diagnostics={editor.diagnostics} {place} onselect={select} />
-			</div>
-		{/if}
-		{#if editor.status === 'ready'}
-			<div class="mt-10 min-w-0">
-				<LetterBlocks />
 			</div>
 		{/if}
 	</div>

@@ -160,7 +160,7 @@ The letter keeps its preview: the PDF is what is sent there.
 
 **Expected**
 
-- A « Blocs de lettre » card replaces « Lettre de référence » on « Mon CV ». The user adds, names, edits, reorders and deletes blocks, each with a name of their own (« Accroche fiction », « Fin classique »). Names are unique in an account.
+- A « Blocs de lettre » screen, in the menu, replaces « Lettre de référence » on « Mon CV » (first a card there, moved after the user's trial). The user adds, names, edits, reorders and deletes blocks, each with a name of their own (« Accroche fiction », « Fin classique »). Names are unique in an account.
 - `letter_blocks` replaces `letter_examples` (migration 0027). An existing reference letter becomes one block named « Lettre de référence »: nothing is lost.
 - The model will read these texts: a block with an e-mail, a phone number or a link is refused at save, as the reference letter is today, and identity values are redacted before any call.
 - `draft_letter` keeps its tone reference: it receives the blocks joined, within today's 8 000 characters. Its prompt does not change, so its eval stays valid.

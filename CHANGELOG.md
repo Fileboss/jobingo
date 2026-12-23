@@ -11,8 +11,9 @@ understand suburbs. From the testers' remarks.
 
 ### New
 
-- **Letter workshop.** Keep the paragraphs you reuse as named blocks, assemble them into a
-  letter, edit them, and download the PDF. No AI is needed.
+- **Letter workshop.** Keep the paragraphs you reuse on the new « Blocs de lettre » screen, then
+  assemble them into a letter from an offer or an application, edit them, and download the PDF.
+  No AI is needed.
 - **Adapt a letter to an offer.** The AI proposes a text for each paragraph, with its changes
   marked. Nothing changes until you accept.
 - **Places include their surroundings.** « Paris » keeps an offer in Bagneux, « Toulouse » one

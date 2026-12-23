@@ -145,9 +145,7 @@
 									</li>
 								{/each}
 							</ul>
-							<a href={resolve('/cv#blocs-lettre')} class="text-sm font-bold text-ink"
-								>Gérer mes blocs</a
-							>
+							<a href={resolve('/blocs')} class="text-sm font-bold text-ink">Gérer mes blocs</a>
 						{/if}
 					</BristolCard>
 					<p class="sr-only" role="status">{announced}</p>

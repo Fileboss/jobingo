@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.ts';
 	import type { components } from '#lib/api/schema.d.ts';
+	import { composeLetter } from '#lib/letters/compose.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import { remoteLabels, salaryLabel } from '#lib/offers/format.ts';
 	import DeleteOfferDialog from '#lib/offers/DeleteOfferDialog.svelte';
@@ -105,6 +106,27 @@
 				params: { path: { offer_id: id } }
 			});
 			if (data) await goto(resolve('/candidatures/[id]', { id: String(data.id) }));
+		} finally {
+			applying = false;
+		}
+	}
+
+	let composeFailure = $state<string | null>(null);
+
+	/** A letter belongs to an application: the offer's, created if there is none yet. */
+	async function compose() {
+		applying = true;
+		composeFailure = null;
+		try {
+			const { data } = await api.POST('/api/offers/{offer_id}/application', {
+				params: { path: { offer_id: id } }
+			});
+			if (!data) throw new Error('no application');
+			// Known from now on, even if the letter then fails.
+			if (offer) offer = { ...offer, application_id: data.id };
+			await composeLetter(data.id);
+		} catch {
+			composeFailure = 'La lettre n’a pas pu être créée. Réessayez.';
 		} finally {
 			applying = false;
 		}
@@ -248,8 +270,22 @@
 					{:else}
 						<Button onclick={apply} disabled={applying}>Candidater</Button>
 						<p class="mt-2 text-sm">
-							Crée son suivi ; l’offre est marquée retenue. Le CV adapté et la lettre se font depuis
-							la candidature.
+							Crée son suivi ; l’offre est marquée retenue. Le CV adapté se fait depuis la
+							candidature.
+						</p>
+					{/if}
+				</div>
+				<div class="bg-bristol-lilac px-4 py-4">
+					<h2 class="mb-2 font-extrabold text-ink">Lettre de motivation</h2>
+					<Button onclick={compose} disabled={applying}>Composer une lettre</Button>
+					<p class="mt-2 text-sm">
+						À partir de vos blocs, sans IA.{#if !offer.application_id}
+							Crée aussi la candidature.{/if}
+						<a href={resolve('/blocs')} class="font-bold text-ink">Gérer mes blocs</a>
+					</p>
+					{#if composeFailure}
+						<p role="alert" class="mt-2 bg-alert px-3 py-2 text-sm font-bold text-white">
+							{composeFailure}
 						</p>
 					{/if}
 				</div>

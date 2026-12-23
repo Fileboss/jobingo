@@ -11,6 +11,7 @@
 
 	const allScreens = [
 		{ href: resolve('/cv'), label: 'Mon CV' },
+		{ href: resolve('/blocs'), label: 'Blocs de lettre' },
 		{ href: resolve('/identite'), label: 'Identité' },
 		{ href: resolve('/objectifs'), label: 'Objectifs' },
 		{ href: resolve('/offres'), label: 'Offres' },

@@ -16,6 +16,7 @@
 	import { account } from '#lib/account/account.svelte.ts';
 	import { categoryLabels, senderName } from '#lib/mail/format.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
+	import { composeLetter } from '#lib/letters/compose.ts';
 	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -235,14 +236,10 @@
 		}
 	}
 
-	async function composeLetter() {
+	async function compose() {
 		letterFailure = null;
 		try {
-			const { data } = await api.POST('/api/applications/{application_id}/letters/empty', {
-				params: { path: { application_id: id } }
-			});
-			if (!data) throw new Error('no letter');
-			await goto(resolve('/lettres/[id]', { id: String(data.id) }));
+			await composeLetter(id);
 		} catch {
 			letterFailure = 'La lettre n’a pas pu être créée. Réessayez.';
 		}
@@ -533,10 +530,11 @@
 						<p class="mb-2 text-sm">Aucune lettre pour l’instant.</p>
 					{/if}
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-						<Button onclick={composeLetter} disabled={writing}>Composer une lettre</Button>
+						<Button onclick={compose} disabled={writing}>Composer une lettre</Button>
 						<Button variant="quiet" onclick={writeLetter} disabled={writing}>
 							Rédiger une lettre avec l’IA
 						</Button>
+						<a href={resolve('/blocs')} class="text-sm font-bold text-ink">Gérer mes blocs</a>
 					</div>
 					{#if writing}
 						<p role="status" class="mt-2 text-sm">

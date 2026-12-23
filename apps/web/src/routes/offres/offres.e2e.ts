@@ -57,7 +57,7 @@ test('an offer shows its details and its call, and adapts no CV', async ({ page 
 
 	// An adapted CV belongs to an application: it is made from there.
 	await expect(page.getByRole('button', { name: 'Adapter mon CV' })).toHaveCount(0);
-	await expect(page.getByText('Le CV adapté et la lettre se font')).toBeVisible();
+	await expect(page.getByText('Le CV adapté se fait depuis la candidature')).toBeVisible();
 });
 
 test('an unknown offer says so', async ({ page }) => {
@@ -103,6 +103,26 @@ test('an offer applied to links to its application', async ({ page }) => {
 		'href',
 		'/candidatures/5'
 	);
+});
+
+test('a letter is composed from an offer, whose application is created first', async ({ page }) => {
+	await open(page, '/offres/1');
+	const calls: string[] = [];
+	await page.route(/\/api\/offers\/1\/application$/, (route) => {
+		calls.push('application');
+		return route.fulfill({ status: 201, json: { id: 7 } });
+	});
+	await page.route(/\/api\/applications\/7\/letters\/empty$/, (route) => {
+		calls.push('letter');
+		return route.fulfill({ status: 201, json: { id: 9 } });
+	});
+	await expect(page.getByRole('link', { name: 'Gérer mes blocs' })).toHaveAttribute(
+		'href',
+		'/blocs'
+	);
+	await page.getByRole('button', { name: 'Composer une lettre' }).click();
+	await expect(page).toHaveURL(/\/lettres\/9$/);
+	expect(calls).toEqual(['application', 'letter']);
 });
 
 test('stale scores are counted and scored again on request', async ({ page }) => {

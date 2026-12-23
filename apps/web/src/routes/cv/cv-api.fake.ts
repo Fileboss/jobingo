@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
-import { installBlocks } from '../lettres/blocks-api.fake.ts';
 import { installMe } from '../me-api.fake.ts';
 
 type Schemas = components['schemas'];
@@ -134,12 +133,8 @@ export class FakeCvApi {
 		};
 	}
 
-	/** The letter blocks, in the user's order. */
-	blocks: Schemas['LetterBlock'][] = [];
-
 	async install(page: Page) {
 		await installMe(page);
-		await installBlocks(page, this.blocks);
 		await page.route('**/api/cv/fr/convert', async (route) => {
 			if (this.failing) return route.abort();
 			const { draft } = route.request().postDataJSON();
