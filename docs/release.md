@@ -57,6 +57,7 @@ Sign-up, password reset by mail, mail per account, phone layouts, a first-run to
 - [x] `deploy/.env.example`, every value commented, with no real domain or secret.
 - [x] CI builds the image and runs a smoke test against it.
 - [x] Versions: a `v*` tag on the release branch publishes the image under its version too (`0.2.0`), and `CHANGELOG.md` says what each version holds.
+- [x] Releases: the same tag creates a GitHub release from the version's part of `CHANGELOG.md` (`scripts/release_notes.py`), once the image is published. An entry opens with a sentence or two on what the version brings, then short lines a user understands; what the person who runs the server must do goes under « Upgrading ».
 
 ### 6. Usable by a non-developer
 

@@ -22,7 +22,7 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | 8 | A library of letter blocks (done) | feature | M | | 0027 | |
 | 9 | The letter workshop, by hand (done) | feature | L | 8 | 0028 | |
 | 10 | Adapt the blocks to the offer (done) | feature | L | 9 | 0029 | `adapt_letter`, new |
-| 11 | A GitHub release for each version | feature | S | | | |
+| 11 | A GitHub release for each version (done, past releases to create) | feature | S | | | |
 | 12 | Prepare the release | release | S | all | | |
 
 Suggested order: 1 and 2, then 3 and 4, then 8, 9 and 10 (the most valuable part), with 5, 6, 7 and 11 in parallel. Tickets 3, 4 and 5 edit the same offer screens, and 5 and 6 the same filters: take each group one after the other.
