@@ -1,7 +1,7 @@
 """What a call costs, from its measured token counts and the published prices.
 
 Prices are Anthropic's first-party rates in USD per million tokens, from Anthropic's
-model documentation as of 2026-10-06. Check the pricing page before relying on or
+model documentation as of 2026-12-23. Check the pricing page before relying on or
 changing one: every cost on the observability page and every budget cap derives from
 this table.
 """
@@ -38,7 +38,8 @@ PRICES: dict[str, Price] = {
     "claude-haiku-5-5": Price(
         _rates("0.10", "0.50", "0.01"), long_prompt=(100_000, _rates("0.50", "2.50", "0.05"))
     ),
-    "claude-sonnet-5-5": Price(_rates("2", "10", "0.20")),
+    "claude-sonnet-5-5": Price(_rates("2", "10", "0.10")),
+    "claude-sonnet-5-6": Price(_rates("2", "10", "0.10")),
     "claude-opus-5-5": Price(_rates("4", "20", "0.20")),
 }
 

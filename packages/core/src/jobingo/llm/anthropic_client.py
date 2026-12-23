@@ -20,8 +20,9 @@ from jobingo.llm.pricing import check_priced
 type Thinking = Literal["off", "adaptive"]
 type Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
-# Thinking cannot be turned off on these: `disabled` is a 400 at every effort.
-_ALWAYS_THINKING = {"claude-opus-5-5"}
+# Thinking cannot be turned off on these: `disabled` is a 400 at every effort, and so is
+# `between_tools`. Effort low is what thinks least.
+_ALWAYS_THINKING = {"claude-opus-5-5", "claude-sonnet-5-6"}
 # Sonnet 5.5 rejects `disabled`. Its lowest setting is `between_tools`, which, in a
 # request with no tools, means no thinking at all.
 _OFF_IS_BETWEEN_TOOLS = {"claude-sonnet-5-5"}
@@ -179,6 +180,10 @@ class AnthropicLLMClient:
                 continue
             if answer.stop_reason == "refusal":
                 last_error = retry_reason = "the model declined to answer"
+                continue
+            # Sonnet 5.6 says so when its answer could not be held to the schema.
+            if str(answer.stop_reason) == "schema_enforcement_failed":
+                last_error = retry_reason = "the answer does not follow the schema"
                 continue
             text = next((b.text for b in answer.content if b.type == "text"), None)
             if text is None:

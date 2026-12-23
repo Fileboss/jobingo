@@ -27,7 +27,8 @@
       "latency_p95_ms": 3464
     },
     "stopped": null,
-    "run_at": "2026-11-10T13:56:05+00:00"
+    "run_at": "2026-11-10T13:56:05+00:00",
+    "regraded_from_cache": true
   },
   "rows": [
     {

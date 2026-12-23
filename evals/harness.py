@@ -182,6 +182,8 @@ class CachingClient:
         self.max_usd = max_usd
         self.cache_dir = cache_dir
         self.spend = Spend()
+        # Why calls never reached the model: a run with any measures nothing.
+        self.outages: list[str] = []
 
     def _path(self, task: Task[Any, Any], prompt: Prompt) -> Path:
         request = json.dumps(self._inner.params(task, prompt), sort_keys=True, ensure_ascii=False)
@@ -221,6 +223,7 @@ class CachingClient:
             raise
         except LLMUnavailable as exc:
             self.spend.add(exc.model, exc.usage)
+            self.outages.append(str(exc))
             raise
         self.spend.add(result.model, result.usage)
         stored = _Stored(model=result.model, output=result.output.model_dump(mode="json"))

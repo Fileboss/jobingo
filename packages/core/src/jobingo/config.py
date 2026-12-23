@@ -60,12 +60,13 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     # Starting hypotheses, adopted only once an eval measures them (docs/porting.md).
     # Thinking "off" sends `disabled`, or `between_tools` on Sonnet 5.5: both accept
-    # effort low, medium or high only.
+    # effort low, medium or high only. Sonnet 5.6 always thinks: "adaptive" is its only
+    # setting. Effort medium is what the evals measured.
     llm_model_fast: str = "claude-haiku-5-5"
     llm_fast_thinking: Literal["off", "adaptive"] = "off"
     llm_fast_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
-    llm_model_writing: str = "claude-sonnet-5-5"
-    llm_writing_thinking: Literal["off", "adaptive"] = "off"
+    llm_model_writing: str = "claude-sonnet-5-6"
+    llm_writing_thinking: Literal["off", "adaptive"] = "adaptive"
     llm_writing_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     # Caps on what the model may cost, failed calls included. USD, like the prices.
     llm_daily_budget_usd: Decimal = Decimal(2)

@@ -34,5 +34,6 @@ ADAPT_LETTER_TASK: Task[AdaptLetterInput, AdaptLetterOutput] = Task(
     user_template="adapt_letter.v1.md",
     system_template="adapt_letter.v1.system.md",
     prompt_version=1,
-    max_tokens=6000,
+    # The model's thinking counts in it, beside the answer.
+    max_tokens=16000,
 )

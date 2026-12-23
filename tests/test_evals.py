@@ -67,7 +67,7 @@ def test_the_eval_key_never_comes_from_the_shell(
     assert EvalConfig(_env_file=None).anthropic_api_key is None  # pyright: ignore[reportCallIssue]
     with pytest.raises(SystemExit):
         config.api_key()
-    assert config.setup("writing") == "claude-sonnet-5-5.off-medium"  # a setup names it all
+    assert config.setup("writing") == "claude-sonnet-5-6.adaptive-medium"  # a setup names it all
 
 
 def test_the_example_key_file_lists_every_setting_with_its_default():
@@ -146,7 +146,7 @@ def test_a_suite_grades_each_case_and_records_the_run(
     assert summary["passed"] is None  # no threshold yet
     assert summary["spend"]["live_calls"] == 14
     [path] = results.iterdir()
-    assert path.name == "select_cv_content.v14.claude-sonnet-5-5.off-medium.json"
+    assert path.name == "select_cv_content.v14.claude-sonnet-5-6.adaptive-medium.json"
     stored = json.loads(path.read_text(encoding="utf-8"))
     first = stored["rows"][0]
     assert (first["id"], first["passed"], first["missing"]) == ("cv-01", True, [])
@@ -424,6 +424,26 @@ def test_what_does_not_serve_the_offer_may_complete_the_page_but_not_serve_it(
 
     assert fine["passed"] and fine["serving_wrongly"] == []
     assert not wrong["passed"] and wrong["serving_wrongly"] == ["colibri-01"]
+
+
+def test_a_run_the_api_refused_records_no_score(
+    tmp_path: Path, config: EvalConfig, inner: AnthropicLLMClient, database_url: str
+):
+    down = LLMUnavailable("invalid x-api-key", model="claude-sonnet-5-6", usage=Usage(), request={})
+    fake = FakeLLMClient()
+    for _ in load_cases("adapt_letter"):
+        fake.queue("adapt_letter", down)
+
+    summary = run_suite(
+        SUITES["adapt_letter"],
+        config,
+        CachingClient(inner, Decimal(5), tmp_path / "cache", live=fake),
+        results_dir=tmp_path / "results",
+    )
+
+    assert summary["score"] is None
+    assert "invalid x-api-key" in summary["stopped"]
+    assert not (tmp_path / "results").exists()
 
 
 def test_the_adaptation_suite_grades_the_letter_as_it_would_leave(

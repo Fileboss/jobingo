@@ -144,6 +144,7 @@ def test_thinking_off_is_between_tools_on_sonnet_5_5_and_adaptive_is_sent_as_suc
     "tier",
     [
         TierSettings("claude-opus-5-5", "off", "medium"),
+        TierSettings("claude-sonnet-5-6", "off", "low"),
         TierSettings("claude-haiku-5-5", "off", "xhigh"),
         TierSettings("claude-unpriced", "adaptive", "medium"),
     ],
@@ -237,8 +238,8 @@ def test_costs_follow_the_published_rates():
         cache_write_tokens=1_000_000,
         attempts=1,
     )
-    # 2 input + 2.5 cache write + 0.2 cache read + 10 output
-    assert cost_usd("claude-sonnet-5-5", usage) == Decimal("14.7")
+    # 2 input + 2.5 cache write + 0.1 cache read + 10 output
+    assert cost_usd("claude-sonnet-5-5", usage) == Decimal("14.6")
 
     # Haiku bills a long prompt at its higher rates.
     short = Usage(input_tokens=100_000, output_tokens=1_000, attempts=1)

@@ -1,0 +1,144 @@
+{
+  "summary": {
+    "suite": "adapt_letter",
+    "metric": "lettres reliées à l'offre sans fait inventé ni paragraphe refusé",
+    "prompt_version": 1,
+    "setup": "claude-sonnet-5-6.adaptive-medium",
+    "model": "claude-sonnet-5-6",
+    "thinking": "adaptive",
+    "effort": "medium",
+    "score": 0.875,
+    "threshold": null,
+    "passed": null,
+    "detail": {
+      "cases": "7/8",
+      "refused_paragraphs": 0,
+      "names_to_check": 0
+    },
+    "cases": 8,
+    "spend": {
+      "live_calls": 8,
+      "cached_calls": 0,
+      "input_tokens": 5270,
+      "output_tokens": 2920,
+      "cache_read_tokens": 10759,
+      "cache_write_tokens": 1537,
+      "cost_usd": "0.044660",
+      "latency_p50_ms": 2937,
+      "latency_p95_ms": 3161
+    },
+    "stopped": null,
+    "run_at": "2026-12-23T12:03:35+00:00"
+  },
+  "rows": [
+    {
+      "id": "ada-01",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "Depuis plusieurs années, je fais connaître des lieux de culture à un public qui ne les connaît pas encore : c'est ce que j'aimerais faire pour le Festival Rive Haute.",
+        "p2": "Aux Halles du Rhône, j'ai porté la communication de 40 concerts et expositions par an, avec les relations presse et l'animation des réseaux sociaux.",
+        "p3": "Je serais heureuse d'échanger avec vous."
+      }
+    },
+    {
+      "id": "ada-02",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "Votre annonce pour le poste de chargée de mobilisation à l'association Clairière a retenu mon attention.",
+        "p2": "J'ai coordonné 25 bénévoles et conçu des campagnes d'appel aux dons en ligne, deux expériences que je souhaite mettre au service de la protection des forêts."
+      }
+    },
+    {
+      "id": "ada-03",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "J'aime les projets où il faut tenir ensemble une équipe, un calendrier et un public, comme la production de documentaires au Studio Ondine.",
+        "p2": "J'ai coordonné des événements avec 25 bénévoles, du planning au jour même, une pratique que je souhaite mettre au service du suivi de vos tournages."
+      }
+    },
+    {
+      "id": "ada-04",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "Ce qui m'attire dans la production, c'est de rendre un projet possible, jusque dans le suivi des budgets et des plans de financement.",
+        "p2": "Votre prochain projet, une série sur les bateliers de la Seine, me donne envie de vous rencontrer.",
+        "p3": "Rigueur et bonne humeur vont ensemble, sur un tournage comme ailleurs."
+      }
+    },
+    {
+      "id": "ada-05",
+      "passed": false,
+      "refused": [],
+      "absent": [
+        "Kiosque Numérique"
+      ],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "Je conçois des API que d'autres équipes utilisent sans avoir à me poser de question, et c'est ce que j'aimerais faire pour l'API de votre plateforme de réservation.",
+        "p2": "J'aime reprendre un code ancien et le rendre simple."
+      }
+    },
+    {
+      "id": "ada-06",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "J'écris pour être lue : c'est ma première exigence.",
+        "p2": "J'ai rédigé une lettre d'information envoyée à 18 000 abonnés, et c'est ce travail de rédaction que j'aimerais poursuivre avec le journal interne de la Coopérative Sillon."
+      }
+    },
+    {
+      "id": "ada-07",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "Le Théâtre des Tanneurs cherche une attachée de presse, et c'est le métier que je veux exercer.",
+        "p2": "Les relations avec la presse locale et régionale faisaient partie de mon travail aux Halles du Rhône : je les poursuivrais avec plaisir pour la saison du Théâtre des Tanneurs.",
+        "p3": "Je suis disponible pour vous rencontrer quand vous le souhaitez."
+      }
+    },
+    {
+      "id": "ada-08",
+      "passed": true,
+      "refused": [],
+      "absent": [],
+      "present": [],
+      "changed_wrongly": [],
+      "unsourced": [],
+      "texts": {
+        "p1": "Je souhaite mettre mon expérience au service d'une collectivité : la Ville de Montclar, comme responsable de la communication, alors qu'une maison de quartier y ouvre au printemps.",
+        "p2": "J'ai fait passer les réseaux sociaux d'un lieu culturel de 4 000 à 11 000 abonnés."
+      }
+    }
+  ]
+}

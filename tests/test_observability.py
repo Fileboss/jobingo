@@ -141,7 +141,7 @@ def test_usage_sums_every_call_failed_ones_included(client: TestClient, call: Ca
     assert sum(day["calls"] for day in report["daily"][:-1]) == 0
     assert Decimal(report["budget"]["today_usd"]) == Decimal("0.00089")
     assert report["configured"] is False
-    assert [m["model"] for m in report["models"]] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert [m["model"] for m in report["models"]] == ["claude-haiku-5-5", "claude-sonnet-5-6"]
 
 
 def test_usage_counts_only_the_period_and_without_a_call_reports_nothing_measured(

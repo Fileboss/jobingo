@@ -21,7 +21,7 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | 7 | The CV's PDF preview can be switched off | feature | S | | 0031 | |
 | 8 | A library of letter blocks (done) | feature | M | | 0027 | |
 | 9 | The letter workshop, by hand (done) | feature | L | 8 | 0028 | |
-| 10 | Adapt the blocks to the offer (built, eval to run) | feature | L | 9 | 0029 | `adapt_letter`, new |
+| 10 | Adapt the blocks to the offer (done) | feature | L | 9 | 0029 | `adapt_letter`, new |
 | 11 | A GitHub release for each version | feature | S | | | |
 | 12 | Prepare the release | release | S | all | | |
 

@@ -35,5 +35,6 @@ DRAFT_REPLY_TASK: Task[DraftReplyInput, DraftReplyOutput] = Task(
     user_template="draft_reply.v4.md",
     system_template="draft_reply.v4.system.md",
     prompt_version=4,
-    max_tokens=4096,
+    # The model's thinking counts in it, beside the answer.
+    max_tokens=16000,
 )

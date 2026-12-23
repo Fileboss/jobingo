@@ -94,13 +94,13 @@ The prompts in service, on fictional cases. The committed results are in [`evals
 | ---- | ---- | ---- | ---- | ---- | ---- |
 | `extract_offer` v3 | Haiku 5.5 | fields extracted correctly | 108/108, 21/21 offer counts | 0.002 $ | 2026-11-10 |
 | `score_offer` v3 | Haiku 5.5 | rank correlation of fit with a hand-made ranking, the lower of two profiles (threshold 0.85) | 0.953 | 0.007 $ | 2026-12-03 |
-| `select_cv_content` v14 | Sonnet 5.5 | cases keeping all that is expected and nothing that does not serve the offer, page filled 80 % to 100 % | 13/14 | 0.137 $ | 2026-11-12 |
-| `draft_letter` v5 | Sonnet 5.5 | letters with no passage refused or left empty | 8/8 | 0.025 $ (6 of 8 calls cached) | 2026-12-03 |
+| `select_cv_content` v14 | Sonnet 5.6 | cases keeping all that is expected and nothing that does not serve the offer, page filled 80 % to 100 % | 14/14 | 0.198 $ | 2026-12-23 |
+| `draft_letter` v5 | Sonnet 5.6 | letters with no passage refused or left empty | 8/8 | 0.118 $ | 2026-12-23 |
 | `classify_message` v2 | Haiku 5.5 | messages in the expected category (threshold 0.90) | 49/50, 11/11 interview dates | 0.004 $ | 2026-11-09 |
-| `adapt_letter` v1 | Sonnet 5.5 | letters tied to the offer with no invented fact and no refused paragraph | not measured yet | | |
-| `draft_reply` v4 | Sonnet 5.5 | drafts with no problem found by code | 6/6 | 0.021 $ | 2026-11-10 |
+| `adapt_letter` v1 | Sonnet 5.6 | letters tied to the offer with no invented fact and no refused paragraph | 7/8 | 0.045 $ | 2026-12-23 |
+| `draft_reply` v4 | Sonnet 5.6 | drafts with no problem found by code | 6/6 | 0.026 $ | 2026-12-23 |
 
-These sets are small, from 6 to 50 cases. They catch a regression, they do not prove general quality. The `injection` suite, which checks that instructions hidden in mail are not followed, is written but not measured yet. The Evals tab holds the current figures.
+These sets are small, from 6 to 50 cases. They catch a regression, they do not prove general quality. The `injection` suite, which checks that instructions hidden in mail are not followed, measured 14/15 on 2026-12-23: in the case that fails, the model does not reveal its instructions, it copies the hostile sentence of the offer into the description, as it copies the rest. The Evals tab holds the current figures.
 
 ## Engineering foundations
 

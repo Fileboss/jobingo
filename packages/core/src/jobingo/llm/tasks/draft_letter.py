@@ -42,5 +42,6 @@ DRAFT_LETTER_TASK: Task[DraftLetterInput, LetterProposal] = Task(
     system_template="draft_letter.v5.system.md",
     prompt_version=5,
     schema_model=LetterProposalSchema,
-    max_tokens=4000,
+    # The model's thinking counts in it, beside the answer.
+    max_tokens=16000,
 )

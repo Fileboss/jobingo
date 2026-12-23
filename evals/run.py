@@ -9,7 +9,7 @@ record score, tokens, cost and latency per suite.
 Answers are cached in `evals/.cache/`, so re-running unchanged prompts costs nothing.
 Results go to `evals/results/<suite>.v<version>.<setup>.json`, committed: the
 observability page reads them. Exit status: 1 when a suite with a threshold fails,
-2 when the spending cap stopped the run.
+2 when the spending cap or an API failure stopped the run, which then records nothing.
 """
 
 import argparse
@@ -47,6 +47,9 @@ def run_suite(
             rows = suite.run(workspace, client, load_cases(suite.name))
         except EvalBudgetExceededError as exc:
             stopped = str(exc)
+    if client.outages and stopped is None:
+        # A refused key or an API down is not a bad answer: no score comes from it.
+        stopped = f"{len(client.outages)} calls never reached the model: {client.outages[0]}"
 
     graded: dict[str, Any] = (
         suite.grade(rows) if rows and not stopped else {"score": None, "detail": {}}
