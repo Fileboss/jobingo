@@ -46,7 +46,7 @@ def test_no_filter_eliminates_nothing():
     [
         (HardFilters(contracts=["CDI"]), {"contract": "CDD"}, "contrat non retenu : CDD"),
         (HardFilters(remote=["remote"]), {}, "télétravail non retenu : hybride"),
-        (HardFilters(locations=["Paris"]), {}, "lieu non retenu : Lyon 3e"),
+        (HardFilters(locations=["Paris"]), {}, "lieu non retenu : Lyon 3e (à 391 km de Paris)"),
         (HardFilters(salary_min_eur=65000), {}, "salaire sous 65\u202f000 €"),
         (HardFilters(excluded_keywords=["python"]), {}, "mot-clé exclu : python"),
         (HardFilters(excluded_companies=["STRATUS "]), {}, "entreprise exclue : STRATUS"),
@@ -74,7 +74,39 @@ def test_an_offer_in_several_cities_passes_on_any_one_of_them():
     offer = _offer(locations=["Paris", "Toulouse"])
     assert apply_hard_filters(offer, HardFilters(locations=["Toulouse"])).passed
     result = apply_hard_filters(offer, HardFilters(locations=["Lyon"]))
-    assert result.eliminated_by == ["lieu non retenu : Paris, Toulouse"]
+    assert result.eliminated_by == ["lieu non retenu : Paris, Toulouse (à 360 km de Lyon)"]
+
+
+@pytest.mark.parametrize(
+    ("accepted", "city", "passes"),
+    [
+        ("Paris", "Bagneux", True),  # one of six towns of that name, and near enough
+        ("Paris", "Bagneux (36)", False),
+        ("Paris", "92220 Bagneux", True),
+        ("Paris", "Bagneux, Île-de-France", True),
+        ("Paris", "Saint-Ouen", True),  # Saint-Ouen-sur-Seine, not only the villages
+        ("Paris", "La Défense, Puteaux", True),
+        ("Paris", "Île-de-France", True),
+        ("Paris", "Grand Est", False),  # not the village of Grand
+        ("Paris", "Orléans", False),
+        ("Toulouse", "Blagnac", True),
+        ("Lyon", "Villeurbanne Cedex 03", True),
+        ("Île-de-France", "Melun", True),
+        ("Île-de-France", "Lyon", False),
+        ("Bagneux (36)", "Paris 11e", False),
+        ("Berlin", "Berlin Mitte", True),  # abroad: compared as text
+        ("Paris", "Berlin", False),
+    ],
+)
+def test_a_place_accepts_what_is_around_it(accepted: str, city: str, passes: bool):
+    result = apply_hard_filters(_offer(locations=[city]), HardFilters(locations=[accepted]))
+    assert result.passed is passes, result.eliminated_by
+
+
+def test_an_exact_place_leaves_the_suburbs_out():
+    filters = HardFilters(locations=["Paris"], radius_km=0)
+    assert apply_hard_filters(_offer(locations=["Paris 11e"]), filters).passed
+    assert not apply_hard_filters(_offer(locations=["Bagneux"]), filters).passed
 
 
 def test_places_and_keywords_ignore_case_and_accents():
@@ -116,6 +148,16 @@ def test_the_users_own_criteria_are_kept_in_order(client: TestClient):
         {"label": "Évolution", "description": "", "weight": 0},
     ]
     assert client.get("/api/objectives").json()["objectives"] == saved["objectives"]
+
+
+def test_the_screen_shows_how_each_place_is_understood(client: TestClient):
+    names = ["Toulouse", "Montreuil", "Bretagne", "Atlantide"]
+    response = client.get("/api/objectives/places", params={"name": names, "radius_km": 30})
+    toulouse, montreuil, bretagne, unknown = response.json()
+    assert toulouse["towns"] == ["Toulouse (31)"] and "Colomiers" in toulouse["covers"]
+    assert montreuil["towns"][0] == "Montreuil (93)" and len(montreuil["towns"]) > 1
+    assert bretagne["whole_area"] and "Rennes" in bretagne["covers"]
+    assert (unknown["towns"], unknown["covered"]) == ([], 0)
 
 
 def test_a_minimum_salary_of_zero_is_kept(client: TestClient):

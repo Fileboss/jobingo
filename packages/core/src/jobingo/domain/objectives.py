@@ -1,11 +1,13 @@
 """What the user is looking for. The hard filters and the weights are applied by code;
 the criteria and the preferences are text the model reads to rate an offer."""
 
+import math
 from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from jobingo.domain.offers import Contract, Offer, Remote
+from jobingo.domain.places import distance_km
 from jobingo.domain.text import fold
 
 Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -17,8 +19,10 @@ class HardFilters(BaseModel):
 
     contracts: list[Contract] = Field(default=[], max_length=10)
     remote: list[Remote] = Field(default=[], max_length=10)
-    # Matched as a part of one of the offer's cities: « Lyon » keeps « Lyon 3e ».
+    # A town stands for what is around it, within `radius_km`; a region or a department
+    # for all its towns.
     locations: list[Term] = Field(default=[], max_length=30)
+    radius_km: int = Field(default=30, ge=0, le=200)
     salary_min_eur: int | None = Field(default=None, ge=0, le=1_000_000)
     # Matched in the title and the description.
     excluded_keywords: list[Term] = Field(default=[], max_length=50)
@@ -74,6 +78,27 @@ def _norm(value: str) -> str:
     return " ".join(fold(value).split())
 
 
+def _place_problem(cities: list[str], filters: HardFilters) -> str | None:
+    """Why none of the offer's cities suits, or None. One accepted city is enough: « Paris
+    ou Toulouse » passes « Toulouse ». A place the table does not know, abroad for instance,
+    is compared as text, which also keeps « Lyon 3e » for « Lyon »."""
+    nearest = (math.inf, "")
+    for place in filters.locations:
+        for city in cities:
+            if _norm(place) in _norm(city):
+                return None
+            distance = distance_km(place, city)
+            if distance is None:
+                continue
+            if distance <= filters.radius_km:
+                return None
+            nearest = min(nearest, (distance, place))
+    reason = f"lieu non retenu : {', '.join(cities)}"
+    if nearest[0] < math.inf:
+        reason += f" (à {round(nearest[0])} km de {nearest[1]})"
+    return reason
+
+
 def apply_hard_filters(offer: Offer, filters: HardFilters) -> FilterResult:
     """A filter eliminates only on a known value that fails it. An offer that does not
     state its contract is not dropped by a contract filter, it is flagged: an alert
@@ -95,12 +120,11 @@ def apply_hard_filters(offer: Offer, filters: HardFilters) -> FilterResult:
             eliminated.append(f"télétravail non retenu : {offer.remote}")
 
     if filters.locations:
-        # One city the user accepts is enough: « Paris ou Toulouse » passes « Toulouse ».
         cities = [city for city in offer.locations if city.strip()]
         if not cities:
             unknown.append("lieu")
-        elif not any(_norm(place) in _norm(city) for place in filters.locations for city in cities):
-            eliminated.append(f"lieu non retenu : {', '.join(cities)}")
+        elif problem := _place_problem(cities, filters):
+            eliminated.append(problem)
 
     if filters.salary_min_eur is not None:
         # The top of the range: an offer that may reach the minimum stays.

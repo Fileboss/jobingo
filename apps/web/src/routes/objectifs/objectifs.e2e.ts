@@ -10,6 +10,7 @@ const defaults: ObjectivesView = {
 			contracts: [],
 			remote: [],
 			locations: [],
+			radius_km: 30,
 			salary_min_eur: null,
 			excluded_keywords: [],
 			excluded_companies: []
@@ -63,6 +64,19 @@ async function open(page: Page) {
 		}
 		return route.fulfill({ json: defaults });
 	});
+	await page.route('**/api/objectives/places?*', (route) => {
+		const query = new URL(route.request().url()).searchParams;
+		const wide = query.get('radius_km') !== '0';
+		return route.fulfill({
+			json: query.getAll('name').map((name) => ({
+				name,
+				towns: name === 'Toulouse' ? ['Toulouse (31)'] : [],
+				whole_area: false,
+				covers: name === 'Toulouse' && wide ? ['Colomiers', 'Blagnac'] : [],
+				covered: name === 'Toulouse' && wide ? 232 : 0
+			}))
+		});
+	});
 	await page.goto('/objectifs');
 	return sent;
 }
@@ -88,6 +102,25 @@ test('saving the filters shows the offers they keep and drop', async ({ page }) 
 		locations: ['Lyon', 'Villeurbanne']
 	});
 	await expect(save).toBeDisabled();
+});
+
+test('a place shows what it covers, and its radius is saved', async ({ page }) => {
+	const sent = await open(page);
+	await page.getByLabel('Lieux', { exact: true }).fill('Toulouse, Atlantide,');
+	const covered = page.getByRole('list', { name: 'Lieux couverts' }).getByRole('listitem');
+	await expect(covered).toHaveText([
+		/Toulouse \(31\) : avec Colomiers, Blagnac et 230 autres\./,
+		/Atlantide : lieu non reconnu/
+	]);
+	await page.getByLabel('Et autour').selectOption('0');
+	await expect(covered.first()).toContainText('ce lieu seulement');
+	await page.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect
+		.poll(() => sent.at(-1)?.hard_filters)
+		.toMatchObject({
+			locations: ['Toulouse', 'Atlantide'],
+			radius_km: 0
+		});
 });
 
 test('clearing the salary sends no minimum', async ({ page }) => {

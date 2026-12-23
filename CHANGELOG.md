@@ -7,6 +7,10 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 
 ### Added
 
+- **Places accept their surroundings.** « Paris » now keeps an offer in Bagneux, and
+  « Toulouse » one in Blagnac: a radius goes with the places, 30 km by default. A department
+  or a region works too. The screen shows how each place is understood and what it covers.
+  Existing scores become stale once, and can be redone from « Offres ».
 - **The link to the original posting** in both tables and on both pages, whenever it is
   known, and a field to give it when pasting an offer.
 - **An offer can be deleted with its application.** The confirmation lists what goes with

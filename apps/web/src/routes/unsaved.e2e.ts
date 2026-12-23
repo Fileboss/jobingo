@@ -25,6 +25,7 @@ async function open(page: Page) {
 				contracts: [],
 				remote: [],
 				locations: [],
+				radius_km: 30,
 				salary_min_eur: null,
 				excluded_keywords: [],
 				excluded_companies: []
@@ -49,7 +50,7 @@ test('unsaved input stays as it was when the user changes screens', async ({ pag
 	await go(page, 'Identité').click();
 	await page.getByLabel('Nom complet').fill(fictionalIdentity.name);
 	await go(page, 'Objectifs').click();
-	await page.getByLabel('Lieux').fill('Nantes');
+	await page.getByLabel('Lieux', { exact: true }).fill('Nantes');
 	await go(page, 'Offres').click();
 	await page.getByRole('textbox', { name: 'Texte des offres' }).fill('Une annonce collée.');
 
@@ -82,16 +83,16 @@ test('the text mode comes back in the text mode', async ({ page }) => {
 test('the user can go back to the saved version, and then nothing is kept', async ({ page }) => {
 	await open(page);
 	await go(page, 'Objectifs').click();
-	await page.getByLabel('Lieux').fill('Nantes');
+	await page.getByLabel('Lieux', { exact: true }).fill('Nantes');
 	await go(page, 'Offres').click();
 	await go(page, 'Objectifs').click();
 
 	await page.getByRole('button', { name: 'Revenir à la version enregistrée' }).click();
-	await expect(page.getByLabel('Lieux')).toHaveValue('');
+	await expect(page.getByLabel('Lieux', { exact: true })).toHaveValue('');
 	await expect(notice(page)).toBeHidden();
 	await go(page, 'Offres').click();
 	await go(page, 'Objectifs').click();
-	await expect(page.getByLabel('Lieux')).toHaveValue('');
+	await expect(page.getByLabel('Lieux', { exact: true })).toHaveValue('');
 	await expect(notice(page)).toBeHidden();
 });
 

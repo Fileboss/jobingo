@@ -6,6 +6,7 @@
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import { MAX_CRITERIA, PRESETS, type Criterion } from '#lib/objectives/presets.ts';
 	import { remoteLabels } from '#lib/offers/format.ts';
+	import PlaceReadings from '#lib/objectives/PlaceReadings.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import TagInput from '#lib/ui/TagInput.svelte';
@@ -20,6 +21,7 @@
 	type Remote = Schemas['HardFilters']['remote'][number];
 
 	const CONTRACTS: Contract[] = ['CDI', 'CDD', 'freelance', 'stage', 'alternance', 'interim'];
+	const RADII = [0, 10, 30, 50, 100];
 	const REMOTES: Remote[] = ['sur site', 'hybride', 'remote'];
 
 	let view = $state.raw<ObjectivesView | null>(null);
@@ -30,6 +32,7 @@
 	let contracts = $state<Contract[]>([]);
 	let remote = $state<Remote[]>([]);
 	let locations = $state<string[]>([]);
+	let radius = $state(30);
 	// A number field binds a number, or null when empty.
 	let salary = $state<number | null>(null);
 	let keywords = $state<string[]>([]);
@@ -44,6 +47,7 @@
 			contracts,
 			remote,
 			locations,
+			radius,
 			salary,
 			keywords,
 			companies,
@@ -51,7 +55,17 @@
 			preferences
 		}),
 		write: (kept) => {
-			({ contracts, remote, locations, salary, keywords, companies, criteria, preferences } = kept);
+			({
+				contracts,
+				remote,
+				locations,
+				radius,
+				salary,
+				keywords,
+				companies,
+				criteria,
+				preferences
+			} = kept);
 		}
 	});
 
@@ -63,6 +77,7 @@
 				contracts: [...contracts],
 				remote: [...remote],
 				locations: list(locations),
+				radius_km: radius,
 				salary_min_eur: salary,
 				excluded_keywords: list(keywords),
 				excluded_companies: list(companies)
@@ -82,6 +97,7 @@
 		contracts = [...(filters.contracts ?? [])];
 		remote = [...(filters.remote ?? [])];
 		locations = [...(filters.locations ?? [])];
+		radius = filters.radius_km ?? 30;
 		salary = filters.salary_min_eur ?? null;
 		keywords = [...(filters.excluded_keywords ?? [])];
 		companies = [...(filters.excluded_companies ?? [])];
@@ -222,8 +238,21 @@
 								placeholder="Lyon, Villeurbanne…"
 								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
+							<label class="mt-1 flex flex-wrap items-center gap-2">
+								<span class="text-sm font-bold">Et autour</span>
+								<select
+									bind:value={radius}
+									name="radius"
+									class="rounded-sm border-ink/40 bg-paper py-1 text-sm focus:border-ink focus:ring-ink"
+								>
+									{#each RADII as km (km)}
+										<option value={km}>{km ? `jusqu’à ${km} km` : 'ce lieu exactement'}</option>
+									{/each}
+								</select>
+							</label>
+							<PlaceReadings places={list(locations)} {radius} />
 							<span class="text-sm text-ink-soft"
-								>Une virgule sépare deux lieux. « Lyon » garde « Lyon 3e ».</span
+								>Une virgule sépare deux lieux : des villes, un département ou une région.</span
 							>
 						</div>
 						<label class="grid gap-1">

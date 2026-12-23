@@ -2007,6 +2007,71 @@
         }
       }
     },
+    "/api/objectives/places": {
+      "get": {
+        "tags": [
+          "objectives"
+        ],
+        "summary": "Read Places",
+        "description": "How each accepted place is understood, and what it covers, before saving.",
+        "operationId": "read_places",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "maxItems": 30,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 0,
+              "default": 30,
+              "title": "Radius Km"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceReading"
+                  },
+                  "title": "Response Read Places"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/applications": {
       "get": {
         "tags": [
@@ -6503,6 +6568,13 @@
             "title": "Locations",
             "default": []
           },
+          "radius_km": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Radius Km",
+            "default": 30
+          },
           "salary_min_eur": {
             "anyOf": [
               {
@@ -7458,6 +7530,7 @@
               "contracts": [],
               "remote": [],
               "locations": [],
+              "radius_km": 30,
               "excluded_keywords": [],
               "excluded_companies": []
             }
@@ -8148,6 +8221,46 @@
           "data_base64"
         ],
         "title": "PhotoUpload"
+      },
+      "PlaceReading": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "towns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Towns"
+          },
+          "whole_area": {
+            "type": "boolean",
+            "title": "Whole Area"
+          },
+          "covers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Covers"
+          },
+          "covered": {
+            "type": "integer",
+            "title": "Covered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "towns",
+          "whole_area",
+          "covers",
+          "covered"
+        ],
+        "title": "PlaceReading",
+        "description": "How an accepted place was understood, for the user to check."
       },
       "RatedCriterion": {
         "properties": {

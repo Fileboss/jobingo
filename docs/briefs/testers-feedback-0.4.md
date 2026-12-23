@@ -16,11 +16,11 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | 2 | No scrollbar on an experience's title (done) | bug | XS | | | |
 | 3 | The original offer's link, everywhere (done) | feature | S | | | |
 | 4 | Delete an offer with its application (done) | feature | S | | | |
-| 5 | Monthly salaries | bug, feature | M | | 0027 | `extract_offer` |
-| 6 | Places with a radius | feature | M | | | |
-| 7 | The CV's PDF preview can be switched off | feature | S | | 0028 | |
-| 8 | A library of letter blocks | feature | M | | 0029 | |
-| 9 | The letter workshop, by hand | feature | L | 8 | 0030 | |
+| 5 | Monthly salaries | bug, feature | M | | 0029 | `extract_offer` |
+| 6 | Places with a radius (done) | feature | M | | | |
+| 7 | The CV's PDF preview can be switched off | feature | S | | 0030 | |
+| 8 | A library of letter blocks | feature | M | | 0027 | |
+| 9 | The letter workshop, by hand | feature | L | 8 | 0028 | |
 | 10 | Adapt the blocks to the offer | feature | L | 9 | | `adapt_letter`, new |
 | 11 | A GitHub release for each version | feature | S | | | |
 | 12 | Prepare the release | release | S | all | | |
@@ -106,7 +106,7 @@ A live offer has at most one live application (a unique index), so the list hold
 
 **Expected**
 
-- An offer keeps the amounts as stated, with their period: per year or per month (`salary_period`, migration 0027, existing offers per year).
+- An offer keeps the amounts as stated, with their period: per year or per month (`salary_period`, migration 0029, existing offers per year).
 - The form asks for the period next to the amounts, and accepts any whole amount.
 - The screens show the salary as stated: « 1 400 € / mois », « 55 k€ – 62 k€ ».
 - Sorting, the minimum salary filter and `score_offer` read a yearly equivalent, twelve times the month, computed in code by one function. `score_offer`'s prompt does not change.
@@ -145,7 +145,7 @@ Changing the objectives' shape makes the existing scores stale, so the first vis
 
 **Expected**
 
-- An « Aperçu du PDF » switch in the « Options » card of the adaptation screen, kept for the account (migration 0028), on by default. It applies to every adapted CV.
+- An « Aperçu du PDF » switch in the « Options » card of the adaptation screen, kept for the account (migration 0030), on by default. It applies to every adapted CV.
 - Off, the panel goes, the choices take the full width, and no PDF is produced while the user edits.
 - The two downloads stay available. The PDF is then produced on demand, and the page limit is checked at that moment with today's messages.
 - Each line gets a « Copier » button for its text, since the wording is what is used without the PDF.
@@ -161,7 +161,7 @@ The letter keeps its preview: the PDF is what is sent there.
 **Expected**
 
 - A « Blocs de lettre » card replaces « Lettre de référence » on « Mon CV ». The user adds, names, edits, reorders and deletes blocks, each with a name of their own (« Accroche fiction », « Fin classique »). Names are unique in an account.
-- `letter_blocks` replaces `letter_examples` (migration 0029). An existing reference letter becomes one block named « Lettre de référence »: nothing is lost.
+- `letter_blocks` replaces `letter_examples` (migration 0027). An existing reference letter becomes one block named « Lettre de référence »: nothing is lost.
 - The model will read these texts: a block with an e-mail, a phone number or a link is refused at save, as the reference letter is today, and identity values are redacted before any call.
 - `draft_letter` keeps its tone reference: it receives the blocks joined, within today's 8 000 characters. Its prompt does not change, so its eval stays valid.
 - Unsaved input goes through `Unsaved`.
@@ -176,14 +176,14 @@ The letter keeps its preview: the PDF is what is sent there.
 
 - A letter is an ordered list of paragraphs. The template still owns the date, the recipient, the subject, the closing and the signature.
 - « Composer une lettre » on the application's page opens an empty letter with no model call. It works with no Anthropic key.
-- The workshop shows the block library beside the letter. A click or a drag adds a copy of the block, which can be edited, moved and removed. Everything also works from the keyboard.
+- The workshop shows the block library beside the letter. A click adds a copy of the block, which can be edited, moved and removed. Everything also works from the keyboard.
 - The user can write a free paragraph, and save any paragraph to the library as a new block.
 - Editing a paragraph never changes the block it came from, and changing a block never changes a letter.
 - « Rédiger une lettre » stays: its three passages arrive as three paragraphs, with their checks and refusals.
-- Existing letters open as before, their three slots turned into paragraphs (migration 0030).
-- The offer's text can be read without leaving the screen. The PDF preview, the one-page limit and the download stay. The word limits per slot apply only to what the model writes.
+- Existing letters open as before, their three slots turned into paragraphs (migration 0028).
+- The offer's text can be read without leaving the screen. The PDF preview is closed by default and opens on request; the one-page limit and the download stay. The word limits per slot apply only to what the model writes.
 
-A quick mock-up of the screen comes first, for the user to validate: this is the release's main screen.
+The user validated a clickable mock-up of the screen on 2026-12-23.
 
 **Checks:** the letter tests adapted, the migration on a letter with a refused slot, a letter made with no client configured, one Playwright case from the library to the downloaded PDF.
 

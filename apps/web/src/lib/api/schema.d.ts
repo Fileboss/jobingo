@@ -598,6 +598,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/objectives/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Places
+         * @description How each accepted place is understood, and what it covers, before saving.
+         */
+        get: operations["read_places"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications": {
         parameters: {
             query?: never;
@@ -2152,6 +2172,11 @@ export interface components {
              * @default []
              */
             locations: string[];
+            /**
+             * Radius Km
+             * @default 30
+             */
+            radius_km: number;
             /** Salary Min Eur */
             salary_min_eur?: number | null;
             /**
@@ -2518,6 +2543,7 @@ export interface components {
              *       "contracts": [],
              *       "remote": [],
              *       "locations": [],
+             *       "radius_km": 30,
              *       "excluded_keywords": [],
              *       "excluded_companies": []
              *     }
@@ -2754,6 +2780,22 @@ export interface components {
         PhotoUpload: {
             /** Data Base64 */
             data_base64: string;
+        };
+        /**
+         * PlaceReading
+         * @description How an accepted place was understood, for the user to check.
+         */
+        PlaceReading: {
+            /** Name */
+            name: string;
+            /** Towns */
+            towns: string[];
+            /** Whole Area */
+            whole_area: boolean;
+            /** Covers */
+            covers: string[];
+            /** Covered */
+            covered: number;
         };
         /**
          * RatedCriterion
@@ -4634,6 +4676,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectivesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_places: {
+        parameters: {
+            query: {
+                name: string[];
+                radius_km?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceReading"][];
                 };
             };
             /** @description Validation Error */

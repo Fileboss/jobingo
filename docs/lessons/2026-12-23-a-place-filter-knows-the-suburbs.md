@@ -16,4 +16,4 @@ Compare places by distance, in code. When a place is unknown or ambiguous, keep 
 
 ## Prevention
 
-To come with the fix: ticket 6 of `docs/briefs/testers-feedback-0.4.md`.
+`test_a_place_accepts_what_is_around_it` in `tests/test_objectives.py`, on suburbs, homonyms, postal codes, regions and places abroad.

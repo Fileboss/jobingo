@@ -58,3 +58,5 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [The PDF preview beside an adapted CV can be switched off](2026-12-23-cv-pdf-preview-is-optional.md): when working on the adaptation screen, its PDF preview, or what the app does while the user edits an adapted CV
 - [The place filter takes a radius, 30 km by default](2026-12-23-place-filter-with-a-radius.md): when working on the place filter of the objectives, or on how places are compared
 - [Release notes are GitHub releases, made from the changelog](2026-12-23-github-releases-from-the-changelog.md): when preparing a release, writing the changelog, or tempted to show release notes in the app
+- [The letter workshop shows blocks beside the letter, with the PDF closed by default](2026-12-23-letter-workshop-layout.md): when working on the letter workshop's screen, or on where the letter's PDF shows
+- [During the 0.4 work, each finished ticket is committed without asking](2026-12-23-commit-each-finished-ticket.md): when finishing a ticket of `docs/briefs/testers-feedback-0.4.md`
