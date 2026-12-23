@@ -367,7 +367,13 @@ function answer(method: string, path: string): unknown {
 		// The fictional account, on a local server: mail and « Suivi de l'IA » on.
 		[
 			/^\/api\/me$/,
-			(): Schemas['Me'] => ({ id: 1, username: 'alex', mail_enabled: true, observability: true })
+			(): Schemas['Me'] => ({
+				id: 1,
+				username: 'alex',
+				mail_enabled: true,
+				observability: true,
+				cv_preview: true
+			})
 		],
 		[/^\/api\/cv\/fr(\/convert)?$/, () => cvDocument()],
 		[/^\/api\/letter-blocks$/, () => blocks],

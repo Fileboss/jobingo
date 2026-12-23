@@ -132,6 +132,40 @@
         }
       }
     },
+    "/api/me/preferences": {
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save My Preferences",
+        "operationId": "save_my_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/applications/{application_id}/cv-drafts": {
       "post": {
         "tags": [
@@ -7635,6 +7669,10 @@
       },
       "Me": {
         "properties": {
+          "cv_preview": {
+            "type": "boolean",
+            "title": "Cv Preview"
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -7654,6 +7692,7 @@
         },
         "type": "object",
         "required": [
+          "cv_preview",
           "id",
           "username",
           "mail_enabled",
@@ -8806,6 +8845,20 @@
         ],
         "title": "PlaceReading",
         "description": "How an accepted place was understood, for the user to check."
+      },
+      "Preferences": {
+        "properties": {
+          "cv_preview": {
+            "type": "boolean",
+            "title": "Cv Preview"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_preview"
+        ],
+        "title": "Preferences",
+        "description": "How the account wants its screens."
       },
       "RatedCriterion": {
         "properties": {

@@ -62,6 +62,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save My Preferences */
+        put: operations["save_my_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/cv-drafts": {
         parameters: {
             query?: never;
@@ -2576,6 +2593,8 @@ export interface components {
         };
         /** Me */
         Me: {
+            /** Cv Preview */
+            cv_preview: boolean;
             /** Id */
             id: number;
             /** Username */
@@ -2962,6 +2981,14 @@ export interface components {
             covers: string[];
             /** Covered */
             covered: number;
+        };
+        /**
+         * Preferences
+         * @description How the account wants its screens.
+         */
+        Preferences: {
+            /** Cv Preview */
+            cv_preview: boolean;
         };
         /**
          * RatedCriterion
@@ -3453,6 +3480,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    save_my_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

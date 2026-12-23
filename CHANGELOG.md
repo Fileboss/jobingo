@@ -15,6 +15,9 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 - **« Adapter à l'offre »** in the workshop: the model proposes a text for each paragraph, or
   for one, with its changes marked. Code refuses an invented figure or a text that drifts too
   far in length, and nothing changes until you accept.
+- **The PDF beside an adapted CV can be switched off**, for the whole account. The choices
+  then take the full width, no PDF is produced while editing, and the downloads stay. Each
+  line has a « Copier » button.
 - **Places accept their surroundings.** « Paris » now keeps an offer in Bagneux, and
   « Toulouse » one in Blagnac: a radius goes with the places, 30 km by default. A department
   or a region works too. The screen shows how each place is understood and what it covers.
@@ -42,7 +45,7 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 
 - If the server sets `LLM_MODEL_WRITING`, change it to `claude-sonnet-5-6`, with
   `LLM_WRITING_THINKING=adaptive` and `LLM_WRITING_EFFORT=low`: this model refuses `off`.
-- Back up the database first: migrations 0027 to 0029 run at startup, replace the reference
+- Back up the database first: migrations 0027 to 0030 run at startup, replace the reference
   letter with a block and turn each letter's passages into paragraphs. They cannot be undone.
 
 ## 0.3.1 — 2026-12-09

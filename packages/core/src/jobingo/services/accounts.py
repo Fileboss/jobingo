@@ -15,7 +15,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
 from jobingo.db import Conn
-from jobingo.domain.users import User
+from jobingo.domain.users import Preferences, User
 from jobingo.logs import event
 
 log = logging.getLogger(__name__)
@@ -216,3 +216,14 @@ def purge_expired(conn: Conn, now: datetime | None = None) -> None:
     with conn.transaction():
         conn.execute("DELETE FROM sessions WHERE expires_at <= %s", (now,))
         conn.execute("DELETE FROM login_failures WHERE failed_at <= %s", (now - FAILURE_WINDOW,))
+
+
+def load_preferences(conn: Conn, user_id: int) -> Preferences:
+    row = conn.execute("SELECT cv_preview FROM users WHERE id = %s", (user_id,)).fetchone()
+    return Preferences.model_validate(row)
+
+
+def save_preferences(conn: Conn, user_id: int, preferences: Preferences) -> None:
+    conn.execute(
+        "UPDATE users SET cv_preview = %s WHERE id = %s", (preferences.cv_preview, user_id)
+    )

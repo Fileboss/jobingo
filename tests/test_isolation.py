@@ -241,3 +241,10 @@ def test_lists_show_only_the_accounts_own(
     assert intruder.get("/api/observability/calls").json()["calls"] == []
     events = intruder.get("/api/observability/events").json()["events"]
     assert all(e.get("llm_call_id") != owner["call_id"] for e in events)
+
+
+def test_a_preference_is_the_accounts_own_and_lasts(client: TestClient, intruder: TestClient):
+    assert client.get("/api/me").json()["cv_preview"] is True
+    assert client.put("/api/me/preferences", json={"cv_preview": False}).status_code == 204
+    assert client.get("/api/me").json()["cv_preview"] is False
+    assert intruder.get("/api/me").json()["cv_preview"] is True

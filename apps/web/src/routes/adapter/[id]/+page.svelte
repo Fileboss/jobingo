@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { account } from '#lib/account/account.svelte.ts';
 	import DraftLine from '#lib/drafts/DraftLine.svelte';
 	import { DraftEditor, type DraftItem, type OptionName } from '#lib/drafts/draft.svelte.ts';
 	import PdfSheet from '#lib/preview/PdfSheet.svelte';
@@ -13,9 +14,21 @@
 	editor.load();
 	onDestroy(() => editor.flush());
 
+	// The account's setting, known once the shell has read it.
+	let previewing = $derived(account.cvPreview === true);
+	$effect(() => {
+		const on = previewing;
+		untrack(() => editor.setPreviewing(on));
+	});
+	let previewKept = $state(true);
+	async function togglePreview(on: boolean) {
+		previewKept = await account.setCvPreview(on);
+	}
+
 	let draft = $derived(editor.draft);
-	let pages = $derived(editor.preview?.pages ?? 0);
-	let missing = $derived(editor.preview?.missing ?? 0);
+	let latest = $derived(editor.preview ?? editor.downloaded);
+	let pages = $derived(latest?.pages ?? 0);
+	let missing = $derived(latest?.missing ?? 0);
 	let overflow = $derived(draft !== null && pages > draft.max_pages);
 	let canDownload = $derived(
 		editor.preview !== null && !overflow && !editor.refreshing && !editor.failure
@@ -51,6 +64,46 @@
 	<title>{draft ? `${draft.offer.title} | ` : ''}CV adapté | Jobingo</title>
 </svelte:head>
 
+{#snippet htmlLink(id: number)}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- a file, not a route -->
+	<a
+		href={`/api/cv/drafts/${id}/html`}
+		download
+		title="Une page autonome, à retoucher à la main ou avec un autre assistant avant de l'imprimer"
+		class="text-sm font-bold text-ink underline underline-offset-4"
+	>
+		Télécharger le HTML
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
+
+{#snippet notices()}
+	{#if overflow}
+		<p class="mb-2 bg-postit px-4 py-2 leading-snug">
+			<span class="font-bold">Le CV fait {pages} pages : il doit tenir sur une seule.</span>
+			Décochez quelques lignes pour pouvoir le télécharger.
+		</p>
+	{/if}
+	{#if missing > 0}
+		<p class="mb-2 bg-postit px-4 py-2 leading-snug">
+			<span class="font-bold"
+				>{missing} élément{missing > 1 ? 's' : ''} ne tien{missing > 1 ? 'nent' : 't'} pas dans le panneau
+				latéral.</span
+			>
+			Décochez-en ou désactivez le panneau.
+		</p>
+	{/if}
+	{#if editor.failure}
+		<div
+			role="alert"
+			class="mb-2 flex flex-wrap items-center gap-x-3 bg-alert px-4 py-2 text-white"
+		>
+			<p class="min-w-0 flex-1 basis-48 font-bold">{editor.failure}</p>
+			<Button variant="inverse" onclick={() => editor.refresh()}>Réessayer</Button>
+		</div>
+	{/if}
+{/snippet}
+
 <div class="flex-1 px-3 pt-2 pb-12 sm:px-6">
 	<p class="mb-2">
 		{#if draft?.application_id}
@@ -74,7 +127,12 @@
 			<Button onclick={() => editor.load()}>Réessayer</Button>
 		</div>
 	{:else if draft}
-		<div class="mx-auto grid max-w-[96rem] gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_auto]">
+		<div
+			class={[
+				'mx-auto grid gap-x-8 gap-y-6',
+				previewing ? 'max-w-[96rem] xl:grid-cols-[minmax(0,1fr)_auto]' : 'max-w-[72rem]'
+			]}
+		>
 			<div class="min-w-0">
 				<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">
 					{draft.offer.title}
@@ -124,6 +182,18 @@
 					</div>
 				{/if}
 
+				{#if !previewing}
+					<div class="mb-6">
+						<div class="mb-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+							<Button disabled={editor.downloading} onclick={() => editor.download()}>
+								{editor.downloading ? 'Production du PDF…' : 'Télécharger le PDF'}
+							</Button>
+							{#if !editor.refreshing}{@render htmlLink(draft.id)}{/if}
+						</div>
+						{@render notices()}
+					</div>
+				{/if}
+
 				<div class="grid gap-6">
 					<BristolCard title="Options" colour="grey">
 						<div class="grid gap-2">
@@ -138,6 +208,20 @@
 									{#if blocker}<span class="block text-sm text-ink-soft">{blocker}</span>{/if}
 								</Tick>
 							{/each}
+							<div class="mt-2 border-t border-ink/20 pt-3">
+								<Tick checked={previewing} onchange={togglePreview}>
+									<span class="font-bold">Aperçu du PDF</span>
+									<span class="block text-sm text-ink-soft"
+										>À côté de vos choix, pour tous vos CV adaptés. Sans lui, le PDF est produit
+										seulement quand vous le téléchargez.</span
+									>
+								</Tick>
+								{#if !previewKept}
+									<p role="alert" class="mt-1 text-sm font-bold text-alert">
+										Ce réglage n’a pas pu être enregistré : il vaut jusqu’au prochain chargement.
+									</p>
+								{/if}
+							</div>
 						</div>
 					</BristolCard>
 
@@ -178,73 +262,41 @@
 				</div>
 			</div>
 
-			<aside
-				aria-label="Aperçu du PDF"
-				class="self-start xl:sticky xl:top-3 xl:w-[calc((100dvh-7.5rem)*210/297)]"
-			>
-				<div class="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-					<p role="status" class="font-bold text-ink">
-						{#if editor.refreshing}
-							Mise à jour…
-						{:else if editor.preview}
-							{pages} page{pages > 1 ? 's' : ''}
-						{/if}
-					</p>
-					<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-						{#if editor.preview && !editor.refreshing}
-							<!-- eslint-disable svelte/no-navigation-without-resolve -- a file, not a route -->
-							<a
-								href={`/api/cv/drafts/${draft.id}/html`}
-								download
-								title="Une page autonome, à retoucher à la main ou avec un autre assistant avant de l'imprimer"
-								class="text-sm font-bold text-ink underline underline-offset-4"
-							>
-								Télécharger le HTML
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						{/if}
-						{#if editor.preview && canDownload}
-							<!-- eslint-disable svelte/no-navigation-without-resolve -- a blob, not a route -->
-							<a
-								href={editor.preview.url}
-								download={editor.preview.filename}
-								class="rounded-sm bg-ink px-4 py-1.5 font-extrabold text-white no-underline hover:bg-ink-deep"
-							>
-								Télécharger le PDF
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						{/if}
+			{#if previewing}<aside
+					aria-label="Aperçu du PDF"
+					class="self-start xl:sticky xl:top-3 xl:w-[calc((100dvh-7.5rem)*210/297)]"
+				>
+					<div class="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+						<p role="status" class="font-bold text-ink">
+							{#if editor.refreshing}
+								Mise à jour…
+							{:else if editor.preview}
+								{pages} page{pages > 1 ? 's' : ''}
+							{/if}
+						</p>
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+							{#if editor.preview && !editor.refreshing}
+								{@render htmlLink(draft.id)}
+							{/if}
+							{#if editor.preview && canDownload}
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- a blob, not a route -->
+								<a
+									href={editor.preview.url}
+									download={editor.preview.filename}
+									class="rounded-sm bg-ink px-4 py-1.5 font-extrabold text-white no-underline hover:bg-ink-deep"
+								>
+									Télécharger le PDF
+								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							{/if}
+						</div>
 					</div>
-				</div>
-				{#if overflow}
-					<p class="mb-2 bg-postit px-4 py-2 leading-snug">
-						<span class="font-bold">Le CV fait {pages} pages : il doit tenir sur une seule.</span>
-						Décochez quelques lignes pour pouvoir le télécharger.
-					</p>
-				{/if}
-				{#if missing > 0}
-					<p class="mb-2 bg-postit px-4 py-2 leading-snug">
-						<span class="font-bold"
-							>{missing} élément{missing > 1 ? 's' : ''} ne tien{missing > 1 ? 'nent' : 't'} pas dans
-							le panneau latéral.</span
-						>
-						Décochez-en ou désactivez le panneau.
-					</p>
-				{/if}
-				{#if editor.failure}
-					<div
-						role="alert"
-						class="mb-2 flex flex-wrap items-center gap-x-3 bg-alert px-4 py-2 text-white"
-					>
-						<p class="min-w-0 flex-1 basis-48 font-bold">{editor.failure}</p>
-						<Button variant="inverse" onclick={() => editor.refresh()}>Réessayer</Button>
-					</div>
-				{/if}
-				<PdfSheet
-					url={editor.preview?.url ?? null}
-					placeholder={editor.refreshing ? 'Production du PDF…' : 'Pas encore d’aperçu.'}
-				/>
-			</aside>
+					{@render notices()}
+					<PdfSheet
+						url={editor.preview?.url ?? null}
+						placeholder={editor.refreshing ? 'Production du PDF…' : 'Pas encore d’aperçu.'}
+					/>
+				</aside>{/if}
 		</div>
 	{/if}
 </div>

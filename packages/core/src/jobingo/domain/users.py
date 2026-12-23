@@ -6,3 +6,10 @@ class User(BaseModel):
 
     id: int
     username: str
+
+
+class Preferences(BaseModel):
+    """How the account wants its screens."""
+
+    # The PDF beside an adapted CV while it is edited. Off, it is produced for a download only.
+    cv_preview: bool

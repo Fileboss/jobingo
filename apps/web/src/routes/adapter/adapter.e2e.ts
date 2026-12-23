@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installMe } from '../me-api.fake.ts';
 import { FakeDraftsApi } from './drafts-api.fake.ts';
 
 async function open(page: Page, path: string, api = new FakeDraftsApi()) {
@@ -47,6 +48,39 @@ test('a line can be rewritten by hand', async ({ page }) => {
 
 	await expect.poll(() => api.choicesSent.at(-1)?.texts['skill-python']).toBe('Python 3.12');
 	await expect(page.getByText('Votre texte.')).toBeVisible();
+});
+
+test('without the preview no PDF is produced while editing, and a download still works', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await installMe(page);
+	const api = await open(page, '/adapter/7');
+	const panel = page.getByRole('complementary', { name: 'Aperçu du PDF' });
+	await expect(panel).toBeVisible();
+	await expect.poll(() => api.pdfRequests).toBe(1);
+
+	await page.getByRole('checkbox', { name: 'Aperçu du PDF' }).uncheck();
+	await expect(panel).toHaveCount(0);
+	// The choice is the account's: it holds after a reload.
+	await page.reload();
+	await page.getByRole('checkbox', { name: /Colibri Conseil/ }).check();
+	await expect.poll(() => api.choicesSent.at(-1)?.kept_ids).toContain('colibri');
+	await expect(panel).toHaveCount(0);
+	expect(api.pdfRequests).toBe(1);
+
+	await page.getByRole('button', { name: 'Copier : Python' }).click();
+	await expect(page.getByText('Copié', { exact: true })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Python');
+
+	const download = page.getByRole('button', { name: 'Télécharger le PDF' });
+	api.pages = 2;
+	await download.click();
+	await expect(page.getByText('Le CV fait 2 pages')).toBeVisible();
+	api.pages = 1;
+	const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+	expect(file.suggestedFilename()).toBe('cv-alex-moreau.pdf');
 });
 
 test('an unknown draft says so', async ({ page }) => {
