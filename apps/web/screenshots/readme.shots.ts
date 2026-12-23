@@ -496,7 +496,9 @@ test('cv-text', async ({ page }) => {
 
 test('offers', async ({ page }) => {
 	await open(page, '/offres');
-	await expect(page.getByRole('link', { name: 'Ingénieur data plateforme' })).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: 'Ingénieur data plateforme', exact: true })
+	).toBeVisible();
 	// The table, not the paste box above it.
 	await shoot(page, 'offers', page.getByRole('heading', { name: /Offres reçues/ }));
 });

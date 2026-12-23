@@ -1,10 +1,12 @@
 ---
 date: 2026-11-22
-status: active
+status: superseded
 applies_when: publishing the hosted release's image, changing which branch it is built from, or merging the release work into main
 ---
 
 # The release image is built on GitHub from a release branch, not from main
+
+Superseded by [releases are made from main](2026-12-23-release-from-main.md).
 
 ## Question
 

@@ -1,10 +1,10 @@
 # Changelog
 
-What each version of the hosted release brings. Pushing its `v*` tag publishes the image as
-`ghcr.io/<owner>/jobingo:<version>` and creates a GitHub release with the text below
-(`docs/release.md`).
+What each version of the hosted release brings. Merging a new version into `main` publishes the
+image as `ghcr.io/<owner>/jobingo:<version>`, then tags it and creates a GitHub release with the
+text below (`docs/release.md`).
 
-## Unreleased
+## 0.4.0 — 2026-12-23
 
 Letters can now be built from your own paragraphs, with or without AI, and the offer filters
 understand suburbs. From the testers' remarks.

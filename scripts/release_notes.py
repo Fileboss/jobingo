@@ -2,7 +2,7 @@
 
     python scripts/release_notes.py 0.4.0
 
-The release workflow runs it on each version tag. It uses the standard library only."""
+The release workflow runs it for each new version. It uses the standard library only."""
 
 import re
 import sys

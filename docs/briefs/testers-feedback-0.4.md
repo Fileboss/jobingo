@@ -5,7 +5,7 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 ## How to take a ticket
 
 - Start from `feat/testers-feedback`, itself made from `release/accounts-login` at `v0.3.1` (the deployed branch, not `main`). One branch and one pull request per ticket, into `feat/testers-feedback`.
-- One final pull request goes from `feat/testers-feedback` to `release/accounts-login` (ticket 12). Any push to `release/**` publishes an image, so no ticket merges there directly.
+- One final pull request goes from `feat/testers-feedback`, which holds `release/accounts-login`, to `main` (ticket 12). Merging it releases 0.4.0.
 - A migration takes the number reserved in its ticket, so that parallel branches do not collide.
 - A bug ticket starts with the failing test, and completes the « Prevention » part of its lesson.
 - Each ticket adds its lines to the « Unreleased » part of `CHANGELOG.md`, and updates `CLAUDE.md`'s status if it changes what the app does.
@@ -23,7 +23,7 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | 9 | The letter workshop, by hand (done) | feature | L | 8 | 0028 | |
 | 10 | Adapt the blocks to the offer (done) | feature | L | 9 | 0029 | `adapt_letter`, new |
 | 11 | A GitHub release for each version (done, past releases to create) | feature | S | | | |
-| 12 | Prepare the release | release | S | all | | |
+| 12 | Prepare the release (done, to try and merge) | release | S | all | | |
 
 Suggested order: 1 and 2, then 3 and 4, then 8, 9 and 10 (the most valuable part), with 5, 6, 7 and 11 in parallel. Tickets 3, 4 and 5 edit the same offer screens, and 5 and 6 the same filters: take each group one after the other.
 
@@ -220,5 +220,5 @@ There is no screen for it in the app.
 - The changelog, the version (0.4.0) in the three `pyproject.toml` files, `docs/features.md`, and the README's screenshots.
 - `make check`, `make e2e` and `make smoke`, and the migrations tried on a database at 0.3.1.
 - The whole path walked in a browser on a fictional account: a letter from blocks, by hand then adapted, and an offer deleted with its application.
-- The final pull request to `release/accounts-login`. The user merges it, then pushes the tag, which publishes the image.
+- The final pull request to `main`. The user tries it locally, then merges it, which publishes the image and creates the release.
 - « Upgrading » says to back up the database first: migrations 0027 to 0031, one of which replaces the reference letter.

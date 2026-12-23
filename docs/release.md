@@ -56,8 +56,8 @@ Sign-up, password reset by mail, mail per account, phone layouts, a first-run to
 - [x] `deploy/compose.example.yml`: the app and Postgres, with no database port published and the app listening for the reverse proxy only. No GreenMail, Mailpit, Tika or Affinda.
 - [x] `deploy/.env.example`, every value commented, with no real domain or secret.
 - [x] CI builds the image and runs a smoke test against it.
-- [x] Versions: a `v*` tag on the release branch publishes the image under its version too (`0.2.0`), and `CHANGELOG.md` says what each version holds.
-- [x] Releases: the same tag creates a GitHub release from the version's part of `CHANGELOG.md` (`scripts/release_notes.py`), once the image is published. An entry opens with a sentence or two on what the version brings, then short lines a user understands; what the person who runs the server must do goes under « Upgrading ».
+- [x] Versions: a merge into `main` that raises the version in the `pyproject.toml` files publishes the image under it (`0.4.0`); any other merge publishes nothing, and `CHANGELOG.md` says what each version holds.
+- [x] Releases: the same run then creates the `v*` tag and a GitHub release from the version's part of `CHANGELOG.md` (`scripts/release_notes.py`). An entry opens with a sentence or two on what the version brings, then short lines a user understands; what the person who runs the server must do goes under « Upgrading ».
 
 ### 6. Usable by a non-developer
 

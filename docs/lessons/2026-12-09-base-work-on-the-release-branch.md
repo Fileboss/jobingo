@@ -14,6 +14,8 @@ An audit of the client was started on a branch made from `origin/main`. The most
 
 Base new work on the release branch in progress, so that it merges cleanly when that branch is merged step by step. Never push to the `release/**` branch itself: it triggers the image release workflow. Push only the new branch.
 
+Since 0.4.0, releases are made from `main` (`docs/decisions/2026-12-23-release-from-main.md`): once `release/accounts-login` is merged, `main` is the base again.
+
 ## Prevention
 
 Instruction only.

@@ -8,5 +8,11 @@ export default defineConfig({
 	testDir: 'screenshots',
 	testMatch: '**/*.shots.ts',
 	// Chrome, not Playwright's Chromium, which has no PDF viewer for the CV and the letter.
-	use: { baseURL: `http://localhost:${port}`, channel: 'chrome' }
+	use: {
+		baseURL: `http://localhost:${port}`,
+		channel: 'chrome',
+		// The screenshots' scale for the whole browser: with the page's alone, the PDF viewer
+		// draws at half its frame's width.
+		launchOptions: { args: ['--force-device-scale-factor=2'] }
+	}
 });
