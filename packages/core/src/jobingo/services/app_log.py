@@ -38,7 +38,8 @@ def _json_safe(value: object, values: list[str]) -> Any:
 
 class DatabaseEventHandler(logging.Handler):
     """Writes each structured event to `app_events`, on its own connection, so that an
-    event outlives a request that fails afterwards."""
+    event outlives a request that fails afterwards. Its pool is not the requests': one
+    that holds a connection while its event waits for another would block them all."""
 
     def __init__(self, pool: Pool) -> None:
         super().__init__(logging.INFO)

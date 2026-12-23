@@ -17,13 +17,13 @@ def connect(database_url: str) -> Conn:
     return psycopg.Connection[DictRow].connect(database_url, autocommit=True, row_factory=dict_row)
 
 
-def create_pool(database_url: str) -> Pool:
+def create_pool(database_url: str, max_size: int = 10) -> Pool:
     return ConnectionPool(
         database_url,
         connection_class=psycopg.Connection[DictRow],
         kwargs={"autocommit": True, "row_factory": dict_row},
         min_size=1,
-        max_size=10,
+        max_size=max_size,
         open=False,
     )
 

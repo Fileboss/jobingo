@@ -57,5 +57,7 @@ The app is reached locally and, on the hosted release, through a reverse proxy o
 - Mutating routes accept JSON only and check `Origin` against the same list.
 - Locally, bind `127.0.0.1`. In the container the app listens on all interfaces, and the compose file publishes its port on `127.0.0.1` only, for the proxy. HSTS and TLS are the proxy's.
 - Only the login reads the client's address, to throttle failures by name and address. In the image, uvicorn takes it from `X-Forwarded-For` sent by private addresses only (`FORWARDED_ALLOW_IPS`): the proxy must set or append the client's address, as Caddy does by default and nginx with `$proxy_add_x_forwarded_for`.
+- A request holds one connection of the pool and never asks it for a second: a dozen at once would block the app. The event log has a pool of its own.
+- `BodyLimitMiddleware` refuses a body over 15 MiB before it is read. Raise it with any larger upload.
 - `SMTP_DRY_RUN=1` by default, and `MAIL_ENABLED=false` on the hosted release.
 - API responses are `no-store`, and those carrying identity or a PDF are never logged. The container runs without uvicorn's access log, since a query string can carry what the user typed.

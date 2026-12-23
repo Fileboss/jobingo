@@ -27,6 +27,11 @@ understand suburbs. From the testers' remarks.
 - Keywords such as `3D`, `R&D` or `C#` are no longer lost, or printed in an experience's dates.
   A CV already affected is repaired the next time it is saved.
 - The company's name in the CV form no longer shows a scrollbar.
+- A burst of failed logins no longer blocks the app for everyone, and a request too large is
+  refused before it is read.
+- Failed logins are erased after about an hour, and old prompts after 90 days, without waiting
+  for a restart. Logging in again closes the browser's former session.
+- A new password that is easy to guess is refused. Existing passwords keep working.
 
 ### Changed
 

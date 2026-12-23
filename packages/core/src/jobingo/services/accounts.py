@@ -9,6 +9,7 @@ import hashlib
 import logging
 import re
 import secrets
+import threading
 from datetime import UTC, datetime, timedelta
 
 from argon2 import PasswordHasher
@@ -32,6 +33,8 @@ FAILURE_WINDOW = timedelta(minutes=15)
 
 _USERNAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
 _hasher = PasswordHasher()
+# Each check takes 64 MiB: a burst of logins waits its turn instead of filling the memory.
+_checks = threading.BoundedSemaphore(4)
 # Verified when the name is unknown, so that an answer takes as long either way.
 _UNKNOWN_HASH = _hasher.hash(secrets.token_urlsafe(16))
 
@@ -76,9 +79,17 @@ def ensure_account(conn: Conn, username: str) -> User:
     return account
 
 
-def _check_password(password: str) -> None:
+def _check_password(username: str, password: str) -> None:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise AccountError(f"the password needs at least {MIN_PASSWORD_LENGTH} characters")
+    own = password.lower()
+    if len(username) >= 3:
+        own = own.replace(username, "")
+    if len(own) < MIN_PASSWORD_LENGTH or len(set(own)) < 6 or own.isdigit():
+        raise AccountError(
+            "the password is too easy to guess: use several words, or one made by a password"
+            " manager (the username in it does not count, and digits alone are refused)"
+        )
 
 
 def create_account(conn: Conn, username: str, password: str) -> User:
@@ -87,7 +98,7 @@ def create_account(conn: Conn, username: str, password: str) -> User:
         raise AccountError(
             "a username is 1 to 40 lowercase letters, digits, dots, dashes or underscores"
         )
-    _check_password(password)
+    _check_password(username, password)
     row = conn.execute(
         "INSERT INTO users (username, password_hash) VALUES (%s, %s)"
         " ON CONFLICT (username) DO NOTHING RETURNING id, username",
@@ -101,14 +112,15 @@ def create_account(conn: Conn, username: str, password: str) -> User:
 
 def set_password(conn: Conn, username: str, password: str) -> User:
     """Also closes the account's sessions: a new password logs everyone out."""
-    _check_password(password)
+    username = normalize_username(username)
+    _check_password(username, password)
     with conn.transaction():
         row = conn.execute(
             "UPDATE users SET password_hash = %s WHERE username = %s RETURNING id, username",
-            (_hasher.hash(password), normalize_username(username)),
+            (_hasher.hash(password), username),
         ).fetchone()
         if row is None:
-            raise AccountError(f"no account is named {normalize_username(username)}")
+            raise AccountError(f"no account is named {username}")
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (row["id"],))
     event(log, "account.password_set", user_id=row["id"])
     return User.model_validate(row)
@@ -133,7 +145,15 @@ def authenticate(
     gets nothing more out of it.
     """
     username = normalize_username(username)
-    now = _now(now)
+    if not _USERNAME.fullmatch(username):
+        username = ""  # no account can have it, and what was typed is not kept
+    with _checks:
+        return _authenticate(conn, username, password, client, _now(now))
+
+
+def _authenticate(
+    conn: Conn, username: str, password: str, client: str, now: datetime
+) -> User | None:
     failures = conn.execute(
         """
         SELECT count(*) FILTER (WHERE username = %(username)s AND client = %(client)s) AS pair,

@@ -50,6 +50,9 @@ def log_in(
         )
     if user is None:
         return _refused(status.HTTP_401_UNAUTHORIZED, "Identifiant ou mot de passe incorrect.")
+    previous = request.cookies.get(SESSION_COOKIE)
+    if previous is not None:
+        accounts.close_session(conn, previous)  # this browser's, which the new one replaces
     response.set_cookie(
         SESSION_COOKIE,
         accounts.open_session(conn, user.id),

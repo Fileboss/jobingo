@@ -2,6 +2,8 @@
 
 import io
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -111,6 +113,48 @@ def test_a_session_expires(conn: Conn):
     assert conn.execute("SELECT count(*) AS n FROM sessions").fetchone() == {"n": 0}
 
 
+def test_a_burst_of_failed_logins_does_not_block_the_app(client: TestClient):
+    """Each failure held a connection while its event waited for another of the same pool:
+    a dozen at once blocked every request for 30 seconds."""
+
+    def fail(n: int) -> int:
+        return _log_in(client, f"name-{n}", "wrong").status_code
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(30) as threads:
+        answers = threads.map(fail, range(30))
+        assert client.get("/api/me").status_code == 200
+        assert set(answers) <= {401, 429}
+    assert time.monotonic() - started < 15
+
+
+def test_the_server_purges_while_it_runs(
+    settings: Settings, conn: Conn, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr("jobingo_api.main.PURGE_EVERY_S", 0.05)
+    with TestClient(create_app(settings), base_url="http://127.0.0.1"):
+        time.sleep(0.2)
+        conn.execute(
+            "INSERT INTO login_failures (username, failed_at)"
+            " VALUES ('typed', now() - interval '1 hour')"
+        )
+        deadline = time.monotonic() + 5
+        while conn.execute("SELECT 1 FROM login_failures").fetchone():
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+
+
+def test_a_new_login_replaces_the_browsers_session(client: TestClient, conn: Conn):
+    assert _log_in(client).status_code == 200
+    assert conn.execute("SELECT count(*) AS n FROM sessions").fetchone() == {"n": 1}
+    assert client.get("/api/me").status_code == 200
+
+
+def test_a_name_no_account_can_have_is_refused_and_not_kept(anonymous: TestClient, conn: Conn):
+    assert _log_in(anonymous, username="a\x00 b").status_code == 401
+    assert conn.execute("SELECT username FROM login_failures").fetchall() == [{"username": ""}]
+
+
 def test_repeated_failures_make_a_name_wait(conn: Conn):
     accounts.create_account(conn, TEST_USERNAME, TEST_PASSWORD)
     now = datetime(2026, 11, 22, tzinfo=UTC)
@@ -184,6 +228,9 @@ def test_a_login_event_names_no_password(client: TestClient, conn: Conn):
     ("username", "password", "refusal"),
     [
         ("alex", "short", "at least 12"),
+        ("alex", "Alex12345678", "easy to guess"),
+        ("alex", "aaaaaaaaaaaaaaaa", "easy to guess"),
+        ("alex", "202612232026", "easy to guess"),
         ("Alex Moreau", TEST_PASSWORD, "lowercase"),
         ("", TEST_PASSWORD, "lowercase"),
     ],

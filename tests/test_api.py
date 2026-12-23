@@ -16,6 +16,7 @@ from jobingo.config import Settings
 from jobingo.db import Conn
 from jobingo_api import routes
 from jobingo_api.main import create_app
+from jobingo_api.security import MAX_BODY_BYTES
 
 CONTRACT = Path(__file__).resolve().parent.parent / "apps" / "web" / "openapi.json"
 
@@ -95,6 +96,21 @@ class TestRequestProtections:
     def test_a_write_that_is_not_json_is_refused(self, writable: TestClient, content_type: str):
         response = writable.post("/api/probe", headers={"Content-Type": content_type}, content="x")
         assert response.status_code == 415
+
+    @pytest.mark.parametrize("chunked", [False, True])
+    def test_a_body_too_large_is_refused_before_it_is_read(
+        self, writable: TestClient, chunked: bool
+    ):
+        def post(size: int) -> int:
+            data = b"{" + b" " * size + b"}"
+            return writable.post(
+                "/api/probe",
+                headers={"Content-Type": "application/json"},
+                content=iter([data]) if chunked else data,
+            ).status_code
+
+        assert post(MAX_BODY_BYTES) == 413
+        assert post(10) == 200
 
     def test_api_responses_carry_the_security_headers(self, client: TestClient):
         headers = client.get("/api/me").headers
