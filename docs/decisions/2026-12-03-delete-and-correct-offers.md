@@ -1,10 +1,12 @@
 ---
 date: 2026-12-03
-status: active
+status: superseded
 applies_when: Deleting an offer, correcting what the extraction read from one, or deciding what happens to an offer an application follows.
 ---
 
 # Offers can be deleted from the table and corrected by hand, but not while an application follows them
+
+Superseded by [2026-12-23-delete-an-offer-with-its-application.md](2026-12-23-delete-an-offer-with-its-application.md).
 
 ## Question
 

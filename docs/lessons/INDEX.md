@@ -17,3 +17,7 @@ Bugs the user reported and corrections of how Claude worked. Don't repeat them. 
 - [Place an element after text by the text's real width, not a fixed step](2026-12-03-tabs-placed-by-a-fixed-step-overlapped.md): when laying out staggered tabs or anything placed after text whose width depends on the font, or choosing the interface's font
 - [A field in a column takes the column's width](2026-12-03-criteria-fields-overlapped.md): when putting inputs, sliders or buttons in grid or flex columns, on any screen
 - [Start new work from the release branch in progress, not from `main`](2026-12-09-base-work-on-the-release-branch.md): when creating a branch or worktree for new work while a `release/**` branch holds work not yet merged into `main`
+- [One rule says what a keyword is, and nothing typed is dropped](2026-12-23-keywords-lost-or-left-in-the-dates.md): when reading or writing CV keywords, or adding a rule on what a typed value may hold
+- [A larger text in a field needs a line height that follows](2026-12-23-large-text-in-a-field-needs-its-line-height.md): when setting a text size on an input or a textarea, or changing the interface's font
+- [A number field accepts what offers really state](2026-12-23-amounts-refused-by-a-field-step.md): when adding a number field, or storing, filtering or showing an amount that offers state in several ways
+- [A place filter works on distance, not on the city's name](2026-12-23-a-place-filter-knows-the-suburbs.md): when filtering or comparing places, or writing a hard filter that eliminates on a text comparison

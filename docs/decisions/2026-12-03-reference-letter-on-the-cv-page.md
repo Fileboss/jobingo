@@ -1,10 +1,12 @@
 ---
 date: 2026-12-03
-status: active
+status: superseded
 applies_when: Working on the reference letter, what draft_letter reads besides the CV and the offer, or where the model's inputs about the user are entered.
 ---
 
 # A reference letter of the user's, on « Mon CV », for the tone and form only
+
+Superseded by [2026-12-23-letters-are-built-from-blocks.md](2026-12-23-letters-are-built-from-blocks.md).
 
 ## Question
 
