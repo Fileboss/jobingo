@@ -21,3 +21,4 @@ Bugs the user reported and corrections of how Claude worked. Don't repeat them. 
 - [A larger text in a field needs a line height that follows](2026-12-23-large-text-in-a-field-needs-its-line-height.md): when setting a text size on an input or a textarea, or changing the interface's font
 - [A number field accepts what offers really state](2026-12-23-amounts-refused-by-a-field-step.md): when adding a number field, or storing, filtering or showing an amount that offers state in several ways
 - [A place filter works on distance, not on the city's name](2026-12-23-a-place-filter-knows-the-suburbs.md): when filtering or comparing places, or writing a hard filter that eliminates on a text comparison
+- [A setting refused at startup says which line to change](2026-12-23-a-refused-setting-names-its-fix.md): when changing a default model or setting, refusing a configuration at startup, or writing « Upgrading » in the changelog

@@ -36,8 +36,9 @@ understand suburbs. From the testers' remarks.
 
 - **Back up the database first.** Migrations 0027 to 0031 run at startup and cannot be undone:
   the reference letter becomes a block, and each letter a list of paragraphs.
-- If the server sets `LLM_MODEL_WRITING`, change it to `claude-sonnet-5-6`, with
-  `LLM_WRITING_THINKING=adaptive` and `LLM_WRITING_EFFORT=low`: this model refuses `off`.
+- **Check the server's model settings.** With `LLM_WRITING_THINKING=off`, the app no longer
+  starts. Set `LLM_WRITING_THINKING=adaptive`, `LLM_WRITING_EFFORT=low` and
+  `LLM_MODEL_WRITING=claude-sonnet-5-6`, or remove the three lines: these are the defaults.
 - Every offer shows once as « à noter », because of the new place filter.
 
 ## 0.3.1 — 2026-12-09

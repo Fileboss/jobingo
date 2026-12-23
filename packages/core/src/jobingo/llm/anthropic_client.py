@@ -52,7 +52,10 @@ def _check_tier(tier: TierSettings) -> None:
     check_priced(tier.model)
     if tier.thinking == "off":
         if tier.model in _ALWAYS_THINKING:
-            raise ValueError(f"{tier.model} cannot run with thinking off")
+            raise ValueError(
+                f"{tier.model} always thinks: set LLM_WRITING_THINKING=adaptive "
+                "(LLM_FAST_THINKING if it is the fast model) in the settings"
+            )
         if tier.effort in ("xhigh", "max"):
             raise ValueError(f"thinking off accepts effort low, medium or high, not {tier.effort}")
 

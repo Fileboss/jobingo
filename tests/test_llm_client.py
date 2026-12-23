@@ -156,6 +156,11 @@ def test_refuses_settings_the_api_would_reject_or_could_not_cost(
         make_client(Api(), {**TIERS, "fast": tier})
 
 
+def test_a_model_that_always_thinks_names_the_setting_to_change(make_client: Any):
+    with pytest.raises(ValueError, match="set LLM_WRITING_THINKING=adaptive"):
+        make_client(Api(), {**TIERS, "writing": TierSettings("claude-sonnet-5-6", "off", "low")})
+
+
 @pytest.mark.parametrize(
     "first",
     [
