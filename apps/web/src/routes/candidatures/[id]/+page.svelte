@@ -16,6 +16,7 @@
 	import { account } from '#lib/account/account.svelte.ts';
 	import { categoryLabels, senderName } from '#lib/mail/format.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import TrashIcon from '#lib/ui/TrashIcon.svelte';
@@ -343,8 +344,9 @@
 			{#if application.offer_id}
 				· <a
 					href={resolve('/offres/[id]', { id: String(application.offer_id) })}
-					class="text-base text-ink">Voir l’offre et ses CV adaptés</a
+					class="text-base text-ink">Voir l’offre dans Jobingo</a
 				>
+				<OfferLink url={application.url} title={application.title} class="ml-2 text-base" />
 			{/if}
 		</p>
 		{#if application.follow_up_on}

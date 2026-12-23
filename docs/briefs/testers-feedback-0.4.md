@@ -14,8 +14,8 @@ What the first invited accounts reported after 0.3.1, cut into tickets. Each one
 | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
 | 1 | Keywords are never lost or left in the dates (done) | bug | S | | | |
 | 2 | No scrollbar on an experience's title (done) | bug | XS | | | |
-| 3 | The original offer's link, everywhere | feature | S | | | |
-| 4 | Delete an offer with its application | feature | S | | | |
+| 3 | The original offer's link, everywhere (done) | feature | S | | | |
+| 4 | Delete an offer with its application (done) | feature | S | | | |
 | 5 | Monthly salaries | bug, feature | M | | 0027 | `extract_offer` |
 | 6 | Places with a radius | feature | M | | | |
 | 7 | The CV's PDF preview can be switched off | feature | S | | 0028 | |

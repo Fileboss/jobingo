@@ -115,8 +115,8 @@ def edit_offer(conn: Conn, user_id: int, offer_id: int, edit: OfferEdit) -> Offe
 
 def delete_offer(conn: Conn, user_id: int, offer_id: int) -> bool:
     """Erased with its scores. An offer an application follows is kept: the adapted CV
-    and the letter are written from its text. False: no such offer. Raises
-    `OfferConflictError`."""
+    and the letter are written from its text. `hitl.offer_deletion` deletes both, once the
+    user has confirmed it. False: no such offer. Raises `OfferConflictError`."""
     with conn.transaction():
         row = conn.execute(
             "SELECT id FROM offers WHERE user_id = %s AND id = %s FOR UPDATE",
@@ -132,7 +132,8 @@ def delete_offer(conn: Conn, user_id: int, offer_id: int) -> bool:
         if applied is not None:
             raise OfferConflictError(
                 "Une candidature suit cette offre : le CV adapté et la lettre s'écrivent à "
-                "partir de son texte. Supprimez d'abord la candidature."
+                "partir de son texte. Rechargez la page pour voir ce qui serait supprimé avec "
+                "elle."
             )
         conn.execute("DELETE FROM offers WHERE user_id = %s AND id = %s", (user_id, offer_id))
     event(log, "offer.deleted", user_id=user_id, offer_id=offer_id)
@@ -227,10 +228,13 @@ def intake(
     text: str,
     message_id: int | None = None,
     mailbox: Sequence[str] = (),
+    url: str | None = None,
 ) -> IntakeResult:
     """Every offer in `text`, stored or merged. One call, journalled; the candidate's
     name, e-mail and phone are redacted from the text before it, so the stored
     description holds none of them either. `message_id` is the alert it came in.
+    `url` is the address the user gave: it replaces the one read, when the text holds one
+    offer, and goes to none otherwise.
 
     Raises `NoOfferFoundError`, and what `run_task` raises.
     """
@@ -259,6 +263,13 @@ def intake(
             offers.append(offer)
             if was_merged:
                 merged.append(offer.id)
+        given = web_url(url)
+        if given and len(offers) == 1:
+            conn.execute(
+                "UPDATE offers SET url = %s, updated_at = now() WHERE user_id = %s AND id = %s",
+                (given, user_id, offers[0].id),
+            )
+            offers[0] = offers[0].model_copy(update={"url": given})
     event(
         log,
         "offer.extracted",
@@ -276,7 +287,12 @@ def intake(
             }
         ),
     )
-    return IntakeResult(offers=offers, merged_ids=merged, llm_call_id=call_id)
+    return IntakeResult(
+        offers=offers,
+        merged_ids=merged,
+        llm_call_id=call_id,
+        url_ignored=given is not None and len(offers) > 1,
+    )
 
 
 def store_alert_offers(

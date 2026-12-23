@@ -7,7 +7,9 @@
 	import type { components } from '#lib/api/schema.d.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import { remoteLabels, salaryLabel } from '#lib/offers/format.ts';
+	import DeleteOfferDialog from '#lib/offers/DeleteOfferDialog.svelte';
 	import OfferForm from '#lib/offers/OfferForm.svelte';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import ScoreCard from '#lib/offers/ScoreCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { correctionKey, has } from '#lib/unsaved/unsaved.svelte.ts';
@@ -131,25 +133,19 @@
 				<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">{offer.title}</h1>
 				<p class="text-xl font-bold text-ink-soft">
 					{offer.company_name || 'Entreprise non nommée'}
+					<OfferLink url={offer.url} title={offer.title} class="ml-2 text-base" />
 				</p>
 			</div>
 			{#if !editing}
 				<div class="flex flex-wrap items-center gap-1 pt-2">
-					{#if confirming}
+					{#if confirming && offer.application_id == null}
 						<span class="font-bold text-ink">Supprimer l’offre et ses notes ? C’est définitif.</span
 						>
 						<Button variant="quiet" onclick={remove}>Supprimer</Button>
 						<Button variant="quiet" onclick={() => (confirming = false)}>Annuler</Button>
 					{:else}
 						<Button variant="quiet" onclick={() => (editing = true)}>Corriger l’offre</Button>
-						<Button
-							variant="quiet"
-							disabled={offer.application_id != null}
-							title={offer.application_id != null
-								? 'Une candidature suit cette offre : supprimez d’abord la candidature.'
-								: undefined}
-							onclick={() => (confirming = true)}>Supprimer</Button
-						>
+						<Button variant="quiet" onclick={() => (confirming = true)}>Supprimer</Button>
 					{/if}
 				</div>
 			{/if}
@@ -188,16 +184,6 @@
 					href={resolve('/suivi/appels/[id]', { id: String(offer.llm_call_id) })}
 					class="font-bold text-ink">l’appel #{offer.llm_call_id}</a
 				>{/if}.
-			{#if offer.url}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- an external page -->
-				<a
-					href={offer.url}
-					rel="noopener noreferrer"
-					target="_blank"
-					class="ml-2 font-bold text-ink">Voir l’annonce d’origine</a
-				>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			{/if}
 		</p>
 
 		<section aria-labelledby="score-title" class="mt-8 bg-paper px-5 py-5">
@@ -271,3 +257,11 @@
 		</div>
 	{/if}
 </div>
+
+{#if offer && confirming && offer.application_id != null}
+	<DeleteOfferDialog
+		{offer}
+		ondeleted={() => goto(resolve('/offres'))}
+		onclose={() => (confirming = false)}
+	/>
+{/if}

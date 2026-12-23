@@ -134,6 +134,7 @@ const summary = (
 	salary_score: null,
 	salary_min: null,
 	salary_max: null,
+	url: null,
 	...extra
 });
 

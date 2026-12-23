@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 _COLUMNS = """
     a.id, a.offer_id, a.title, a.company_name, a.rating, a.contact_name, a.contact_email,
     a.contact_phone, a.company_notes, a.created_at, o.salary_min, o.salary_max,
-    s.fit_score, s.salary_score
+    o.url, s.fit_score, s.salary_score
 """
 # The offer and its latest score, when there are.
 _FROM = """
@@ -66,7 +66,10 @@ def _summary(row: dict[str, Any], events: list[ApplicationEvent]) -> dict[str, A
         "last_event": events[0] if events else None,
         "follow_up_on": next_follow_up(events),
         "created_at": row["created_at"],
-        **{key: row[key] for key in ("fit_score", "salary_score", "salary_min", "salary_max")},
+        **{
+            key: row[key]
+            for key in ("fit_score", "salary_score", "salary_min", "salary_max", "url")
+        },
     }
 
 

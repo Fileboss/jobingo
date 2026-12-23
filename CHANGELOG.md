@@ -5,6 +5,14 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 
 ## Unreleased
 
+### Added
+
+- **The link to the original posting** in both tables and on both pages, whenever it is
+  known, and a field to give it when pasting an offer.
+- **An offer can be deleted with its application.** The confirmation lists what goes with
+  it: the application, its adapted CVs, its letters and the sends still waiting, which are
+  turned down.
+
 ### Fixed
 
 - Keywords such as `3D`, `R&D`, `16mm` or `C#` are kept, in the form and in the text, and

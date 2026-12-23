@@ -9,7 +9,9 @@ async function open(page: Page, path: string, api = new FakeOffersApi()) {
 
 test('pasted text becomes offers in the list', async ({ page }) => {
 	const api = await open(page, '/offres');
-	await expect(page.getByRole('link', { name: 'Ingénieur backend senior' })).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: 'Ingénieur backend senior', exact: true })
+	).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Offres' })).toHaveAttribute('aria-current', 'page');
 
 	await page.getByLabel('Texte des offres').fill('Nouvelles offres pour vous : …');
@@ -197,18 +199,52 @@ test('an offer is deleted from the table after a second click', async ({ page })
 	api.offers.push(offer(7, 'Développeur Go', { company_name: 'Nimbus', application_id: 9 }));
 	await open(page, '/offres', api);
 
-	// One an application follows stays: the CV and the letter are written from it.
-	await expect(
-		page.getByRole('button', { name: 'Supprimer l’offre : Développeur Go' })
-	).toBeDisabled();
-
 	await page.getByRole('button', { name: 'Supprimer l’offre : Ingénieur backend senior' }).click();
 	expect(api.deleted).toEqual([]);
 	await page.getByRole('button', { name: 'Oui' }).click();
 
-	await expect(page.getByRole('link', { name: 'Ingénieur backend senior' })).toHaveCount(0);
-	await expect(page.getByRole('link', { name: 'Développeur Java' })).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: 'Ingénieur backend senior', exact: true })
+	).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Développeur Java', exact: true })).toBeVisible();
 	expect(api.deleted).toEqual([1]);
+
+	// One an application follows: the dialog lists what goes with it, and opens on « Annuler ».
+	const trash = page.getByRole('button', { name: 'Supprimer l’offre : Développeur Go' });
+	const dialog = page.getByRole('dialog', { name: 'Supprimer l’offre et sa candidature ?' });
+	await trash.click();
+	await expect(dialog.getByRole('listitem')).toContainText('Nimbus · Entretien');
+	await expect(dialog.getByRole('listitem')).toContainText('2 CV adaptés, 1 lettre');
+	await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(dialog).toHaveCount(0);
+	expect(api.deleted).toEqual([1]);
+
+	await trash.click();
+	await dialog.getByRole('button', { name: 'Supprimer l’offre et sa candidature' }).click();
+	await expect(page.getByRole('link', { name: 'Développeur Go', exact: true })).toHaveCount(0);
+	expect(api.deleted).toEqual([1, 7]);
+});
+
+test('the link given with a text is checked, sent, and shown on the offer', async ({ page }) => {
+	const api = await open(page, '/offres');
+	await page.getByLabel('Texte des offres').fill('Deux offres.');
+	const link = page.getByLabel('Lien de l’annonce');
+	await link.fill('agrimetrics.example/jobs');
+	await page.getByRole('button', { name: 'Extraire les offres' }).click();
+	await expect(link).toBeFocused();
+	expect(api.texts).toEqual([]);
+
+	await link.fill('https://agrimetrics.example/jobs');
+	await page.getByRole('button', { name: 'Extraire les offres' }).click();
+	await expect(page.getByText('le lien n’a été attaché à aucune')).toBeVisible();
+	expect(api.urls).toEqual(['https://agrimetrics.example/jobs']);
+	await expect(link).toHaveValue('');
+
+	const original = page.getByRole('link', { name: /Voir l’annonce d’origine : Ingénieur backend/ });
+	await expect(original).toHaveAttribute('href', 'https://stratus.example/jobs/12');
+	await page.getByRole('link', { name: 'Ingénieur backend senior', exact: true }).click();
+	await expect(original).toBeVisible();
 });
 
 test('a missed salary is corrected on the offer, and its score goes stale', async ({ page }) => {
@@ -245,7 +281,7 @@ test('a missed salary is corrected on the offer, and its score goes stale', asyn
 	]);
 });
 
-test('an offer is deleted from its page, unless an application follows it', async ({ page }) => {
+test('an offer is deleted from its page', async ({ page }) => {
 	const api = await open(page, '/offres/1');
 	await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
 	await expect(page.getByText('C’est définitif.')).toBeVisible();

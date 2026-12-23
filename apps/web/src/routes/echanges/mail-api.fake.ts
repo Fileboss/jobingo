@@ -99,7 +99,8 @@ const application: Schemas['ApplicationSummary'] = {
 	fit_score: null,
 	salary_score: null,
 	salary_min: null,
-	salary_max: null
+	salary_max: null,
+	url: null
 };
 
 /** The mail API in memory, for Playwright, with a fictional mailbox. */

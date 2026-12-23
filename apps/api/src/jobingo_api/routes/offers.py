@@ -1,11 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, HTTPException, Response
+from fastapi import APIRouter, Body, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from jobingo.domain.applications import OfferFollower
 from jobingo.domain.offers import IntakeResult, OfferDecision, OfferEdit, OfferIntake
 from jobingo.domain.scoring import ScoredOffer, ScoringRun
+from jobingo.hitl import offer_deletion
 from jobingo.services import applications, offer_files, offer_intake, offers, scoring
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
@@ -55,7 +57,7 @@ def intake_offers(
     if client is None:
         return not_configured()
     try:
-        return offer_intake.intake_and_score(conn, client, budget, user.id, body.text)
+        return offer_intake.intake_and_score(conn, client, budget, user.id, body.text, body.url)
     except offers.NoOfferFoundError as error:
         return refused(422, str(error))
     except Exception as error:
@@ -163,18 +165,34 @@ def edit_offer(
     return _scored(conn, user.id, offer_id)
 
 
+@router.get("/{offer_id}/applications", responses={404: {"description": "No such offer"}})
+def list_offer_applications(offer_id: int, user: CurrentUser, conn: DbConn) -> list[OfferFollower]:
+    """The applications that would go with the offer, for the user to confirm."""
+    if offers.get_offer(conn, user.id, offer_id) is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return offer_deletion.list_followers(conn, user.id, offer_id)
+
+
 @router.delete(
     "/{offer_id}",
     status_code=204,
     responses={
         404: {"description": "No such offer"},
-        409: {"model": Refused, "description": "An application follows the offer"},
+        409: {"model": Refused, "description": "An application the user did not confirm"},
     },
 )
-def delete_offer(offer_id: int, user: CurrentUser, conn: DbConn) -> Response:
-    """Erased with its scores. An offer an application follows is refused."""
+def delete_offer(
+    offer_id: int,
+    user: CurrentUser,
+    conn: DbConn,
+    applications: Annotated[list[int] | None, Query()] = None,
+) -> Response:
+    """Erased with its scores, and with the applications named in `applications`: the ones
+    the user saw. An offer another application follows is refused."""
     try:
-        deleted = offers.delete_offer(conn, user.id, offer_id)
+        deleted = offer_deletion.delete_with_followers(
+            conn, user.id, offer_id, set(applications or [])
+        )
     except offers.OfferConflictError as error:
         return refused(409, str(error))
     if not deleted:

@@ -11,6 +11,8 @@
 		standing,
 		type ScoredOffer
 	} from '#lib/offers/format.ts';
+	import DeleteOfferDialog from '#lib/offers/DeleteOfferDialog.svelte';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import ScoreBadge from '#lib/offers/ScoreBadge.svelte';
 	import SortHeader from '#lib/tables/SortHeader.svelte';
 	import TableControls from '#lib/tables/TableControls.svelte';
@@ -46,14 +48,15 @@
 	let rescoring = $state(false);
 	let unavailable = $state(false);
 	let text = $state('');
+	let link = $state('');
 	let sending = $state(false);
 	let failure = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let fresh = $state<Set<number>>(new Set());
 	const unsaved = new Unsaved({
 		key: 'offres:coller',
-		read: () => text,
-		write: (kept) => (text = kept)
+		read: () => ({ text, link }),
+		write: (kept) => ({ text, link } = kept)
 	});
 	unsaved.loaded();
 
@@ -216,6 +219,16 @@
 
 	/** The offer waiting for a second click. */
 	let doomed = $state<number | null>(null);
+	/** One an application follows: the dialog says what goes with it. */
+	let followed = $state.raw<ScoredOffer | null>(null);
+
+	async function forget(offerId: number) {
+		offers = (offers ?? []).filter((offer) => offer.id !== offerId);
+		doomed = null;
+		followed = null;
+		const { data: count } = await api.GET('/api/offers/stale');
+		stale = count?.count ?? stale;
+	}
 
 	async function remove(offerId: number) {
 		failure = null;
@@ -227,23 +240,31 @@
 				failure = error && 'message' in error ? String(error.message) : 'La suppression a échoué.';
 				return;
 			}
-			offers = (offers ?? []).filter((offer) => offer.id !== offerId);
-			doomed = null;
-			const { data: count } = await api.GET('/api/offers/stale');
-			stale = count?.count ?? stale;
+			await forget(offerId);
 		} catch {
 			failure = 'Le serveur ne répond pas. Réessayez.';
 		}
 	}
 
+	let linkField = $state<HTMLInputElement>();
+	let linkProblem = $derived(
+		link.trim() && !/^https?:\/\/\S+$/i.test(link.trim())
+			? 'Le lien doit commencer par http:// ou https://.'
+			: null
+	);
+
 	async function intake(event: SubmitEvent) {
 		event.preventDefault();
+		if (linkProblem) {
+			linkField?.focus();
+			return;
+		}
 		sending = true;
 		failure = null;
 		notice = null;
 		try {
 			const { data, error } = await api.POST('/api/offers/intake', {
-				body: { text: text.trim() }
+				body: { text: text.trim(), url: link.trim() || null }
 			});
 			if (!data) {
 				failure = error && 'message' in error ? error.message : 'L’extraction a échoué.';
@@ -257,10 +278,13 @@
 					: ''
 			].filter(Boolean);
 			notice = parts.join(', ');
+			if (data.url_ignored)
+				notice += '. Le texte contient plusieurs offres : le lien n’a été attaché à aucune';
 			if (data.scoring_error)
 				failure = `Offres gardées, mais ${data.unscored_ids.length} non notée${data.unscored_ids.length > 1 ? 's' : ''} : ${data.scoring_error}. Réessayez depuis la liste.`;
 			fresh = new Set(data.offers.map((offer) => offer.id));
 			text = '';
+			link = '';
 			unsaved.saved();
 			await load();
 		} catch {
@@ -334,6 +358,31 @@
 					}}
 				/>
 			</p>
+			<div class="grid max-w-3xl gap-1">
+				<label class="grid gap-1">
+					<span class="font-bold"
+						>Lien de l’annonce <span class="font-medium">(facultatif)</span></span
+					>
+					<input
+						bind:this={linkField}
+						bind:value={link}
+						name="offer-url"
+						inputmode="url"
+						autocomplete="off"
+						spellcheck="false"
+						maxlength="2000"
+						placeholder="https://…"
+						aria-invalid={linkProblem ? true : undefined}
+						aria-describedby={linkProblem ? 'offres-lien-erreur' : undefined}
+						class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+					/>
+				</label>
+				{#if linkProblem}
+					<span id="offres-lien-erreur" role="alert" class="text-sm font-bold text-alert"
+						>{linkProblem}</span
+					>
+				{/if}
+			</div>
 			{#if reading}
 				<p role="status" class="text-ink-soft">Lecture de {reading}…</p>
 			{/if}
@@ -462,6 +511,12 @@
 										{formatDateTime(offer.created_at)}
 									</td>
 									<td class="py-1 pr-2 text-right whitespace-nowrap">
+										<OfferLink
+											url={offer.url}
+											title={offer.title}
+											label="Annonce"
+											class="mr-2 align-middle text-sm"
+										/>
 										{#if doomed === offer.id}
 											<span class="inline-flex items-center gap-1 bg-bristol-salmon px-2 py-0.5">
 												<span class="text-sm font-bold text-ink">Supprimer ?</span>
@@ -471,13 +526,15 @@
 										{:else}
 											<button
 												type="button"
-												onclick={() => (doomed = offer.id)}
-												disabled={offer.application_id != null}
+												onclick={() => {
+													if (offer.application_id != null) followed = offer;
+													else doomed = offer.id;
+												}}
 												aria-label="Supprimer l’offre : {offer.title}"
 												title={offer.application_id != null
-													? 'Une candidature suit cette offre : supprimez d’abord la candidature.'
+													? 'Supprimer l’offre et sa candidature'
 													: 'Supprimer l’offre'}
-												class="grid size-8 cursor-pointer place-items-center rounded-sm text-ink-soft hover:bg-bristol-salmon/60 hover:text-alert disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+												class="inline-grid size-8 cursor-pointer place-items-center rounded-sm align-middle text-ink-soft hover:bg-bristol-salmon/60 hover:text-alert"
 											>
 												<TrashIcon />
 											</button>
@@ -492,3 +549,12 @@
 		{/if}
 	</section>
 </div>
+
+{#if followed}
+	{@const { id } = followed}
+	<DeleteOfferDialog
+		offer={followed}
+		ondeleted={() => forget(id)}
+		onclose={() => (followed = null)}
+	/>
+{/if}

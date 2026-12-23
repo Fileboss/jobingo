@@ -152,15 +152,29 @@ def test_an_offer_is_deleted_with_its_scores(client: TestClient, fake: FakeLLMCl
     assert back["id"] != offer["id"]
 
 
-def test_an_offer_an_application_follows_is_kept(client: TestClient, fake: FakeLLMClient):
+def test_an_offer_goes_with_its_application_only_once_confirmed(
+    client: TestClient, fake: FakeLLMClient
+):
     [offer] = _intake(client, fake, DATA)
-    app_id = client.post(f"/api/offers/{offer['id']}/application").json()["id"]
+    path = f"/api/offers/{offer['id']}"
+    assert client.get(f"{path}/applications").json() == []
+    app_id = client.post(f"{path}/application").json()["id"]
+    send = {"to": ["camille@volteo.test"], "subject": "Ma candidature", "body": "Bonjour."}
+    waiting = client.post("/api/actions", json=send | {"application_id": app_id}).json()
 
-    response = client.delete(f"/api/offers/{offer['id']}")
+    [follower] = client.get(f"{path}/applications").json()
+    assert (follower["id"], follower["title"]) == (app_id, "Data engineer")
+    assert (follower["status"], follower["waiting_sends"]) == ("a_postuler", 1)
 
-    assert response.status_code == 409
-    assert "Supprimez d'abord la candidature" in response.json()["message"]
-    assert client.get(f"/api/offers/{offer['id']}").status_code == 200
-    # Once the application is gone, the offer can go too.
-    assert client.delete(f"/api/applications/{app_id}").status_code == 204
-    assert client.delete(f"/api/offers/{offer['id']}").status_code == 204
+    # Not confirmed, or confirmed on an outdated list: nothing changes.
+    for query in ("", f"?applications={app_id + 1}"):
+        assert client.delete(f"{path}{query}").status_code == 409
+        assert client.get(f"/api/applications/{app_id}").status_code == 200
+
+    assert client.delete(f"{path}?applications={app_id}").status_code == 204
+
+    assert client.get(path).status_code == 404
+    assert client.get(f"/api/applications/{app_id}").status_code == 404
+    assert client.get("/api/applications").json() == []
+    # The waiting send can no longer leave; the record keeps it.
+    assert client.get(f"/api/actions/{waiting['id']}").json()["status"] == "rejected"

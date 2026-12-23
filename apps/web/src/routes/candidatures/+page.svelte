@@ -14,6 +14,7 @@
 	} from '#lib/applications/format.ts';
 	import StatusPill from '#lib/applications/StatusPill.svelte';
 	import { salaryLabel, salarySortValue } from '#lib/offers/format.ts';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import SortHeader from '#lib/tables/SortHeader.svelte';
 	import TableControls from '#lib/tables/TableControls.svelte';
 	import { changeParams } from '#lib/tables/navigate.ts';
@@ -223,6 +224,7 @@
 										class="pr-4"
 									/>
 									<SortHeader column="relance" label="Relance" {sort} {onsort} class="pr-4" />
+									<th class="pr-4 font-bold">Annonce</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -269,6 +271,9 @@
 											{:else}
 												<span class="text-ink-soft">—</span>
 											{/if}
+										</td>
+										<td class="py-2 pr-4 text-sm">
+											<OfferLink url={application.url} title={application.title} label="Voir" />
 										</td>
 									</tr>
 								{/each}

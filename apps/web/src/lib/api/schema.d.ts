@@ -505,7 +505,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Offer
-         * @description Erased with its scores. An offer an application follows is refused.
+         * @description Erased with its scores, and with the applications named in `applications`: the ones
+         *     the user saw. An offer another application follows is refused.
          */
         delete: operations["delete_offer"];
         options?: never;
@@ -546,6 +547,26 @@ export interface paths {
          * @description Keep or dismiss an offer, or take the decision back. Scoring never changes it.
          */
         put: operations["decide_on_offer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offers/{offer_id}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offer Applications
+         * @description The applications that would go with the offer, for the user to confirm.
+         */
+        get: operations["list_offer_applications"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1329,6 +1350,8 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            /** Url */
+            url: string | null;
         };
         /** ApplicationView */
         ApplicationView: {
@@ -1360,6 +1383,8 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            /** Url */
+            url: string | null;
             contact: components["schemas"]["Contact"];
             /** Company Notes */
             company_notes: string;
@@ -2245,6 +2270,11 @@ export interface components {
             /** Llm Call Id */
             llm_call_id: number;
             /**
+             * Url Ignored
+             * @default false
+             */
+            url_ignored: boolean;
+            /**
              * Unscored Ids
              * @default []
              */
@@ -2594,6 +2624,25 @@ export interface components {
             text: string;
         };
         /**
+         * OfferFollower
+         * @description An application that goes with its offer when the user deletes the offer.
+         */
+        OfferFollower: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Company Name */
+            company_name: string;
+            status: components["schemas"]["Status"];
+            /** Adapted Cvs */
+            adapted_cvs: number;
+            /** Letters */
+            letters: number;
+            /** Waiting Sends */
+            waiting_sends: number;
+        };
+        /**
          * OfferInput
          * @description An offer pasted by the user, until offers have their own screen.
          */
@@ -2612,6 +2661,8 @@ export interface components {
         OfferIntake: {
             /** Text */
             text: string;
+            /** Url */
+            url?: string | null;
         };
         /** OfferScore */
         OfferScore: {
@@ -4353,7 +4404,9 @@ export interface operations {
     };
     delete_offer: {
         parameters: {
-            query?: never;
+            query?: {
+                applications?: number[] | null;
+            };
             header?: never;
             path: {
                 offer_id: number;
@@ -4376,7 +4429,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description An application follows the offer */
+            /** @description An application the user did not confirm */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4483,6 +4536,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScoredOffer"];
+                };
+            };
+            /** @description No such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_offer_applications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferFollower"][];
                 };
             };
             /** @description No such offer */

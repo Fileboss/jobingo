@@ -1701,7 +1701,7 @@
           "offers"
         ],
         "summary": "Delete Offer",
-        "description": "Erased with its scores. An offer an application follows is refused.",
+        "description": "Erased with its scores, and with the applications named in `applications`: the ones\nthe user saw. An offer another application follows is refused.",
         "operationId": "delete_offer",
         "parameters": [
           {
@@ -1711,6 +1711,25 @@
             "schema": {
               "type": "integer",
               "title": "Offer Id"
+            }
+          },
+          {
+            "name": "applications",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Applications"
             }
           }
         ],
@@ -1722,7 +1741,7 @@
             "description": "No such offer"
           },
           "409": {
-            "description": "An application follows the offer",
+            "description": "An application the user did not confirm",
             "content": {
               "application/json": {
                 "schema": {
@@ -1856,6 +1875,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScoredOffer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such offer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/offers/{offer_id}/applications": {
+      "get": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "List Offer Applications",
+        "description": "The applications that would go with the offer, for the user to confirm.",
+        "operationId": "list_offer_applications",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferFollower"
+                  },
+                  "title": "Response List Offer Applications"
                 }
               }
             }
@@ -4203,6 +4272,17 @@
               }
             ],
             "title": "Salary Max"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "type": "object",
@@ -4220,7 +4300,8 @@
           "fit_score",
           "salary_score",
           "salary_min",
-          "salary_max"
+          "salary_max",
+          "url"
         ],
         "title": "ApplicationSummary"
       },
@@ -4337,6 +4418,17 @@
             ],
             "title": "Salary Max"
           },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
           "contact": {
             "$ref": "#/components/schemas/Contact"
           },
@@ -4375,6 +4467,7 @@
           "salary_score",
           "salary_min",
           "salary_max",
+          "url",
           "contact",
           "company_notes",
           "events",
@@ -6628,6 +6721,11 @@
             "type": "integer",
             "title": "Llm Call Id"
           },
+          "url_ignored": {
+            "type": "boolean",
+            "title": "Url Ignored",
+            "default": false
+          },
           "unscored_ids": {
             "items": {
               "type": "integer"
@@ -7665,6 +7763,49 @@
         ],
         "title": "OfferFileText"
       },
+      "OfferFollower": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "adapted_cvs": {
+            "type": "integer",
+            "title": "Adapted Cvs"
+          },
+          "letters": {
+            "type": "integer",
+            "title": "Letters"
+          },
+          "waiting_sends": {
+            "type": "integer",
+            "title": "Waiting Sends"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company_name",
+          "status",
+          "adapted_cvs",
+          "letters",
+          "waiting_sends"
+        ],
+        "title": "OfferFollower",
+        "description": "An application that goes with its offer when the user deletes the offer."
+      },
       "OfferInput": {
         "properties": {
           "title": {
@@ -7701,6 +7842,18 @@
             "maxLength": 50000,
             "minLength": 1,
             "title": "Text"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "type": "object",

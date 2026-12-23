@@ -10,11 +10,16 @@ from jobingo.services.scoring import score_many
 
 
 def intake_and_score(
-    conn: Conn, client: LLMClient, budget: Budget, user_id: int, text: str
+    conn: Conn,
+    client: LLMClient,
+    budget: Budget,
+    user_id: int,
+    text: str,
+    url: str | None = None,
 ) -> IntakeResult:
     """The offers are stored whatever happens to their scoring: a failed scoring is said
     in the result and can be retried from the offer."""
-    result = intake(conn, client, budget, user_id, text)
+    result = intake(conn, client, budget, user_id, text, url=url)
     run = score_many(conn, client, budget, user_id, [offer.id for offer in result.offers])
     refreshed = [get_offer(conn, user_id, offer.id) for offer in result.offers]
     return result.model_copy(

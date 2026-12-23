@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 # The vocabulary the objectives' filters are written in. Free text such as « CDD de
 # 12 mois » would make a filter on a known value fail for the wrong reason.
@@ -60,8 +60,19 @@ class Offer(BaseModel):
 MAX_INTAKE_CHARS = 50_000
 
 
+_Url = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
+def _checked_url(url: str | None) -> str | None:
+    if url and web_url(url) is None:
+        raise ValueError("l'adresse de l'annonce doit commencer par http:// ou https://")
+    return url or None
+
+
 class OfferIntake(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_INTAKE_CHARS)
+    # Where the user found the offer: a pasted text rarely holds its own address.
+    url: Annotated[_Url | None, AfterValidator(_checked_url)] = None
 
 
 _Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
@@ -80,7 +91,7 @@ class OfferEdit(BaseModel):
     remote: Remote = ""
     salary_min: _Salary | None = None
     salary_max: _Salary | None = None
-    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    url: Annotated[_Url | None, AfterValidator(_checked_url)] = None
     description_md: str = Field(default="", max_length=50_000)
 
     @model_validator(mode="after")
@@ -88,8 +99,6 @@ class OfferEdit(BaseModel):
         if self.salary_min is not None and self.salary_max is not None:
             if self.salary_min > self.salary_max:
                 raise ValueError("le salaire minimum dépasse le maximum")
-        if self.url and web_url(self.url) is None:
-            raise ValueError("l'adresse de l'annonce doit commencer par http:// ou https://")
         return self
 
     def cleaned_locations(self) -> list[str]:
@@ -107,6 +116,8 @@ class IntakeResult(BaseModel):
     offers: list[Offer]
     merged_ids: list[int]
     llm_call_id: int
+    # The user gave one address and the text held several offers: it went to none.
+    url_ignored: bool = False
     # Offers stored but not scored, because a scoring call failed, and why.
     unscored_ids: list[int] = []
     scoring_error: str | None = None
