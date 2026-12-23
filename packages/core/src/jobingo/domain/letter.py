@@ -9,7 +9,7 @@ knowingly: the checks frame the model, not the person signing the letter.
 
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from jobingo.domain.style import StyleGuide, forbidden_hits
 from jobingo.domain.text_checks import (
@@ -103,9 +103,9 @@ def validate_slot(
 ) -> str | None:
     """Why a slot the model wrote must be refused, in French, or None.
 
-    `reference` is the user's own letter, read by the model for its tone only: it is
-    never a source, so a fact taken from it is refused like any other, and a passage
-    copied from it is refused too, since it was written for another offer."""
+    `reference` is the user's own letter blocks, read by the model for the tone only: they are
+    never a source here, so a fact taken from them is refused like any other, and a passage
+    copied from them is refused too, since the user can add the block itself."""
     text = text.strip()
     if not text:
         return None
@@ -121,7 +121,7 @@ def validate_slot(
         return f"tournure interdite : {hits[0]}"
     copied = copied_run(text, reference)
     if copied:
-        return f"passage repris de la lettre de référence : « {copied}… »"
+        return f"passage recopié de vos blocs : « {copied}… »"
     return None
 
 
@@ -189,14 +189,22 @@ def build_letter_draft(
     return LetterDraft(slots=slots, cited_ids=cited, warnings=warnings)
 
 
-def letter_problems(texts: dict[str, str], manifest: LetterManifest) -> list[str]:
-    """What keeps the letter from being downloaded: an empty slot, or one over its
-    limit. The user's own words are not checked for facts: they are theirs."""
-    problems: list[str] = []
-    for spec in manifest.slots:
-        text = texts.get(spec.name, "").strip()
-        if not text:
-            problems.append(f"« {spec.name} » est vide")
-        elif (words := count_words(text)) > spec.max_words:
-            problems.append(f"« {spec.name} » fait {words} mots, {spec.max_words} au plus")
-    return problems
+# What the three passages the model writes are called on screen.
+SLOT_TITLES = {"accroche": "Accroche", "adequation": "Adéquation", "motivation": "Motivation"}
+
+
+class LetterParagraph(BaseModel):
+    """One paragraph of a letter, as the user composed it. A passage the model wrote has its
+    slot's name as its id."""
+
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(max_length=80)
+    text: str = Field(max_length=8000)
+
+
+def letter_problems(paragraphs: list[LetterParagraph]) -> list[str]:
+    """What keeps the letter from being downloaded or sent. The words are the user's: they
+    are not checked for facts, and only the page limits their length."""
+    if not paragraphs:
+        return ["la lettre est vide"]
+    return [f"« {p.name or 'Paragraphe'} » est vide" for p in paragraphs if not p.text.strip()]

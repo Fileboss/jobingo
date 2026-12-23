@@ -199,7 +199,7 @@ test('a letter is written from the application, or says why not', async ({ page 
 			: route.fulfill({ json: [] })
 	);
 	await page.goto('/candidatures/5');
-	await page.getByRole('button', { name: 'Rédiger une lettre' }).click();
+	await page.getByRole('button', { name: 'Rédiger une lettre avec l’IA' }).click();
 	await expect(page.getByRole('alert')).toContainText('Votre CV est vide');
 });
 

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
+import { installBlocks } from '../lettres/blocks-api.fake.ts';
 import { installMe } from '../me-api.fake.ts';
 
 type Schemas = components['schemas'];
@@ -133,25 +134,12 @@ export class FakeCvApi {
 		};
 	}
 
-	/** The reference letter, and the texts the screen saved. */
-	letterExample: { text: string; updated_at: string | null } = { text: '', updated_at: null };
-	letterExampleSaves: string[] = [];
+	/** The letter blocks, in the user's order. */
+	blocks: Schemas['LetterBlock'][] = [];
 
 	async install(page: Page) {
 		await installMe(page);
-		await page.route('**/api/letter-example', async (route) => {
-			if (route.request().method() === 'GET') return route.fulfill({ json: this.letterExample });
-			const text: string = route.request().postDataJSON().text.trim();
-			this.letterExampleSaves.push(text);
-			if (text.includes('@')) {
-				return route.fulfill({
-					status: 422,
-					json: { message: 'Ligne 1 : une adresse e-mail. Collez seulement le corps de la lettre.' }
-				});
-			}
-			this.letterExample = { text, updated_at: text ? '2026-12-03T10:00:00Z' : null };
-			await route.fulfill({ json: this.letterExample });
-		});
+		await installBlocks(page, this.blocks);
 		await page.route('**/api/cv/fr/convert', async (route) => {
 			if (this.failing) return route.abort();
 			const { draft } = route.request().postDataJSON();

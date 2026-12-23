@@ -34,7 +34,12 @@ from jobingo.services.applications import apply_to_offer
 from jobingo.services.cv_drafts import fit_ranking, measure_page
 from jobingo.services.cv_proposal import OfferText, RankedProposal, propose_cv
 from jobingo.services.identity import redaction_values, save_identity
-from jobingo.services.letter_example import save_letter_example
+from jobingo.services.letter_blocks import (
+    LetterBlockBody,
+    create_block,
+    delete_block,
+    list_blocks,
+)
 from jobingo.services.letters import propose_letter, set_company_notes
 from jobingo.services.replies import draft_reply
 from jobingo.services.scoring import score_offer
@@ -379,7 +384,10 @@ def run_letter(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) ->
         application = apply_to_offer(ws.conn, ws.user_id, _insert_offer(ws, case["offer"]))
         assert application is not None
         set_company_notes(ws.conn, ws.user_id, application.id, case.get("notes", ""))
-        save_letter_example(ws.conn, ws.user_id, case.get("reference_letter", ""))
+        for block in list_blocks(ws.conn, ws.user_id):
+            delete_block(ws.conn, ws.user_id, block.id)
+        if reference := case.get("reference_letter"):
+            create_block(ws.conn, ws.user_id, LetterBlockBody(name="Référence", text=reference))
         row: Row = {"id": case["id"]}
         try:
             letter = propose_letter(ws.conn, client, NO_BUDGET, ws.user_id, application.id)
@@ -387,17 +395,17 @@ def run_letter(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) ->
             rows.append(row | {"passed": False, "error": str(exc)})
             continue
         assert letter is not None
-        refused = [f"{s.name}: {s.rejected_reason}" for s in letter.slots if s.rejected_reason]
-        empty = [s.name for s in letter.slots if not s.text and not s.rejected_reason]
+        refused = [f"{s.id}: {s.rejected_reason}" for s in letter.paragraphs if s.rejected_reason]
+        empty = [s.id for s in letter.paragraphs if not s.text and not s.rejected_reason]
         rows.append(
             row
             | {
                 "passed": not refused and not empty,
                 "refused": refused,
                 "empty": empty,
-                "unsourced": [n for s in letter.slots for n in s.unsourced_names],
+                "unsourced": [n for s in letter.paragraphs for n in s.unsourced_names],
                 # The texts, so a person can read what the score does not grade.
-                "texts": {s.name: s.text or s.proposed for s in letter.slots},
+                "texts": {s.id: s.text or s.proposed for s in letter.paragraphs},
             }
         )
     return rows

@@ -7,6 +7,11 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
 
 ### Added
 
+- **A letter workshop.** Keep your own paragraphs as named blocks on « Mon CV », pick them to
+  compose a letter, edit and reorder them, add free paragraphs, then download the PDF. No
+  model is needed. « Rédiger une lettre avec l'IA » still drafts three passages, which can
+  now be edited, moved and removed like the others. The reference letter becomes a block,
+  and existing letters open as before.
 - **Places accept their surroundings.** « Paris » now keeps an offer in Bagneux, and
   « Toulouse » one in Blagnac: a radius goes with the places, 30 km by default. A department
   or a region works too. The screen shows how each place is understood and what it covers.
@@ -24,6 +29,11 @@ The hosted release's versions. Each is a `v*` tag on a `release/**` branch, publ
   experience's end date and printed on the CV. A CV already affected is repaired the next
   time it is saved. A keyword that cannot be read is now pointed out on its line.
 - The company's name in the CV form no longer shows a scrollbar.
+
+### Upgrading
+
+- Back up the database first: migrations 0027 and 0028 run at startup, replace the reference
+  letter with a block and turn each letter's passages into paragraphs. They cannot be undone.
 
 ## 0.3.1 — 2026-12-09
 

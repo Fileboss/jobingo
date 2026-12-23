@@ -43,7 +43,8 @@ BODIES: dict[str, Any] = {
     "PUT /api/applications/{application_id}/contact": {"email": "b@example.org"},
     "PUT /api/applications/{application_id}/rating": {"rating": 1},
     "PUT /api/applications/{application_id}/company-notes": {"notes": "Notes de B."},
-    "PUT /api/letters/{letter_id}/texts": {"texts": {}},
+    "PUT /api/letters/{letter_id}/content": {"paragraphs": []},
+    "PUT /api/letter-blocks/{block_id}": {"name": "De B", "text": "Un texte de B."},
     "PUT /api/mail/messages/{message_id}/application": {"application_id": None},
     "PUT /api/mail/messages/{message_id}/hidden": {"hidden": True},
     "POST /api/mail/messages/{message_id}/reply-draft": {"intent": "remercier"},
@@ -60,7 +61,7 @@ SNAPSHOT = [
     "/api/actions",
     "/api/mail/messages",
     "/api/objectives",
-    "/api/letter-example",
+    "/api/letter-blocks",
 ]
 
 
@@ -95,6 +96,8 @@ def owner(client: TestClient, conn: Conn) -> dict[str, int]:
     fake.queue("draft_letter", GOOD)
     letter = client.post(f"/api/applications/{app_id}/letters")
     assert letter.status_code == 201, letter.text
+    block = client.post("/api/letter-blocks", json={"name": "Accroche", "text": "Bonjour."})
+    assert block.status_code == 201, block.text
 
     user = get_account(conn, TEST_USERNAME)
     assert user is not None
@@ -136,6 +139,7 @@ def owner(client: TestClient, conn: Conn) -> dict[str, int]:
         "event_id": event_id,
         "draft_id": draft.json()["id"],
         "letter_id": letter.json()["id"],
+        "block_id": block.json()["id"],
         "message_id": message["id"],
         "action_id": action.json()["id"],
         "document_id": document["id"],

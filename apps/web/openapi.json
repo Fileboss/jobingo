@@ -2669,6 +2669,52 @@
         }
       }
     },
+    "/api/applications/{application_id}/letters/empty": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Compose Letter",
+        "description": "An empty letter to compose by hand and from the user's blocks: no model call.",
+        "operationId": "compose_letter",
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such application"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/letters/{letter_id}": {
       "get": {
         "tags": [
@@ -2750,14 +2796,14 @@
         }
       }
     },
-    "/api/letters/{letter_id}/texts": {
+    "/api/letters/{letter_id}/content": {
       "put": {
         "tags": [
           "letters"
         ],
-        "summary": "Save Letter Texts",
-        "description": "The user's texts: theirs, so not checked for facts, only for the limits.",
-        "operationId": "save_letter_texts",
+        "summary": "Save Letter Content",
+        "description": "The letter's paragraphs, in order: the user's words, so not checked for facts.",
+        "operationId": "save_letter_content",
         "parameters": [
           {
             "name": "letter_id",
@@ -2774,7 +2820,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LetterTexts"
+                "$ref": "#/components/schemas/LetterContent"
               }
             }
           }
@@ -2874,39 +2920,94 @@
         }
       }
     },
-    "/api/letter-example": {
+    "/api/letter-blocks": {
       "get": {
         "tags": [
           "letters"
         ],
-        "summary": "Get Letter Example",
-        "description": "Never saved is an empty text.",
-        "operationId": "get_letter_example",
+        "summary": "List Letter Blocks",
+        "description": "In the user's order.",
+        "operationId": "list_letter_blocks",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LetterExample"
+                  "items": {
+                    "$ref": "#/components/schemas/LetterBlock"
+                  },
+                  "type": "array",
+                  "title": "Response List Letter Blocks"
                 }
               }
             }
           }
         }
       },
-      "put": {
+      "post": {
         "tags": [
           "letters"
         ],
-        "summary": "Save Letter Example",
-        "description": "The letter the model reads for its tone when it drafts a new one. An empty text\nremoves it; a text with contact details is refused, since the model reads it.",
-        "operationId": "save_letter_example",
+        "summary": "Create Letter Block",
+        "description": "A paragraph to reuse. The model may read it, so contact details are refused.",
+        "operationId": "create_letter_block",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LetterExampleBody"
+                "$ref": "#/components/schemas/LetterBlockBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterBlock"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A name already used, or contact details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letter-blocks/order": {
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Order Letter Blocks",
+        "operationId": "order_letter_blocks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockOrder"
               }
             }
           },
@@ -2918,17 +3019,123 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LetterExample"
+                  "items": {
+                    "$ref": "#/components/schemas/LetterBlock"
+                  },
+                  "type": "array",
+                  "title": "Response Order Letter Blocks"
                 }
               }
             }
           },
           "422": {
-            "description": "Contact details in the text",
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letter-blocks/{block_id}": {
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Update Letter Block",
+        "description": "Letters already made from the block do not change.",
+        "operationId": "update_letter_block",
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Block Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterBlockBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterBlock"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A name already used, or contact details",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such block"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Delete Letter Block",
+        "operationId": "delete_letter_block",
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Block Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such block"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4599,6 +4806,23 @@
         ],
         "title": "AttachmentRequest",
         "description": "A letter of the application, or the CV: adapted to its offer when there is a\ndraft for it, else the CV page as it stands."
+      },
+      "BlockOrder": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "BlockOrder"
       },
       "BudgetUse": {
         "properties": {
@@ -6838,34 +7062,93 @@
           "candidater"
         ]
       },
-      "LetterExample": {
+      "LetterBlock": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
           "text": {
             "type": "string",
             "title": "Text"
           },
           "updated_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "date-time",
             "title": "Updated At"
           }
         },
         "type": "object",
         "required": [
+          "id",
+          "name",
           "text",
           "updated_at"
         ],
-        "title": "LetterExample"
+        "title": "LetterBlock"
       },
-      "LetterExampleBody": {
+      "LetterBlockBody": {
         "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "LetterBlockBody"
+      },
+      "LetterContent": {
+        "properties": {
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/LetterParagraph"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Paragraphs"
+          },
+          "recipient": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Recipient",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "paragraphs"
+        ],
+        "title": "LetterContent"
+      },
+      "LetterParagraph": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name"
+          },
           "text": {
             "type": "string",
             "maxLength": 8000,
@@ -6874,9 +7157,12 @@
         },
         "type": "object",
         "required": [
+          "id",
+          "name",
           "text"
         ],
-        "title": "LetterExampleBody"
+        "title": "LetterParagraph",
+        "description": "One paragraph of a letter, as the user composed it. A passage the model wrote has its\nslot's name as its id."
       },
       "LetterSummary": {
         "properties": {
@@ -6919,28 +7205,6 @@
           "updated_at"
         ],
         "title": "LetterSummary"
-      },
-      "LetterTexts": {
-        "properties": {
-          "texts": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Texts"
-          },
-          "recipient": {
-            "type": "string",
-            "maxLength": 300,
-            "title": "Recipient",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "texts"
-        ],
-        "title": "LetterTexts"
       },
       "LetterView": {
         "properties": {
@@ -6985,12 +7249,27 @@
             "type": "string",
             "title": "Recipient"
           },
-          "slots": {
+          "offer_description": {
+            "type": "string",
+            "title": "Offer Description"
+          },
+          "offer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Url"
+          },
+          "paragraphs": {
             "items": {
-              "$ref": "#/components/schemas/SlotView"
+              "$ref": "#/components/schemas/ParagraphView"
             },
             "type": "array",
-            "title": "Slots"
+            "title": "Paragraphs"
           },
           "cited_ids": {
             "items": {
@@ -7028,7 +7307,9 @@
           "application_title",
           "company_name",
           "recipient",
-          "slots",
+          "offer_description",
+          "offer_url",
+          "paragraphs",
           "cited_ids",
           "warnings",
           "problems",
@@ -8209,6 +8490,56 @@
         ],
         "title": "PageItem"
       },
+      "ParagraphView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Text"
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "proposed": {
+            "type": "string",
+            "title": "Proposed"
+          },
+          "rejected_reason": {
+            "type": "string",
+            "title": "Rejected Reason"
+          },
+          "unsourced_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsourced Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "text",
+          "words",
+          "proposed",
+          "rejected_reason",
+          "unsourced_names"
+        ],
+        "title": "ParagraphView"
+      },
       "PhotoUpload": {
         "properties": {
           "data_base64": {
@@ -8697,52 +9028,6 @@
         ],
         "title": "SendEmailPayload",
         "description": "Everything that leaves, frozen at proposal. The sender's name is the identity's,\nput in by code: this payload never reaches the model. `message_id` is generated\nonce, so a retry sends the same Message-ID."
-      },
-      "SlotView": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "max_words": {
-            "type": "integer",
-            "title": "Max Words"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "words": {
-            "type": "integer",
-            "title": "Words"
-          },
-          "proposed": {
-            "type": "string",
-            "title": "Proposed"
-          },
-          "rejected_reason": {
-            "type": "string",
-            "title": "Rejected Reason"
-          },
-          "unsourced_names": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Unsourced Names"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "max_words",
-          "text",
-          "words",
-          "proposed",
-          "rejected_reason",
-          "unsourced_names"
-        ],
-        "title": "SlotView"
       },
       "StaleCount": {
         "properties": {

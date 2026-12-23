@@ -18,13 +18,8 @@
 
 <p>Madame, Monsieur,</p>
 
-{% for paragraph in slots.accroche %}<p>{{ paragraph }}</p>
+{% for paragraph in paragraphs %}<p>{{ paragraph }}</p>
 {% endfor %}
-{% for paragraph in slots.adequation %}<p>{{ paragraph }}</p>
-{% endfor %}
-{% for paragraph in slots.motivation %}<p>{{ paragraph }}</p>
-{% endfor %}
-
 <p>Dans l’attente de vous rencontrer, je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.</p>
 
 {% if identity.name %}<p class="signature">{{ identity.name }}</p>{% endif %}

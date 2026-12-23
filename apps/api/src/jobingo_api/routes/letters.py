@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from jobingo.services import letters
 from jobingo.services.applications import get_application
-from jobingo.services.letters import LetterSummary, LetterTexts, LetterView
+from jobingo.services.letters import LetterContent, LetterSummary, LetterView
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
 from jobingo_api.schemas import Refused
@@ -76,6 +76,19 @@ def propose_letter(
     return letter
 
 
+@router.post(
+    "/applications/{application_id}/letters/empty",
+    status_code=201,
+    responses={404: {"description": "No such application"}},
+)
+def compose_letter(application_id: int, user: CurrentUser, conn: DbConn) -> LetterView:
+    """An empty letter to compose by hand and from the user's blocks: no model call."""
+    letter = letters.compose_letter(conn, user.id, application_id)
+    if letter is None:
+        raise HTTPException(status_code=404, detail=_NO_APPLICATION)
+    return letter
+
+
 _LETTER_404: dict[int | str, dict[str, Any]] = {404: {"description": "No such letter"}}
 
 
@@ -94,12 +107,12 @@ def delete_letter(letter_id: int, user: CurrentUser, conn: DbConn) -> Response:
     return Response(status_code=204)
 
 
-@router.put("/letters/{letter_id}/texts", responses=_LETTER_404)
-def save_letter_texts(
-    letter_id: int, body: Annotated[LetterTexts, Body()], user: CurrentUser, conn: DbConn
+@router.put("/letters/{letter_id}/content", responses=_LETTER_404)
+def save_letter_content(
+    letter_id: int, body: Annotated[LetterContent, Body()], user: CurrentUser, conn: DbConn
 ) -> LetterView:
-    """The user's texts: theirs, so not checked for facts, only for the limits."""
-    letter = letters.save_texts(conn, user.id, letter_id, body)
+    """The letter's paragraphs, in order: the user's words, so not checked for facts."""
+    letter = letters.save_content(conn, user.id, letter_id, body)
     if letter is None:
         raise HTTPException(status_code=404, detail=_NO_LETTER)
     return letter

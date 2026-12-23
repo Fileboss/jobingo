@@ -66,7 +66,7 @@ The diff screen shows the whole CV with what the model kept, rewrote, had refuse
 
 ### Cover letters with checked sources
 
-A letter's frame (date, subject, closing, signature) belongs to the template. The model writes three passages, each allowed to draw its facts only from declared sources: your achievements, the offer, your notes on the company. A reference letter of your own, entered on « Mon CV », gives the tone and form only. A passage with a figure from nowhere, over its word limit or with a forbidden phrase comes back empty, with the proposal and the reason beside it: you write it, or adopt it knowingly.
+A letter's frame (date, subject, closing, signature) belongs to the template. Between the two, you compose it in a workshop: paragraphs picked from your own library of named blocks, or written on the spot, then edited and reordered, with no model needed. The model can also draft a letter for you. It then writes three passages, each allowed to draw its facts only from declared sources: your achievements, the offer, your notes on the company. Your blocks give it the tone and form only. A passage with a figure from nowhere, over its word limit or with a forbidden phrase comes back empty, with the proposal and the reason beside it: you write it, or adopt it knowingly.
 
 ![A cover letter: three passages next to the real PDF](images/letter.png)
 

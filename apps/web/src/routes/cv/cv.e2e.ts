@@ -198,29 +198,30 @@ test('every ruled field keeps its text on the rules, a kept block in monospace t
 	expect(new Set(heights)).toEqual(new Set(['32px']));
 });
 
-test('a reference letter is kept for the tone, and refused with contact details', async ({
-	page
-}) => {
+test('letter blocks are named, edited, ordered and deleted beside the CV', async ({ page }) => {
 	const api = await open(page);
-	const letter = page.getByRole('textbox', { name: 'Texte de la lettre de référence' });
-	const keep = page.getByRole('button', { name: 'Enregistrer la lettre' });
-	await expect(page.getByText('Aucune lettre de référence.')).toBeVisible();
-	await expect(keep).toBeDisabled();
+	const forms = page.locator('#blocs-lettre form');
+	const add = async (name: string, text: string) => {
+		await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
+		await forms.last().getByLabel('Nom du bloc').fill(name);
+		await forms.last().getByLabel('Texte du bloc').fill(text);
+		await forms.last().getByRole('button', { name: 'Enregistrer' }).click();
+	};
+	await add('Accroche', 'Écrivez-moi : alex@example.org');
+	await expect(page.getByRole('alert')).toContainText('une adresse e-mail');
+	await forms.last().getByLabel('Texte du bloc').fill('J’aime les tournages de nuit.');
+	await forms.last().getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page.getByRole('button', { name: 'Ajouter un bloc' })).toBeVisible();
+	await add('Fin', 'Je serais heureux d’en parler.');
+	await expect.poll(() => api.blocks.map((b) => b.name)).toEqual(['Accroche', 'Fin']);
 
-	await letter.fill('alex@example.org\n\nMadame, Monsieur, votre équipe me parle.');
-	await keep.click();
-	await expect(page.getByRole('alert')).toContainText('Ligne 1 : une adresse e-mail');
-	await expect(letter).toHaveValue(/votre équipe me parle/);
-
-	await letter.fill('Madame, Monsieur, votre équipe me parle.');
-	await keep.click();
-	await expect(page.getByText(/^Enregistrée le/)).toBeVisible();
-
-	await letter.fill('');
-	await page.getByRole('button', { name: 'Retirer la lettre' }).click();
-	await expect(page.getByText('Lettre retirée')).toBeVisible();
-	expect(api.letterExampleSaves.at(-1)).toBe('');
-	// The CV's own save is untouched by the letter's.
+	await page.getByRole('button', { name: 'Monter : Fin' }).click();
+	await expect.poll(() => api.blocks.map((b) => b.name)).toEqual(['Fin', 'Accroche']);
+	await page.getByRole('button', { name: 'Supprimer : Accroche' }).click();
+	await page.getByRole('button', { name: 'Oui' }).click();
+	await expect(forms).toHaveCount(1);
+	expect(api.blocks.map((b) => b.name)).toEqual(['Fin']);
+	// The CV's own save is untouched by the blocks'.
 	await expect(save(page)).toBeDisabled();
 });
 

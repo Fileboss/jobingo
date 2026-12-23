@@ -799,6 +799,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application_id}/letters/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compose Letter
+         * @description An empty letter to compose by hand and from the user's blocks: no model call.
+         */
+        post: operations["compose_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}": {
         parameters: {
             query?: never;
@@ -817,7 +837,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/letters/{letter_id}/texts": {
+    "/api/letters/{letter_id}/content": {
         parameters: {
             query?: never;
             header?: never;
@@ -826,10 +846,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Save Letter Texts
-         * @description The user's texts: theirs, so not checked for facts, only for the limits.
+         * Save Letter Content
+         * @description The letter's paragraphs, in order: the user's words, so not checked for facts.
          */
-        put: operations["save_letter_texts"];
+        put: operations["save_letter_content"];
         post?: never;
         delete?: never;
         options?: never;
@@ -854,7 +874,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/letter-example": {
+    "/api/letter-blocks": {
         parameters: {
             query?: never;
             header?: never;
@@ -862,18 +882,55 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Letter Example
-         * @description Never saved is an empty text.
+         * List Letter Blocks
+         * @description In the user's order.
          */
-        get: operations["get_letter_example"];
+        get: operations["list_letter_blocks"];
+        put?: never;
         /**
-         * Save Letter Example
-         * @description The letter the model reads for its tone when it drafts a new one. An empty text
-         *     removes it; a text with contact details is refused, since the model reads it.
+         * Create Letter Block
+         * @description A paragraph to reuse. The model may read it, so contact details are refused.
          */
-        put: operations["save_letter_example"];
+        post: operations["create_letter_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letter-blocks/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Order Letter Blocks */
+        put: operations["order_letter_blocks"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letter-blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Letter Block
+         * @description Letters already made from the block do not change.
+         */
+        put: operations["update_letter_block"];
+        post?: never;
+        /** Delete Letter Block */
+        delete: operations["delete_letter_block"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1436,6 +1493,11 @@ export interface components {
             kind: components["schemas"]["DocumentKind"];
             /** Letter Id */
             letter_id?: number | null;
+        };
+        /** BlockOrder */
+        BlockOrder: {
+            /** Ids */
+            ids: number[];
         };
         /** BudgetUse */
         BudgetUse: {
@@ -2309,15 +2371,47 @@ export interface components {
         };
         /** @enum {string} */
         Intent: "decliner" | "accepter_entretien" | "demander_precisions" | "relancer" | "remercier" | "candidater";
-        /** LetterExample */
-        LetterExample: {
+        /** LetterBlock */
+        LetterBlock: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
             /** Text */
             text: string;
-            /** Updated At */
-            updated_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
-        /** LetterExampleBody */
-        LetterExampleBody: {
+        /** LetterBlockBody */
+        LetterBlockBody: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /** LetterContent */
+        LetterContent: {
+            /** Paragraphs */
+            paragraphs: components["schemas"]["LetterParagraph"][];
+            /**
+             * Recipient
+             * @default
+             */
+            recipient: string;
+        };
+        /**
+         * LetterParagraph
+         * @description One paragraph of a letter, as the user composed it. A passage the model wrote has its
+         *     slot's name as its id.
+         */
+        LetterParagraph: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
             /** Text */
             text: string;
         };
@@ -2339,18 +2433,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-        };
-        /** LetterTexts */
-        LetterTexts: {
-            /** Texts */
-            texts: {
-                [key: string]: string;
-            };
-            /**
-             * Recipient
-             * @default
-             */
-            recipient: string;
         };
         /** LetterView */
         LetterView: {
@@ -2376,8 +2458,12 @@ export interface components {
             company_name: string;
             /** Recipient */
             recipient: string;
-            /** Slots */
-            slots: components["schemas"]["SlotView"][];
+            /** Offer Description */
+            offer_description: string;
+            /** Offer Url */
+            offer_url: string | null;
+            /** Paragraphs */
+            paragraphs: components["schemas"]["ParagraphView"][];
             /** Cited Ids */
             cited_ids: string[];
             /** Warnings */
@@ -2776,6 +2862,23 @@ export interface components {
             /** Selected */
             selected: boolean;
         };
+        /** ParagraphView */
+        ParagraphView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Words */
+            words: number;
+            /** Proposed */
+            proposed: string;
+            /** Rejected Reason */
+            rejected_reason: string;
+            /** Unsourced Names */
+            unsourced_names: string[];
+        };
         /** PhotoUpload */
         PhotoUpload: {
             /** Data Base64 */
@@ -2951,23 +3054,6 @@ export interface components {
             attachments: components["schemas"]["Attachment"][];
             /** Message Id */
             message_id: string;
-        };
-        /** SlotView */
-        SlotView: {
-            /** Name */
-            name: string;
-            /** Max Words */
-            max_words: number;
-            /** Text */
-            text: string;
-            /** Words */
-            words: number;
-            /** Proposed */
-            proposed: string;
-            /** Rejected Reason */
-            rejected_reason: string;
-            /** Unsourced Names */
-            unsourced_names: string[];
         };
         /** StaleCount */
         StaleCount: {
@@ -5203,6 +5289,44 @@ export interface operations {
             };
         };
     };
+    compose_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterView"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_letter: {
         parameters: {
             query?: never;
@@ -5277,7 +5401,7 @@ export interface operations {
             };
         };
     };
-    save_letter_texts: {
+    save_letter_content: {
         parameters: {
             query?: never;
             header?: never;
@@ -5288,7 +5412,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LetterTexts"];
+                "application/json": components["schemas"]["LetterContent"];
             };
         };
         responses: {
@@ -5368,7 +5492,7 @@ export interface operations {
             };
         };
     };
-    get_letter_example: {
+    list_letter_blocks: {
         parameters: {
             query?: never;
             header?: never;
@@ -5383,12 +5507,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LetterExample"];
+                    "application/json": components["schemas"]["LetterBlock"][];
                 };
             };
         };
     };
-    save_letter_example: {
+    create_letter_block: {
         parameters: {
             query?: never;
             header?: never;
@@ -5397,7 +5521,49 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LetterExampleBody"];
+                "application/json": components["schemas"]["LetterBlockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterBlock"];
+                };
+            };
+            /** @description A name already used, or contact details */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_letter_blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockOrder"];
             };
         };
         responses: {
@@ -5407,16 +5573,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LetterExample"];
+                    "application/json": components["schemas"]["LetterBlock"][];
                 };
             };
-            /** @description Contact details in the text */
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_letter_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterBlockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterBlock"];
+                };
+            };
+            /** @description No such block */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A name already used, or contact details */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_letter_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such block */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

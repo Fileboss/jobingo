@@ -235,6 +235,19 @@
 		}
 	}
 
+	async function composeLetter() {
+		letterFailure = null;
+		try {
+			const { data } = await api.POST('/api/applications/{application_id}/letters/empty', {
+				params: { path: { application_id: id } }
+			});
+			if (!data) throw new Error('no letter');
+			await goto(resolve('/lettres/[id]', { id: String(data.id) }));
+		} catch {
+			letterFailure = 'La lettre n’a pas pu être créée. Réessayez.';
+		}
+	}
+
 	async function remove() {
 		await api.DELETE('/api/applications/{application_id}', {
 			params: { path: { application_id: id } }
@@ -519,9 +532,12 @@
 					{:else}
 						<p class="mb-2 text-sm">Aucune lettre pour l’instant.</p>
 					{/if}
-					<Button onclick={writeLetter} disabled={writing}>
-						{letters.length ? 'Rédiger une autre lettre' : 'Rédiger une lettre'}
-					</Button>
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+						<Button onclick={composeLetter} disabled={writing}>Composer une lettre</Button>
+						<Button variant="quiet" onclick={writeLetter} disabled={writing}>
+							Rédiger une lettre avec l’IA
+						</Button>
+					</div>
 					{#if writing}
 						<p role="status" class="mt-2 text-sm">
 							Le modèle rédige les trois passages, une dizaine de secondes…
@@ -533,8 +549,8 @@
 						</p>
 					{/if}
 					<p class="mt-3 text-sm">
-						Appuyée sur le CV adapté à l’offre s’il existe, sinon sur tout votre CV, et sur vos
-						notes ci-dessous.
+						Composez-la avec vos blocs, ou partez de trois passages rédigés par l’IA, appuyés sur le
+						CV adapté s’il existe, sinon sur tout votre CV, et sur vos notes ci-dessous.
 					</p>
 				</BristolCard>
 

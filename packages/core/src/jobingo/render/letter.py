@@ -55,7 +55,7 @@ _UNIT_SPACE = re.compile(r"(?<=\d) (?=%|€|k€)")
 
 
 def paragraphs(text: str) -> list[str]:
-    """A slot's text as paragraphs, split on blank lines."""
+    """A text as the letter's paragraphs, split on blank lines."""
     return [
         _UNIT_SPACE.sub("\u00a0", " ".join(block.split()))
         for block in text.split("\n\n")
@@ -64,7 +64,7 @@ def paragraphs(text: str) -> list[str]:
 
 
 def render_letter(
-    texts: dict[str, str],
+    texts: list[str],
     identity: Identity,
     *,
     offer_title: str,
@@ -83,7 +83,7 @@ def render_letter(
         date=f"Le {french_date(day)}",
         recipient=recipient,
         offer_title=offer_title,
-        slots={spec.name: paragraphs(texts.get(spec.name, "")) for spec in manifest.slots},
+        paragraphs=[paragraph for text in texts for paragraph in paragraphs(text)],
     )
     css = (letter_dir / "style.css").read_text(encoding="utf-8")
     rendered = render_pdf(html, css, letter_dir)

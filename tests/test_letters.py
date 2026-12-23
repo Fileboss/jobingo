@@ -20,7 +20,7 @@ from jobingo.llm.tasks.draft_letter import (
     LetterSlotInput,
 )
 from jobingo.llm.tasks.extract_offer import ExtractOfferOutput
-from jobingo.render.letter import LETTER_DIR, french_date, load_letter_manifest
+from jobingo.render.letter import french_date
 from jobingo.render.pdf import engine_available
 from jobingo.render.verify import compact, extract_pdf_text
 
@@ -57,13 +57,6 @@ def test_a_slot_keeps_to_its_sources_and_limits(text: str, reason: str | None):
 def test_a_slot_without_declared_sources_may_use_all():
     open_slot = SlotSpec(name="accroche", max_words=60)
     assert validate_slot("Vos 300 collectivités.", open_slot, SOURCES, StyleGuide()) is None
-
-
-def test_the_shipped_template_uses_exactly_its_declared_slots():
-    """A declared slot missing from the body would drop text the user reviewed."""
-    body = (LETTER_DIR / "template.html").read_text(encoding="utf-8")
-    used = set(__import__("re").findall(r"slots\.([a-z_]+)", body))
-    assert used == {spec.name for spec in load_letter_manifest().slots}
 
 
 def test_dates_are_written_in_french_and_a_figure_keeps_its_unit():
@@ -145,7 +138,7 @@ def test_a_letter_keeps_accepted_slots_and_empties_refused_ones(
     client: TestClient, application: int
 ):
     letter = _propose(client, application)
-    slots = {slot["name"]: slot for slot in letter["slots"]}
+    slots = {p["id"]: p for p in letter["paragraphs"]}
 
     assert slots["accroche"]["text"].startswith("Votre poste")
     assert slots["adequation"]["text"].startswith("J'ai migré 120")
@@ -156,7 +149,7 @@ def test_a_letter_keeps_accepted_slots_and_empties_refused_ones(
     assert slots["adequation"]["unsourced_names"] == ["Stratus"]  # not in the CV
     assert letter["cited_ids"] == ["nordlys-01"]
     assert letter["warnings"] == ["réalisation citée inconnue, ignorée : « inconnu »"]
-    assert letter["problems"] == ["« motivation » est vide"]
+    assert letter["problems"] == ["« Motivation » est vide"]
     assert letter["recipient"] == "Plume Énergie"
     _, prompt = _fake(client).prompts[-1]
     assert prompt.system is not None and "Produit utilisé par 300 collectivités." in prompt.system
@@ -164,23 +157,41 @@ def test_a_letter_keeps_accepted_slots_and_empties_refused_ones(
     assert listed["id"] == letter["id"]
 
 
-def test_the_user_writes_what_was_refused(client: TestClient, application: int):
+def _save(client: TestClient, letter: Any, paragraphs: list[dict[str, str]]) -> Any:
+    body = {"paragraphs": paragraphs, "recipient": "Camille Roux"}
+    return client.put(f"/api/letters/{letter['id']}/content", json=body)
+
+
+def test_the_user_writes_what_was_refused_and_reorders(client: TestClient, application: int):
     letter = _propose(client, application)
-    texts = {slot["name"]: slot["text"] for slot in letter["slots"]}
-    texts["motivation"] = "Votre plateforme sert 400 collectivités, je l'ai vérifié."
-    texts["inconnu"] = "ignoré"
+    kept = [{key: p[key] for key in ("id", "name", "text")} for p in letter["paragraphs"]]
+    kept[2]["text"] = "Votre plateforme sert 400 collectivités, je l'ai vérifié."
 
-    saved = client.put(
-        f"/api/letters/{letter['id']}/texts", json={"texts": texts, "recipient": "Camille Roux"}
-    ).json()
+    saved = _save(client, letter, [kept[2], kept[0]]).json()
 
-    assert saved["problems"] == []
-    assert saved["recipient"] == "Camille Roux"
-    motivation = next(slot for slot in saved["slots"] if slot["name"] == "motivation")
-    assert motivation["rejected_reason"]  # the trail stays
-    too_long = {**texts, "accroche": " ".join(["mot"] * 61)}
-    blocked = client.put(f"/api/letters/{letter['id']}/texts", json={"texts": too_long}).json()
-    assert blocked["problems"] == ["« accroche » fait 61 mots, 60 au plus"]
+    assert (saved["problems"], saved["recipient"]) == ([], "Camille Roux")
+    assert [p["id"] for p in saved["paragraphs"]] == ["motivation", "accroche"]
+    assert saved["paragraphs"][0]["rejected_reason"]  # the trail stays
+    assert _save(client, letter, [kept[0], kept[0]]).status_code == 422
+
+
+@needs_engine
+def test_a_letter_is_composed_with_no_model_at_all(client: TestClient, application: int):
+    client.app.state.llm_client = None  # type: ignore[attr-defined]
+    response = client.post(f"/api/applications/{application}/letters/empty")
+    assert response.status_code == 201, response.text
+    letter = response.json()
+    assert (letter["paragraphs"], letter["llm_call_id"]) == ([], None)
+    assert letter["problems"] == ["la lettre est vide"]
+    assert (letter["recipient"], letter["offer_description"]) == ("Plume Énergie", "Plateforme.")
+
+    block = {"id": "b-1", "name": "Accroche film", "text": "J'aime les tournages de nuit."}
+    free = {"id": "b-2", "name": "Paragraphe libre", "text": "Et les fins de montage."}
+    assert _save(client, letter, [free, block]).json()["problems"] == []
+
+    text = compact(extract_pdf_text(client.get(f"/api/letters/{letter['id']}/pdf").content))
+    assert text.index(compact(free["text"])) < text.index(compact(block["text"]))
+    assert client.post("/api/applications/999/letters/empty").status_code == 404
 
 
 @needs_engine
@@ -229,7 +240,7 @@ def test_a_letter_is_deleted_for_good(client: TestClient, application: int):
     assert client.delete(f"/api/letters/{letter['id']}").status_code == 404
 
 
-# --- the reference letter ---------------------------------------------------------------
+# --- the user's blocks ---------------------------------------------------------------
 
 REFERENCE = (
     "Madame, Monsieur,\n\n"
@@ -239,12 +250,12 @@ REFERENCE = (
 )
 
 
-def test_a_passage_copied_from_the_reference_letter_is_refused():
+def test_a_passage_the_model_copies_from_a_block_is_refused():
     open_slot = SlotSpec(name="accroche", max_words=60)
     copied = "Votre équipe construit des outils sobres, et c'est ce que je recherche."
     reason = validate_slot(copied, open_slot, SOURCES, StyleGuide(), reference=REFERENCE)
     assert reason is not None
-    assert reason.startswith("passage repris de la lettre de référence")
+    assert reason.startswith("passage recopié de vos blocs")
     inspired = "Votre plateforme de données est sobre, et c'est ce qui m'attire chez vous."
     assert validate_slot(inspired, open_slot, SOURCES, StyleGuide(), reference=REFERENCE) is None
 
@@ -276,7 +287,7 @@ def test_without_a_reference_letter_the_prompt_is_v4_word_for_word():
     assert "<lettre_de_reference>\nMa lettre.\n</lettre_de_reference>" in with_reference.system
 
 
-def test_the_reference_letter_sets_the_tone_and_is_never_a_source(
+def test_the_blocks_set_the_tone_of_a_draft_and_are_never_its_source(
     client: TestClient, application: int
 ):
     client.put(
@@ -290,10 +301,7 @@ def test_the_reference_letter_sets_the_tone_and_is_never_a_source(
             "github": "",
         },
     )
-    assert client.get("/api/letter-example").json() == {"text": "", "updated_at": None}
-    saved = client.put("/api/letter-example", json={"text": f"  {REFERENCE}  "})
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["text"] == REFERENCE
+    block = client.post("/api/letter-blocks", json={"name": "Modèle", "text": REFERENCE}).json()
 
     answer = _Wire(
         slots=[
@@ -308,22 +316,48 @@ def test_the_reference_letter_sets_the_tone_and_is_never_a_source(
     _, prompt = _fake(client).prompts[-1]
     assert prompt.system is not None and "<lettre_de_reference>" in prompt.system
     assert "Alex Moreau" not in prompt.system  # redacted like every other field
-    slots = {slot["name"]: slot for slot in letter["slots"]}
+    slots = {p["id"]: p for p in letter["paragraphs"]}
     assert slots["accroche"]["text"]
     assert slots["adequation"]["rejected_reason"] == "chiffre absent des sources : 14"
 
-    # Emptied, it is gone, and the next prompt has no reference block.
-    assert client.put("/api/letter-example", json={"text": " "}).json()["text"] == ""
+    # Without a block, the next prompt has no reference block.
+    assert client.delete(f"/api/letter-blocks/{block['id']}").status_code == 204
     _propose(client, application)
     _, prompt = _fake(client).prompts[-1]
     assert prompt.system is not None and "<lettre_de_reference>" not in prompt.system
 
 
+def test_blocks_are_named_edited_ordered_and_deleted(client: TestClient):
+    def create(name: str, text: str = "Un paragraphe.") -> Any:
+        return client.post("/api/letter-blocks", json={"name": name, "text": text})
+
+    def names() -> list[str]:
+        return [block["name"] for block in client.get("/api/letter-blocks").json()]
+
+    first, second, third = (create(name).json()["id"] for name in ("Accroche", "Budget", "Fin"))
+    assert names() == ["Accroche", "Budget", "Fin"]
+    taken = create("accroche")
+    assert taken.status_code == 409 and "déjà" in taken.json()["message"]
+    assert create(" ").status_code == 422
+
+    edit = {"name": "Accroche film", "text": "J'aime les tournages."}
+    assert client.put(f"/api/letter-blocks/{first}", json=edit).json()["text"] == edit["text"]
+    assert client.put(f"/api/letter-blocks/{second}", json=edit).status_code == 409
+    # An id left out keeps its place after the others.
+    client.put("/api/letter-blocks/order", json={"ids": [third, first]})
+    assert names() == ["Fin", "Accroche film", "Budget"]
+    assert client.delete(f"/api/letter-blocks/{first}").status_code == 204
+    assert client.delete(f"/api/letter-blocks/{first}").status_code == 404
+    assert names() == ["Fin", "Budget"]
+
+
 @pytest.mark.parametrize(
-    "header", ["alex@example.org", "06 12 34 56 78", "linkedin.com/in/alex-moreau"]
+    "contact", ["alex@example.org", "06 12 34 56 78", "linkedin.com/in/alex-moreau"]
 )
-def test_a_reference_letter_with_contact_details_is_refused(client: TestClient, header: str):
-    response = client.put("/api/letter-example", json={"text": f"{header}\n\n{REFERENCE}"})
-    assert response.status_code == 422
-    assert response.json()["message"].startswith("Ligne 1 :")
-    assert client.get("/api/letter-example").json()["text"] == ""
+def test_a_block_with_contact_details_is_refused(client: TestClient, contact: str):
+    response = client.post(
+        "/api/letter-blocks", json={"name": "Fin", "text": f"Écrivez-moi : {contact}"}
+    )
+    assert response.status_code == 409
+    assert contact.split("/")[0] in response.json()["message"]
+    assert client.get("/api/letter-blocks").json() == []

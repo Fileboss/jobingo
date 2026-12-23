@@ -230,6 +230,20 @@ const plumeView: Schemas['ApplicationView'] = {
 
 const draft = readJson('draft.json') as Schemas['DraftView'];
 const letter = readJson('letter.json') as Schemas['LetterView'];
+const blocks: Schemas['LetterBlock'][] = [
+	[
+		'Accroche énergie',
+		'Depuis quatre ans, je fiabilise des pipelines qui suivent des parcs solaires.'
+	],
+	['Migration Airflow', 'J’ai migré 90 traitements nocturnes vers des DAG documentés et testés.'],
+	['Travail d’équipe', 'J’aime tenir le lien entre les analystes, l’exploitation et le produit.'],
+	['Fin classique', 'Je serais heureux d’en parler avec vous lors d’un entretien.']
+].map(([name, text], index) => ({
+	id: index + 1,
+	name,
+	text,
+	updated_at: '2026-12-23T10:00:00Z'
+}));
 
 const message = (
 	id: number,
@@ -356,7 +370,7 @@ function answer(method: string, path: string): unknown {
 			(): Schemas['Me'] => ({ id: 1, username: 'alex', mail_enabled: true, observability: true })
 		],
 		[/^\/api\/cv\/fr(\/convert)?$/, () => cvDocument()],
-		[/^\/api\/letter-example$/, () => ({ text: '', updated_at: null })],
+		[/^\/api\/letter-blocks$/, () => blocks],
 		[/^\/api\/offers$/, () => offers],
 		[/^\/api\/offers\/stale$/, () => ({ count: 0 })],
 		[/^\/api\/applications$/, () => applications],
@@ -492,6 +506,7 @@ test('adapted-cv', async ({ page }) => {
 
 test('letter', async ({ page }) => {
 	await open(page, '/lettres/3');
+	await page.getByRole('button', { name: 'Aperçu du PDF' }).click();
 	await expect(page.locator('iframe')).toBeVisible();
 	await shoot(page, 'letter');
 });

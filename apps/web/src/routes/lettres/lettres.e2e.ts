@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
+import { block, installBlocks } from './blocks-api.fake.ts';
 
 type LetterView = components['schemas']['LetterView'];
 
@@ -10,103 +11,149 @@ const pdf = `%PDF-1.4
 trailer<</Root 1 0 R>>
 %%EOF`;
 
-const slot = (
+type ParagraphView = LetterView['paragraphs'][number];
+
+const passage = (
+	id: string,
 	name: string,
-	max: number,
 	text: string,
-	extra: Partial<LetterView['slots'][number]> = {}
-) => ({
+	extra: Partial<ParagraphView> = {}
+): ParagraphView => ({
+	id,
 	name,
-	max_words: max,
 	text,
-	words: text.split(/\s+/).filter(Boolean).length,
+	words: 0,
 	proposed: text,
 	rejected_reason: '',
 	unsourced_names: [],
 	...extra
 });
 
-function letter(): LetterView {
-	return {
+const drafted = [
+	passage('accroche', 'Accroche', 'Votre poste de data engineer m’intéresse.'),
+	passage('adequation', 'Adéquation', 'J’ai migré 120 tâches vers Airflow, comme chez Stratus.', {
+		unsourced_names: ['Stratus']
+	}),
+	passage('motivation', 'Motivation', '', {
+		proposed: 'Votre plateforme sert 400 collectivités.',
+		rejected_reason: 'chiffre absent des sources : 400'
+	})
+];
+
+async function open(page: Page, paragraphs: ParagraphView[]) {
+	let current: LetterView = {
 		id: 3,
 		application_id: 5,
-		llm_call_id: 30,
+		llm_call_id: paragraphs.length ? 30 : null,
 		created_at: '2026-11-07T09:00:00Z',
 		updated_at: '2026-11-07T09:00:00Z',
 		application_title: 'Data engineer',
 		company_name: 'Plume Énergie',
 		recipient: 'Plume Énergie',
-		slots: [
-			slot('accroche', 60, 'Votre poste de data engineer m’intéresse.'),
-			slot('adequation', 140, 'J’ai migré 120 tâches vers Airflow, comme chez Stratus.', {
-				unsourced_names: ['Stratus']
-			}),
-			slot('motivation', 100, '', {
-				proposed: 'Votre plateforme sert 400 collectivités.',
-				rejected_reason: 'chiffre absent des sources : 400'
-			})
-		],
+		offer_description: 'Vous fiabilisez notre plateforme.',
+		offer_url: null,
+		paragraphs,
 		cited_ids: [],
 		warnings: [],
-		problems: ['« motivation » est vide'],
+		problems: [],
 		max_pages: 1
 	};
-}
-
-async function open(page: Page) {
-	let current = letter();
-	const sent: { texts: Record<string, string>; recipient: string }[] = [];
+	const blocks = [
+		block(1, 'Accroche énergie', 'Depuis six ans, je suis des parcs solaires.'),
+		block(2, 'Fin classique', 'Je serais heureux d’en parler avec vous.')
+	];
+	const seen = { pages: 1, pdfs: 0, blocks, saved: () => current.paragraphs };
+	await installBlocks(page, blocks);
 	await page.route('**/api/letters/3', (route) => route.fulfill({ json: current }));
-	await page.route('**/api/letters/3/texts', (route) => {
-		const body = route.request().postDataJSON();
-		sent.push(body);
+	await page.route('**/api/letters/3/content', (route) => {
+		const body = route.request().postDataJSON() as components['schemas']['LetterContent'];
 		current = {
 			...current,
-			recipient: body.recipient,
-			slots: current.slots.map((s) => ({ ...s, text: body.texts[s.name] ?? '' })),
-			problems: Object.values(body.texts).every((t) => String(t).trim()) ? [] : current.problems
+			recipient: body.recipient ?? '',
+			paragraphs: body.paragraphs.map((p) => ({
+				...(paragraphs.find((known) => known.id === p.id) ?? passage(p.id, '', '')),
+				...p
+			}))
 		};
 		return route.fulfill({ json: current });
 	});
-	await page.route('**/api/letters/3/pdf', (route) =>
-		route.fulfill({
+	await page.route('**/api/letters/3/pdf', (route) => {
+		seen.pdfs += 1;
+		return route.fulfill({
 			contentType: 'application/pdf',
-			headers: { 'X-Page-Count': '1', 'Content-Disposition': 'inline; filename="lettre.pdf"' },
+			headers: {
+				'X-Page-Count': String(seen.pages),
+				'Content-Disposition': 'inline; filename="lettre-alex-moreau.pdf"'
+			},
 			body: pdf
-		})
-	);
+		});
+	});
 	await page.goto('/lettres/3');
-	return sent;
+	await expect(page.getByRole('heading', { name: 'Atelier de lettre' })).toBeVisible();
+	return seen;
 }
 
-test('a refused slot is empty until the user decides, and blocks the download', async ({
-	page
-}) => {
-	const sent = await open(page);
-	await expect(page.getByText('Proposition refusée')).toBeVisible();
+test('a letter is composed from blocks and free text, then downloaded', async ({ page }) => {
+	const seen = await open(page, []);
+	const download = page.getByRole('button', { name: 'Télécharger le PDF' });
+	await expect(download).toBeDisabled();
+
+	await page.getByRole('button', { name: 'Ajouter à la lettre : Fin classique' }).click();
+	await page.getByRole('button', { name: 'Ajouter à la lettre : Accroche énergie' }).click();
+	await page.getByRole('button', { name: 'Monter : Accroche énergie' }).click();
+	await page.getByRole('button', { name: 'Ajouter un paragraphe libre' }).click();
+	const free = page.getByLabel('Texte : Paragraphe libre');
+	await expect(free).toBeFocused();
+	await expect(download).toBeDisabled();
+	await free.fill('Votre équipe me plaît.');
+	// Changing the copy leaves the block as it is.
+	await page.getByLabel('Texte : Fin classique').fill('Parlons-en.');
+	await expect
+		.poll(() => seen.saved().map((p) => p.text))
+		.toEqual([seen.blocks[0].text, 'Parlons-en.', 'Votre équipe me plaît.']);
+	expect(seen.blocks[1].text).toBe('Je serais heureux d’en parler avec vous.');
+
+	// A paragraph worth keeping joins the library, under a name.
+	await page.getByRole('button', { name: 'Garder comme bloc : Paragraphe libre' }).click();
+	await page.getByLabel('Nom du bloc').fill('Équipe');
+	await page.getByRole('button', { name: 'Garder', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Ajouter à la lettre : Équipe' })).toBeVisible();
+
+	// No PDF is produced until one is asked for.
+	expect(seen.pdfs).toBe(0);
+	seen.pages = 2;
+	await download.click();
+	await expect(page.getByText('La lettre fait 2 pages')).toBeVisible();
+	seen.pages = 1;
+	const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+	expect(file.suggestedFilename()).toBe('lettre-alex-moreau.pdf');
+});
+
+test('the preview opens on request and follows the text', async ({ page }) => {
+	const seen = await open(page, drafted.slice(0, 1));
+	await expect(page.getByRole('complementary', { name: 'Aperçu du PDF' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Aperçu du PDF' }).click();
+	await expect(page.getByRole('complementary', { name: 'Aperçu du PDF' })).toBeVisible();
+	await expect.poll(() => seen.pdfs).toBe(1);
+	await page.getByLabel('Texte : Accroche').fill('Un autre début.');
+	await expect.poll(() => seen.pdfs).toBe(2);
+});
+
+test('a passage the code refused is empty until the user decides', async ({ page }) => {
+	const seen = await open(page, drafted);
+	await expect(page.getByText('Proposition refusée par le code')).toBeVisible();
 	await expect(page.getByText('À vérifier : Stratus')).toBeVisible();
-	await expect(page.getByText('À régler avant de télécharger')).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Télécharger le PDF' })).toHaveCount(0);
+	await expect(page.getByText('À remplir ou à retirer avant de télécharger')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Utiliser quand même' }).click();
 
-	await expect
-		.poll(() => sent.at(-1)?.texts.motivation)
-		.toBe('Votre plateforme sert 400 collectivités.');
-	await expect(page.getByRole('link', { name: 'Télécharger le PDF' })).toBeVisible();
-});
-
-test('the word count follows what is typed', async ({ page }) => {
-	await open(page);
-	const accroche = page.getByLabel('Accroche', { exact: true });
-	await accroche.fill(Array.from({ length: 61 }, () => 'mot').join(' '));
-	await expect(page.getByText('61 mots sur 60')).toBeVisible();
+	await expect.poll(() => seen.saved()[2].text).toBe('Votre plateforme sert 400 collectivités.');
+	await expect(page.getByRole('button', { name: 'Télécharger le PDF' })).toBeEnabled();
 });
 
 test('the screen fits a phone, with no horizontal scroll', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 800 });
-	await open(page);
-	await expect(page.getByText('Lettre de motivation')).toBeVisible();
+	await open(page, drafted);
 	const width = await page.evaluate(() => document.documentElement.scrollWidth);
 	expect(width).toBeLessThanOrEqual(390);
 });

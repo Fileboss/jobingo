@@ -1,10 +1,10 @@
-import { SvelteMap } from 'svelte/reactivity';
 import { api } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
 
 export type LetterView = components['schemas']['LetterView'];
-export type SlotView = LetterView['slots'][number];
-export type Preview = { url: string; pages: number; filename: string };
+export type Paragraph = components['schemas']['LetterParagraph'];
+export type LetterBlock = components['schemas']['LetterBlock'];
+type Pdf = { url: string; pages: number; filename: string };
 
 const SAVE_DELAY_MS = 500;
 
@@ -13,21 +13,25 @@ function filenameOf(response: Response) {
 	return /filename="([^"]+)"/.exec(header)?.[1] ?? 'lettre.pdf';
 }
 
-/** One letter: the user's texts over the model's proposal, saved as they type, and the
- * real PDF of them. */
+/** One letter: its paragraphs, saved as the user composes them, and its real PDF, produced
+ * only while the preview is open or for a download. */
 export class LetterEditor {
 	status = $state<'loading' | 'ready' | 'missing' | 'unavailable'>('loading');
 	letter = $state.raw<LetterView | null>(null);
-	texts = new SvelteMap<string, string>();
+	paragraphs = $state<Paragraph[]>([]);
 	recipient = $state('');
-	preview = $state.raw<Preview | null>(null);
-	refreshing = $state(false);
+	previewing = $state(false);
+	preview = $state.raw<Pdf | null>(null);
+	/** Pages of the last PDF produced, 0 before any. */
+	pages = $state(0);
+	busy = $state(false);
+	downloading = $state(false);
 	failure = $state<string | null>(null);
 
 	#id: number;
 	#timer: ReturnType<typeof setTimeout> | undefined;
-	#running = false;
-	#again = false;
+	#tail: Promise<void> = Promise.resolve();
+	#queued: Promise<void> | undefined;
 	#savedKey = '';
 
 	constructor(id: number) {
@@ -35,15 +39,7 @@ export class LetterEditor {
 	}
 
 	#key() {
-		return JSON.stringify({ texts: [...this.texts.entries()].sort(), recipient: this.recipient });
-	}
-
-	#adopt(letter: LetterView) {
-		this.letter = letter;
-		this.texts.clear();
-		for (const slot of letter.slots) this.texts.set(slot.name, slot.text);
-		this.recipient = letter.recipient;
-		this.#savedKey = this.#key();
+		return JSON.stringify([this.paragraphs, this.recipient]);
 	}
 
 	async load() {
@@ -57,70 +53,92 @@ export class LetterEditor {
 				return;
 			}
 			if (!data) throw new Error('no letter');
-			this.#adopt(data);
+			this.letter = data;
+			this.paragraphs = data.paragraphs.map(({ id, name, text }) => ({ id, name, text }));
+			this.recipient = data.recipient;
+			this.#savedKey = this.#key();
 			this.status = 'ready';
 		} catch {
 			this.status = 'unavailable';
-			return;
 		}
-		this.refresh();
 	}
 
-	setText(name: string, text: string) {
-		this.texts.set(name, text);
-		this.#changed();
+	/** What the model wrote for a paragraph, and what the checks said, if it wrote it. */
+	trail(id: string) {
+		return this.letter?.paragraphs.find((p) => p.id === id && p.proposed);
 	}
 
-	setRecipient(value: string) {
-		this.recipient = value;
-		this.#changed();
+	/** A copy: changing it later leaves the block as it is. */
+	add(name: string, text: string): string {
+		const id = crypto.randomUUID();
+		this.paragraphs.push({ id, name, text });
+		this.changed();
+		return id;
 	}
 
-	#changed() {
+	move(index: number, delta: number) {
+		this.paragraphs.splice(index + delta, 0, ...this.paragraphs.splice(index, 1));
+		this.changed();
+	}
+
+	remove(index: number) {
+		this.paragraphs.splice(index, 1);
+		this.changed();
+	}
+
+	changed() {
+		// The page count was that of another text.
+		this.pages = 0;
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => this.refresh(), SAVE_DELAY_MS);
 	}
 
-	async refresh() {
+	togglePreview() {
+		this.previewing = !this.previewing;
+		if (this.previewing) this.refresh();
+		else this.preview = null;
+	}
+
+	/** Saves, then renders if the preview is open. One at a time: a change made meanwhile
+	 * waits for its turn. */
+	refresh(): Promise<void> {
 		clearTimeout(this.#timer);
 		this.#timer = undefined;
-		if (this.#running) {
-			this.#again = true;
-			return;
-		}
-		this.#running = true;
-		this.refreshing = true;
-		do {
-			this.#again = false;
+		if (this.#queued) return this.#queued;
+		this.busy = true;
+		const run = this.#tail.then(async () => {
+			this.#queued = undefined;
 			try {
-				if (await this.#store()) await this.#render();
+				if ((await this.#store()) && this.previewing) this.preview = await this.#render();
 			} catch {
-				this.failure =
-					'Le serveur ne répond pas. Vos textes sont intacts, l’aperçu reste le dernier.';
+				this.failure = 'Le serveur ne répond pas. Votre lettre est intacte ici : réessayez.';
 			}
-		} while (this.#again);
-		this.#running = false;
-		this.refreshing = false;
+			if (!this.#queued) this.busy = false;
+		});
+		this.#queued = this.#tail = run;
+		return run;
 	}
 
 	async #store() {
 		const key = this.#key();
-		if (key === this.#savedKey) return true;
-		const { data } = await api.PUT('/api/letters/{letter_id}/texts', {
-			params: { path: { letter_id: this.#id } },
-			body: { texts: Object.fromEntries(this.texts), recipient: this.recipient }
-		});
-		if (!data) {
-			this.failure = 'Ces textes sont refusés.';
-			return false;
+		if (key !== this.#savedKey) {
+			const { data } = await api.PUT('/api/letters/{letter_id}/content', {
+				params: { path: { letter_id: this.#id } },
+				body: { paragraphs: $state.snapshot(this.paragraphs), recipient: this.recipient }
+			});
+			if (!data) {
+				this.failure = 'Cette lettre est refusée : un paragraphe est sans doute trop long.';
+				return false;
+			}
+			// Keep what is typed: only the server's checks are taken from the answer.
+			this.letter = data;
+			this.#savedKey = key;
 		}
-		// Keep what is typed: only the server's checks are taken from the answer.
-		this.letter = data;
-		this.#savedKey = key;
+		this.failure = null;
 		return true;
 	}
 
-	async #render() {
+	async #render(): Promise<Pdf | null> {
 		const { data, error, response } = await api.GET('/api/letters/{letter_id}/pdf', {
 			params: { path: { letter_id: this.#id } },
 			parseAs: 'blob'
@@ -128,17 +146,34 @@ export class LetterEditor {
 		if (!data) {
 			this.failure =
 				error && 'message' in error ? error.message : 'Le PDF n’a pas pu être produit.';
-			return;
+			return this.preview;
 		}
-		this.failure = null;
-		if (this.#again) return;
-		this.preview = {
-			url: URL.createObjectURL(data),
-			pages: Number(response.headers.get('X-Page-Count') ?? 0),
-			filename: filenameOf(response)
-		};
+		this.pages = Number(response.headers.get('X-Page-Count') ?? 0);
+		return { url: URL.createObjectURL(data), pages: this.pages, filename: filenameOf(response) };
 	}
 
+	/** The PDF of what is on screen, unless it runs over its page: `pages` then says so. */
+	async download() {
+		this.downloading = true;
+		try {
+			await this.refresh();
+			if (this.failure || !this.letter) return;
+			const before = this.preview;
+			const pdf = await this.#render();
+			if (!pdf || pdf === before || pdf.pages > this.letter.max_pages) return;
+			const link = document.createElement('a');
+			link.href = pdf.url;
+			link.download = pdf.filename;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(pdf.url), 10_000);
+		} catch {
+			this.failure = 'Le serveur ne répond pas. Réessayez.';
+		} finally {
+			this.downloading = false;
+		}
+	}
+
+	/** Leaving the screen before the delay is over must not lose the last change. */
 	flush() {
 		if (this.#timer === undefined) return;
 		clearTimeout(this.#timer);

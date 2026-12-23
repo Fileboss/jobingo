@@ -9,7 +9,7 @@
 	import { CvEditor, type CvMode } from '#lib/cv/editor.svelte.ts';
 	import { savedOn } from '#lib/cv/format.ts';
 	import { cardOfSection } from '#lib/cv/sections.ts';
-	import ReferenceLetter from '#lib/letters/ReferenceLetter.svelte';
+	import LetterBlocks from '#lib/letters/LetterBlocks.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
 
@@ -169,7 +169,7 @@
 		{/if}
 		{#if editor.status === 'ready'}
 			<div class="mt-10 min-w-0">
-				<ReferenceLetter />
+				<LetterBlocks />
 			</div>
 		{/if}
 	</div>

@@ -1,5 +1,5 @@
-"""Cover letters: drafted by the model slot by slot, checked by code, settled by the user,
-rendered with the identity put back."""
+"""Cover letters: a list of paragraphs the user composes, from their blocks, by hand, or from
+three passages the model drafts and code checks. The identity is put back at render time."""
 
 import logging
 import re
@@ -8,11 +8,13 @@ from datetime import date, datetime
 from typing import Any
 
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from jobingo.db import Conn
 from jobingo.domain.letter import (
+    SLOT_TITLES,
     LetterDraft,
+    LetterParagraph,
     LetterSources,
     build_letter_draft,
     letter_problems,
@@ -36,7 +38,7 @@ from jobingo.render.pdf import PdfEngineUnavailable
 from jobingo.services.cv import load_cv
 from jobingo.services.cv_drafts import list_drafts, load_draft
 from jobingo.services.identity import load_identity, redaction_values
-from jobingo.services.letter_example import load_letter_example
+from jobingo.services.letter_blocks import tone_reference
 from jobingo.services.offers import get_offer
 
 log = logging.getLogger(__name__)
@@ -50,12 +52,9 @@ class LetterRenderError(Exception):
     """The PDF could not be produced. Shown to the user."""
 
 
-class SlotView(BaseModel):
-    name: str
-    max_words: int
-    text: str  # the letter's text now
+class ParagraphView(LetterParagraph):
     words: int
-    # What the model did with this slot.
+    # For a passage the model drafted: its text, and what the checks said of it.
     proposed: str
     rejected_reason: str
     unsourced_names: list[str]
@@ -73,7 +72,10 @@ class LetterView(LetterSummary):
     application_title: str
     company_name: str
     recipient: str
-    slots: list[SlotView]
+    # The offer the letter answers, to read beside it: empty for a spontaneous application.
+    offer_description: str
+    offer_url: str | None
+    paragraphs: list[ParagraphView]
     cited_ids: list[str]
     warnings: list[str]
     # What keeps the letter from being downloaded.
@@ -81,9 +83,16 @@ class LetterView(LetterSummary):
     max_pages: int
 
 
-class LetterTexts(BaseModel):
-    texts: dict[str, str]
+class LetterContent(BaseModel):
+    paragraphs: list[LetterParagraph] = Field(max_length=30)
     recipient: str = Field(default="", max_length=300)
+
+    @field_validator("paragraphs")
+    @classmethod
+    def _distinct_ids(cls, paragraphs: list[LetterParagraph]) -> list[LetterParagraph]:
+        if len({paragraph.id for paragraph in paragraphs}) != len(paragraphs):
+            raise ValueError("deux paragraphes ont le même identifiant")
+        return paragraphs
 
 
 @dataclass(frozen=True)
@@ -154,7 +163,7 @@ def propose_letter(
     notes = application["company_notes"]
     manifest = load_letter_manifest()
     style = StyleGuide()
-    reference = load_letter_example(conn, user_id).text
+    reference = tone_reference(conn, user_id)
 
     proposal, call_id = run_task(
         conn,
@@ -194,8 +203,8 @@ def propose_letter(
     )
     row = conn.execute(
         """
-        INSERT INTO letters (user_id, application_id, template, recipient, proposal, texts,
-            llm_call_id)
+        INSERT INTO letters (user_id, application_id, template, recipient, proposal,
+            paragraphs, llm_call_id)
         VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
         """,
         (
@@ -204,7 +213,12 @@ def propose_letter(
             manifest.name,
             company,
             Jsonb(draft.model_dump(mode="json")),
-            Jsonb({slot.name: slot.text for slot in draft.slots}),
+            Jsonb(
+                [
+                    {"id": s.name, "name": SLOT_TITLES.get(s.name, s.name), "text": s.text}
+                    for s in draft.slots
+                ]
+            ),
             call_id,
         ),
     ).fetchone()
@@ -223,9 +237,32 @@ def propose_letter(
     return get_letter(conn, user_id, row["id"])
 
 
+def compose_letter(conn: Conn, user_id: int, application_id: int) -> LetterView | None:
+    """An empty letter, for the user to compose, with no model call. None: no such
+    application."""
+    application = _application(conn, user_id, application_id)
+    if application is None:
+        return None
+    row = conn.execute(
+        "INSERT INTO letters (user_id, application_id, template, recipient, paragraphs)"
+        " VALUES (%s, %s, %s, %s, '[]') RETURNING id",
+        (user_id, application_id, load_letter_manifest().name, application["company_name"]),
+    ).fetchone()
+    assert row is not None
+    event(
+        log,
+        "letter.composed",
+        user_id=user_id,
+        letter_id=row["id"],
+        application_id=application_id,
+    )
+    return get_letter(conn, user_id, row["id"])
+
+
 _COLUMNS = """
-    l.id, l.application_id, l.recipient, l.proposal, l.texts, l.llm_call_id, l.created_at,
-    l.updated_at, a.title AS application_title, a.company_name
+    l.id, l.application_id, l.recipient, l.proposal, l.paragraphs, l.llm_call_id, l.created_at,
+    l.updated_at, a.title AS application_title, a.company_name, o.url AS offer_url,
+    COALESCE(o.description_md, '') AS offer_description
 """
 
 
@@ -253,28 +290,30 @@ def get_letter(conn: Conn, user_id: int, letter_id: int) -> LetterView | None:
     row = conn.execute(
         f"""
         SELECT {_COLUMNS} FROM letters l JOIN applications a ON a.id = l.application_id
+        LEFT JOIN offers o ON o.id = a.offer_id AND o.user_id = l.user_id
         WHERE l.user_id = %s AND l.id = %s AND a.deleted_at IS NULL
         """,  # nosec B608
         (user_id, letter_id),
     ).fetchone()
     if row is None:
         return None
-    draft = LetterDraft.model_validate(row["proposal"])
-    texts: dict[str, str] = row["texts"]
-    manifest = load_letter_manifest()
-    slots: list[SlotView] = []
-    for spec in manifest.slots:
-        proposed = next((s for s in draft.slots if s.name == spec.name), None)
-        text = texts.get(spec.name, "")
-        slots.append(
-            SlotView(
-                name=spec.name,
-                max_words=spec.max_words,
-                text=text,
-                words=count_words(text),
-                proposed=proposed.proposed if proposed else "",
-                rejected_reason=proposed.rejected_reason if proposed else "",
-                unsourced_names=proposed.unsourced_names if proposed else [],
+    draft = (
+        LetterDraft.model_validate(row["proposal"])
+        if row["proposal"]
+        else LetterDraft(slots=[], cited_ids=[], warnings=[])
+    )
+    slots = {slot.name: slot for slot in draft.slots}
+    stored = [LetterParagraph.model_validate(paragraph) for paragraph in row["paragraphs"]]
+    paragraphs: list[ParagraphView] = []
+    for paragraph in stored:
+        slot = slots.get(paragraph.id)
+        paragraphs.append(
+            ParagraphView(
+                **paragraph.model_dump(),
+                words=count_words(paragraph.text),
+                proposed=slot.proposed if slot else "",
+                rejected_reason=slot.rejected_reason if slot else "",
+                unsourced_names=slot.unsourced_names if slot else [],
             )
         )
     return LetterView(
@@ -286,22 +325,27 @@ def get_letter(conn: Conn, user_id: int, letter_id: int) -> LetterView | None:
         application_title=row["application_title"],
         company_name=row["company_name"],
         recipient=row["recipient"],
-        slots=slots,
+        offer_description=row["offer_description"],
+        offer_url=row["offer_url"],
+        paragraphs=paragraphs,
         cited_ids=draft.cited_ids,
         warnings=draft.warnings,
-        problems=letter_problems(texts, manifest),
-        max_pages=manifest.max_pages,
+        problems=letter_problems(stored),
+        max_pages=load_letter_manifest().max_pages,
     )
 
 
-def save_texts(conn: Conn, user_id: int, letter_id: int, body: LetterTexts) -> LetterView | None:
-    """The user's texts. Only the template's slots are kept."""
-    names = {spec.name for spec in load_letter_manifest().slots}
-    texts = {name: text.strip()[:4000] for name, text in body.texts.items() if name in names}
+def save_content(
+    conn: Conn, user_id: int, letter_id: int, body: LetterContent
+) -> LetterView | None:
+    paragraphs = [
+        paragraph.model_copy(update={"text": paragraph.text.strip()}).model_dump()
+        for paragraph in body.paragraphs
+    ]
     updated = conn.execute(
-        "UPDATE letters SET texts = %s, recipient = %s, updated_at = now()"
+        "UPDATE letters SET paragraphs = %s, recipient = %s, updated_at = now()"
         " WHERE user_id = %s AND id = %s",
-        (Jsonb(texts), body.recipient.strip(), user_id, letter_id),
+        (Jsonb(paragraphs), body.recipient.strip(), user_id, letter_id),
     ).rowcount
     return get_letter(conn, user_id, letter_id) if updated else None
 
@@ -323,7 +367,7 @@ def render(conn: Conn, user_id: int, letter_id: int, day: date | None = None) ->
     identity = load_identity(conn, user_id)
     try:
         rendered = render_letter(
-            {slot.name: slot.text for slot in letter.slots},
+            [paragraph.text for paragraph in letter.paragraphs],
             identity,
             offer_title=offer.title if offer else letter.application_title,
             recipient=letter.recipient,

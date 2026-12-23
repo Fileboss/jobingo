@@ -1,7 +1,8 @@
 """Migration 0026 carries the former weights and scores forward: development data is
 kept, and a score computed before still explains itself."""
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from uuid import uuid4
 
 import psycopg
@@ -18,19 +19,25 @@ from jobingo.services.objectives import load_objectives
 CRITERIA_MIGRATION = "0026_scoring_criteria.sql"
 
 
-@pytest.fixture
-def before() -> Iterator[Conn]:
-    """A new database with every migration before 0026."""
+@contextmanager
+def database_before(migration: str) -> Generator[Conn]:
+    """A new database with every migration before `migration`."""
     name = f"jobingo_migration_{uuid4().hex}"
     with psycopg.connect(SERVER_URL, autocommit=True) as admin:
         admin.execute(SQL("CREATE DATABASE {}").format(Identifier(name)))
         try:
             with connect(make_conninfo(SERVER_URL, dbname=name)) as conn:
-                earlier = [(n, sql) for n, sql in _migration_files() if n < CRITERIA_MIGRATION]
+                earlier = [(n, sql) for n, sql in _migration_files() if n < migration]
                 migrate(conn, earlier)
                 yield conn
         finally:
             admin.execute(SQL("DROP DATABASE {} WITH (FORCE)").format(Identifier(name)))
+
+
+@pytest.fixture
+def before() -> Iterator[Conn]:
+    with database_before(CRITERIA_MIGRATION) as conn:
+        yield conn
 
 
 def test_the_former_weights_and_ratings_become_criteria(before: Conn):
