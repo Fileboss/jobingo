@@ -6,6 +6,7 @@
 	import { LetterEditor, type LetterBlock } from '#lib/letters/letter.svelte.ts';
 	import LetterText from '#lib/letters/LetterText.svelte';
 	import ParagraphCard from '#lib/letters/ParagraphCard.svelte';
+	import { matches } from '#lib/tables/table.ts';
 	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import PdfSheet from '#lib/preview/PdfSheet.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
@@ -18,6 +19,8 @@
 	let letter = $derived(editor.letter);
 	let blocks = $state.raw<LetterBlock[] | null>(null);
 	let blocksFailed = $state(false);
+	let search = $state('');
+	let found = $derived((blocks ?? []).filter((b) => matches(search, [b.name, b.text])));
 	/** Said to a screen reader: the block lands in another part of the screen. */
 	let announced = $state('');
 
@@ -139,8 +142,21 @@
 									le réutiliser dans vos prochaines lettres.
 								</p>
 							{/if}
+							{#if blocks.length > 1}
+								<input
+									type="search"
+									bind:value={search}
+									aria-label="Rechercher un bloc"
+									placeholder="Rechercher un bloc"
+									autocomplete="off"
+									class="-mx-2 mb-2 w-[calc(100%+1rem)] rounded-sm border-ink/40 bg-paper px-3 py-1 text-sm focus:border-ink focus:ring-ink sm:-mx-4 sm:w-[calc(100%+2rem)]"
+								/>
+								<p role="status" class={['text-sm', !found.length && 'mb-3']}>
+									{found.length ? '' : 'Aucun bloc ne correspond.'}
+								</p>
+							{/if}
 							<ul class="-mx-2 mb-3 grid max-h-[60dvh] gap-2 overflow-y-auto sm:-mx-4">
-								{#each blocks as block (block.id)}
+								{#each found as block (block.id)}
 									<li>
 										<button
 											type="button"

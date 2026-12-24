@@ -143,8 +143,17 @@ test('a letter is composed from blocks and free text, then downloaded', async ({
 	const download = page.getByRole('button', { name: 'Télécharger le PDF' });
 	await expect(download).toBeDisabled();
 
+	// The search reads names and texts, accents aside.
+	const search = page.getByRole('searchbox', { name: 'Rechercher un bloc' });
+	const opening = page.getByRole('button', { name: 'Ajouter à la lettre : Accroche énergie' });
+	await search.fill('heureux');
 	await page.getByRole('button', { name: 'Ajouter à la lettre : Fin classique' }).click();
-	await page.getByRole('button', { name: 'Ajouter à la lettre : Accroche énergie' }).click();
+	await expect(opening).toHaveCount(0);
+	await search.fill('zzz');
+	await expect(page.getByText('Aucun bloc ne correspond.')).toBeVisible();
+	await search.fill('ENERGIE');
+	await opening.click();
+	await search.clear();
 	await page.getByRole('button', { name: 'Monter : Accroche énergie' }).click();
 	await page.getByRole('button', { name: 'Ajouter un paragraphe libre' }).click();
 	const free = page.getByLabel('Texte : Paragraphe libre');
