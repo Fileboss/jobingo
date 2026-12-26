@@ -1,6 +1,6 @@
 import { api } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
-import { keep, take } from '#lib/unsaved/unsaved.svelte.ts';
+import { drop, keep, take } from '#lib/unsaved/unsaved.svelte.ts';
 
 export type LetterView = components['schemas']['LetterView'];
 export type Paragraph = components['schemas']['LetterParagraph'];
@@ -10,6 +10,11 @@ type Content = { paragraphs: Paragraph[]; recipient: string };
 type Pdf = { url: string; pages: number; filename: string };
 
 const SAVE_DELAY_MS = 500;
+
+/** The last save of a screen the user left, by letter: a new visit waits for it, or it would
+ * land after the new visit's own. */
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- never shown
+const departures = new Map<number, Promise<boolean>>();
 
 const keyOf = (content: Content) => JSON.stringify([content.paragraphs, content.recipient]);
 
@@ -36,11 +41,16 @@ export class LetterEditor {
 	/** The paragraph being adapted, `all` for the whole letter. */
 	adapting = $state<string | null>(null);
 	failure = $state<string | null>(null);
+	/** `text` may not be the letter's: the last save, or the reading that follows, failed. */
+	textFailed = $state(false);
 
 	#id: number;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#tail: Promise<void> = Promise.resolve();
 	#queued: Promise<void> | undefined;
+	#storing: Promise<unknown> = Promise.resolve();
+	/** Set once the screen is gone: its last save, the only one it still makes. */
+	#departure: Promise<boolean> | undefined;
 	#savedKey = $state('');
 	/** What is on screen is not stored yet. */
 	dirty = $derived(this.status === 'ready' && this.#key() !== this.#savedKey);
@@ -59,6 +69,7 @@ export class LetterEditor {
 
 	async load() {
 		this.status = 'loading';
+		await departures.get(this.#id);
 		try {
 			const { data, response } = await api.GET('/api/letters/{letter_id}', {
 				params: { path: { letter_id: this.#id } }
@@ -179,15 +190,25 @@ export class LetterEditor {
 		this.busy = true;
 		const run = this.#tail.then(async () => {
 			this.#queued = undefined;
+			let read = false;
 			try {
-				if (await this.#store()) {
+				if (this.#departure) {
+					if (!(await this.#departure)) throw new Error('not saved');
+					return;
+				}
+				const storing = this.#store();
+				this.#storing = storing.catch(() => {});
+				if (await storing) {
 					await this.#readText();
+					read = true;
 					if (this.previewing) this.preview = await this.#render();
 				}
 			} catch {
 				this.failure = 'Le serveur ne répond pas. Votre lettre est intacte ici : réessayez.';
+			} finally {
+				this.textFailed = !read;
+				if (!this.#queued) this.busy = false;
 			}
-			if (!this.#queued) this.busy = false;
 		});
 		this.#queued = this.#tail = run;
 		return run;
@@ -264,15 +285,16 @@ export class LetterEditor {
 		if (this.status !== 'ready' || this.#key() === this.#savedKey) return;
 		const left = $state.snapshot({ paragraphs: this.paragraphs, recipient: this.recipient });
 		keep(this.#unsavedKey, left);
-		// After the save in progress, which must not land last.
-		void this.#tail
+		// After the save in progress, which must not land last, but not after its PDF.
+		const departure = this.#storing
 			.then(() => this.#store())
+			.catch(() => false)
 			.then((stored) => {
-				if (!stored) return;
-				// Kept again since, by another visit: that one is newer.
-				const kept = take<Content>(this.#unsavedKey);
-				if (kept && keyOf(kept) !== keyOf(left)) keep(this.#unsavedKey, kept);
-			})
-			.catch(() => {});
+				if (stored) drop(this.#unsavedKey);
+				if (departures.get(this.#id) === departure) departures.delete(this.#id);
+				return stored;
+			});
+		this.#departure = departure;
+		departures.set(this.#id, departure);
 	}
 }

@@ -222,6 +222,45 @@ test('a change that cannot be saved is neither copied nor lost', async ({ page }
 	await expect(copy).toBeEnabled();
 });
 
+test('coming back at once, the former visit does not overwrite the new text', async ({ page }) => {
+	const seen = await open(page, drafted.slice(0, 1));
+	const field = page.getByLabel('Texte : Accroche');
+	// A PDF that takes its time holds the first visit's queue.
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
+	await page.route('**/api/letters/3/pdf', async (route) => {
+		await held;
+		await route.fulfill({ contentType: 'application/pdf', body: pdf });
+	});
+	const rendering = page.waitForRequest('**/api/letters/3/pdf');
+	await page.getByRole('button', { name: 'Aperçu du PDF' }).click();
+	await rendering;
+	await field.fill('Première visite.');
+	await page.getByRole('link', { name: 'Gérer mes blocs' }).click();
+	await expect(page.getByRole('heading', { name: 'Blocs de lettre' })).toBeVisible();
+	await page.goBack();
+	await expect(field).toHaveValue('Première visite.');
+	await field.fill('Seconde visite.');
+	await expect.poll(() => seen.saved()[0].text).toBe('Seconde visite.');
+
+	const rendered = page.waitForResponse('**/api/letters/3/pdf');
+	release();
+	await rendered;
+	await page.waitForTimeout(300);
+	expect(seen.saved()[0].text).toBe('Seconde visite.');
+});
+
+test('a refused adaptation leaves the letter ready to copy', async ({ page }) => {
+	await open(page, drafted.slice(0, 1));
+	await page.route('**/api/letters/3/adapt', (route) =>
+		route.fulfill({ status: 429, json: { message: 'Le plafond du jour est atteint.' } })
+	);
+	await page.getByRole('button', { name: 'Adapter à l’offre', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('Le plafond du jour est atteint.');
+	await expect(page.getByRole('button', { name: 'Copier la lettre' })).toBeEnabled();
+	await expect(page.getByText('Pas à jour')).toHaveCount(0);
+});
+
 test('the preview opens on request and follows the text', async ({ page }) => {
 	const seen = await open(page, drafted.slice(0, 1));
 	await expect(page.getByRole('complementary', { name: 'Aperçu du PDF' })).toHaveCount(0);

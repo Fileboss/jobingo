@@ -93,6 +93,7 @@ def test_an_offer_in_several_cities_passes_on_any_one_of_them():
         ("Paris", "Saint-Quentin", False),
         ("Paris", "La Défense", True),
         ("Paris", "Marne-la-Vallée", True),
+        ("Seine-et-Marne", "Marne-la-Vallée (77)", True),
         ("Île-de-France", "Roissy CDG", True),
         ("Nice", "Sophia Antipolis", True),
         ("Paris", "Grand Est", False),  # not the village of Grand

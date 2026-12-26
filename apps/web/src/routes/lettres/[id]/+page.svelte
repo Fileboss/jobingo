@@ -250,8 +250,10 @@
 				>
 					<LetterText
 						text={editor.text}
-						waiting={editor.failure
-							? 'Pas à jour : la lettre n’est pas enregistrée.'
+						waiting={editor.textFailed
+							? editor.dirty
+								? 'Pas à jour : la lettre n’est pas enregistrée.'
+								: 'Pas à jour : le texte n’a pas pu être relu.'
 							: editor.dirty || editor.busy
 								? 'Mise à jour…'
 								: ''}
