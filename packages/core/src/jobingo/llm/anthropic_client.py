@@ -1,4 +1,3 @@
-import logging
 import time
 from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
@@ -17,15 +16,13 @@ from jobingo.llm.client import (
     Usage,
 )
 from jobingo.llm.pricing import check_priced
-from jobingo.logs import event
-
-log = logging.getLogger(__name__)
 
 type Thinking = Literal["off", "adaptive"]
 type Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
-# Thinking cannot be turned off on these: `disabled` is a 400 at every effort.
-_ALWAYS_THINKING = {"claude-opus-5-5"}
+# Thinking cannot be turned off on these: `disabled` is a 400 at every effort, and so is
+# `between_tools`. Effort low is what thinks least.
+_ALWAYS_THINKING = {"claude-opus-5-5", "claude-sonnet-5-6"}
 # Sonnet 5.5 rejects `disabled`. Its lowest setting is `between_tools`, which, in a
 # request with no tools, means no thinking at all.
 _OFF_IS_BETWEEN_TOOLS = {"claude-sonnet-5-5"}
@@ -45,11 +42,20 @@ def output_schema(task: Task[Any, Any]) -> dict[str, Any]:
     return anthropic.transform_schema(task.schema_model or task.output_model)
 
 
+def _validation_reason(error: ValidationError) -> str:
+    """Where the output was invalid and how, without the values it held."""
+    places = [f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['type']}" for e in error.errors()]
+    return f"invalid output: {'; '.join(places)}"[:300]
+
+
 def _check_tier(tier: TierSettings) -> None:
     check_priced(tier.model)
     if tier.thinking == "off":
         if tier.model in _ALWAYS_THINKING:
-            raise ValueError(f"{tier.model} cannot run with thinking off")
+            raise ValueError(
+                f"{tier.model} always thinks: set LLM_WRITING_THINKING=adaptive "
+                "(LLM_FAST_THINKING if it is the fast model) in the settings"
+            )
         if tier.effort in ("xhigh", "max"):
             raise ValueError(f"thinking off accepts effort low, medium or high, not {tier.effort}")
 
@@ -58,22 +64,31 @@ def _reason(error: anthropic.APIError, model: str) -> str:
     """What the user can do about it, in French: most refusals are settings to fix."""
     if isinstance(error, anthropic.AuthenticationError):
         return (
-            "La clé Anthropic est refusée : vérifiez ANTHROPIC_API_KEY dans la configuration, "
-            "puis relancez l'API."
+            "La clé Anthropic est refusée. À corriger par la personne qui gère Jobingo : "
+            "ANTHROPIC_API_KEY dans la configuration, puis redémarrer l'API."
         )
     if isinstance(error, anthropic.PermissionDeniedError):
-        return "La clé Anthropic n'a pas accès à cette API ou à ce modèle."
+        return (
+            "La clé Anthropic n'a pas accès à cette API ou à ce modèle. À corriger par la "
+            "personne qui gère Jobingo."
+        )
     if isinstance(error, anthropic.NotFoundError):
         return (
-            f"Le modèle {model} est inconnu de l'API : vérifiez LLM_MODEL_FAST et "
-            "LLM_MODEL_WRITING dans la configuration."
+            f"Le modèle {model} est inconnu de l'API. À corriger par la personne qui gère "
+            "Jobingo : LLM_MODEL_FAST et LLM_MODEL_WRITING dans la configuration."
         )
     if isinstance(error, anthropic.BadRequestError) and "credit balance" in str(error).lower():
-        return "Le crédit du compte Anthropic est épuisé : rechargez-le dans la console Anthropic."
+        return (
+            "Le crédit du compte Anthropic est épuisé. La personne qui gère Jobingo doit le "
+            "recharger dans la console Anthropic."
+        )
     if isinstance(error, anthropic.RateLimitError):
         return "L'API Anthropic limite le débit : réessayez dans un instant."
     if isinstance(error, anthropic.BadRequestError):
-        return "L'API Anthropic a refusé la requête : le détail est dans le journal des appels."
+        return (
+            "L'API Anthropic a refusé la requête. Le détail est dans « Suivi de l'IA », "
+            "journal des appels."
+        )
     return LLMUnavailable.reason
 
 
@@ -125,10 +140,10 @@ class AnthropicLLMClient:
         usage = Usage()
         response: dict[str, Any] | None = None
         last_error: str | None = None
+        retry_reason: str | None = None
 
         for attempt in (1, 2):
             if last_error is not None:
-                event(log, "llm.retry", logging.WARNING, task=task.name, reason=last_error[:300])
                 message = (
                     f"{prompt.user}\n\nL'appel précédent a échoué la validation : {last_error}. "
                     "Corrige et renvoie un objet valide."
@@ -164,22 +179,33 @@ class AnthropicLLMClient:
             response = answered
 
             if answer.stop_reason == "max_tokens":
-                last_error = f"response truncated at max_tokens ({task.max_tokens})"
+                last_error = retry_reason = f"response truncated at max_tokens ({task.max_tokens})"
                 continue
             if answer.stop_reason == "refusal":
-                last_error = "the model declined to answer"
+                last_error = retry_reason = "the model declined to answer"
+                continue
+            # Sonnet 5.6 says so when its answer could not be held to the schema.
+            if str(answer.stop_reason) == "schema_enforcement_failed":
+                last_error = retry_reason = "the answer does not follow the schema"
                 continue
             text = next((b.text for b in answer.content if b.type == "text"), None)
             if text is None:
-                last_error = "no text block in the response"
+                last_error = retry_reason = "no text block in the response"
                 continue
             try:
                 output = task.output_model.model_validate_json(text)
             except ValidationError as exc:
+                # The full message quotes the output: for the model's retry only.
                 last_error = str(exc)
+                retry_reason = _validation_reason(exc)
                 continue
             return LLMResult(
-                output=output, model=model, usage=usage, request=params, response=answered
+                output=output,
+                model=model,
+                usage=usage,
+                request=params,
+                response=answered,
+                retry_reason=retry_reason,
             )
 
         raise LLMValidationError(

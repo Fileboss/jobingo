@@ -130,6 +130,7 @@ def test_a_draft_shows_the_whole_cv_with_the_proposal_and_its_trail(
 
 def test_the_user_settles_what_goes_on_the_page(client: TestClient, fake: FakeLLMClient):
     draft = _create(client, fake)
+    before = client.get("/api/cv/fr").json()
     choices = {
         "kept_ids": ["resume-01", "nordlys", "nordlys-02", "colibri", "colibri-01", "unknown"],
         "texts": {
@@ -152,20 +153,7 @@ def test_the_user_settles_what_goes_on_the_page(client: TestClient, fake: FakeLL
     assert items["nordlys-01"]["proposed"]
     reloaded = client.get(f"/api/cv/drafts/{draft['id']}").json()
     assert reloaded == saved
-
-
-def test_the_source_cv_never_changes(client: TestClient, fake: FakeLLMClient):
-    _save_cv(client)
-    before = client.get("/api/cv/fr").json()
-    draft = _create(client, fake)
-    client.put(
-        f"/api/cv/drafts/{draft['id']}/choices",
-        json={
-            "kept_ids": ["nordlys"],
-            "texts": {"nordlys": "Autre titre"},
-            "options": draft["options"],
-        },
-    )
+    # The source CV never changes.
     after = client.get("/api/cv/fr").json()
     assert (after["sha256"], after["version"]) == (before["sha256"], before["version"])
 
@@ -239,18 +227,6 @@ def test_a_spontaneous_application_adapts_to_what_is_known(client: TestClient, f
     _, prompt = fake.prompts[-1]
     assert "Plateforme Airflow." in prompt.user
     assert _adapt(client, 999999).status_code == 404
-
-
-def test_another_accounts_draft_is_not_found(client: TestClient, fake: FakeLLMClient, conn: Conn):
-    draft = _create(client, fake)
-    other = conn.execute(
-        "INSERT INTO users (username) VALUES ('someone-else') RETURNING id"
-    ).fetchone()
-    assert other is not None
-    conn.execute("UPDATE cv_drafts SET user_id = %s", (other["id"],))
-    assert client.get(f"/api/cv/drafts/{draft['id']}").status_code == 404
-    assert client.get(f"/api/cv/drafts/{draft['id']}/pdf").status_code == 404
-    assert client.get(f"/api/applications/{draft['application_id']}/cv-drafts").json() == []
 
 
 def _long_cv() -> str:

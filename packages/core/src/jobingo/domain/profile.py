@@ -13,7 +13,21 @@ _NESTED_BULLET_RE = re.compile(r"^[ \t]+(?:[-*+]|\d+[.)])\s+(.*)$")
 # An experience written as a line in bold: `**Entreprise — Poste — dates**`.
 _BOLD_RE = re.compile(r"^\*\*(.+?)\*\*[ \t]*(<!--.*?-->)?[ \t]*$")
 COMMENT_RE = re.compile(r"<!--\s*(.*?)\s*-->\s*$")
-_KV_RE = re.compile(r"(\w+)=(\S+)")
+# A value is one word, or quoted when it holds spaces: `tags="gestion de projet,python"`.
+_KV_RE = re.compile(r'(\w+)=(?:"([^"]*)"|(\S+))')
+# A keyword is any text without a comma or a quote: `clean_tag` is the one rule, for the
+# form and the text. At the end of a line it is written `#python`, or `#"gestion de projet"`
+# when it is not one plain word. A bare word holds a letter (`#3D`, `#R&D`, `#C#`), so that
+# « Saison #2 » and « top #1 » stay text.
+_BARE_CHAR = r"[^\s\"#,;:!?()\[\]<>«»]"
+_BARE_TAG = rf"(?={_BARE_CHAR}*[^\W\d_]){_BARE_CHAR}+#?"
+_TAG_TOKEN = rf'#(?:"[^"\n]+"|{_BARE_TAG})'
+# The keywords that end a line, separated by spaces or commas.
+TRAILING_TAGS_RE = re.compile(rf"\s+{_TAG_TOKEN}(?:(?:\s+|\s*,\s*){_TAG_TOKEN})*[\s,]*$")
+# What looks like a keyword at the end of a line, once those that can be read are taken.
+UNREAD_TAG_RE = re.compile(r'\s(#"[^"]*|#(?=\S*[^\W\d_])\S+)$')
+_BARE_TAG_RE = re.compile(_BARE_TAG)
+_TYPED_TAG_RE = re.compile(rf'#(?:"([^"\n]+)"|({_BARE_TAG}))')
 
 RESUME_SECTION = "Résumé"
 EXPERIENCES_SECTION = "Expériences"
@@ -101,7 +115,42 @@ class Profile(BaseModel):
 
 
 def parse_comment(comment: str) -> dict[str, str]:
-    return dict(_KV_RE.findall(comment))
+    return {key: quoted or plain for key, quoted, plain in _KV_RE.findall(comment)}
+
+
+def clean_tag(word: str) -> str:
+    """A keyword as it is stored, from what was typed. Only what would break the stored
+    form goes: a leading `#`, quotes and angle brackets."""
+    return " ".join(re.sub(r'["<>]', " ", word).strip().lstrip("#").split())
+
+
+def split_tags(words: list[str]) -> list[str]:
+    """The keywords in what was typed, with or without `#`, each one once. A comma
+    separates two keywords, and a keyword may hold spaces."""
+    tags = (clean_tag(part) for word in words for part in word.split(","))
+    return list(dict.fromkeys(tag for tag in tags if tag))
+
+
+def take_typed_tags(text: str) -> tuple[str, list[str]]:
+    """(the line without its trailing `#tag #"two words"`, those keywords)."""
+    match = TRAILING_TAGS_RE.search(text)
+    if match is None:
+        return text, []
+    typed = _TYPED_TAG_RE.findall(match.group(0))
+    return text[: match.start()].rstrip(), split_tags([quoted or bare for quoted, bare in typed])
+
+
+def tag_text(tag: str) -> str:
+    """A keyword as the text mode writes it: quoted when it is not one plain word."""
+    return f"#{tag}" if _BARE_TAG_RE.fullmatch(tag) else f'#"{tag}"'
+
+
+def comment_tags(tags: list[str]) -> str:
+    """The `tags=` part of an id comment, quoted when a keyword holds a space."""
+    if not tags:
+        return ""
+    joined = ",".join(tags)
+    return f' tags="{joined}"' if " " in joined else f" tags={joined}"
 
 
 def split_comment_tags(value: str | None) -> list[str]:

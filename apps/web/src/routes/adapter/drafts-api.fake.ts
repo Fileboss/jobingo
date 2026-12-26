@@ -32,6 +32,7 @@ const item = (id: string, original: string, extra: Partial<DraftItem> = {}): Dra
 export class FakeDraftsApi {
 	choicesSent: DraftChoices[] = [];
 	pdfRequests = 0;
+	pages = 1;
 
 	draft: DraftView = {
 		id: 7,
@@ -128,7 +129,7 @@ export class FakeDraftsApi {
 			await route.fulfill({
 				contentType: 'application/pdf',
 				headers: {
-					'X-Page-Count': '1',
+					'X-Page-Count': String(this.pages),
 					'X-Missing-Items': '0',
 					'Content-Disposition': 'inline; filename="cv-alex-moreau.pdf"'
 				},

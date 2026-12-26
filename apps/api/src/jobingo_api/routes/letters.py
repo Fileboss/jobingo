@@ -5,7 +5,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from jobingo.services import letters
-from jobingo.services.letters import LetterSummary, LetterTexts, LetterView
+from jobingo.services.applications import get_application
+from jobingo.services.letters import LetterContent, LetterSummary, LetterText, LetterView
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
 from jobingo_api.schemas import Refused
@@ -34,8 +35,13 @@ def set_company_notes(
     return Response(status_code=204)
 
 
-@router.get("/applications/{application_id}/letters")
+@router.get(
+    "/applications/{application_id}/letters",
+    responses={404: {"description": "No such application"}},
+)
 def list_letters(application_id: int, user: CurrentUser, conn: DbConn) -> list[LetterSummary]:
+    if get_application(conn, user.id, application_id) is None:
+        raise HTTPException(status_code=404, detail=_NO_APPLICATION)
     return letters.list_letters(conn, user.id, application_id)
 
 
@@ -70,6 +76,19 @@ def propose_letter(
     return letter
 
 
+@router.post(
+    "/applications/{application_id}/letters/empty",
+    status_code=201,
+    responses={404: {"description": "No such application"}},
+)
+def compose_letter(application_id: int, user: CurrentUser, conn: DbConn) -> LetterView:
+    """An empty letter to compose by hand and from the user's blocks: no model call."""
+    letter = letters.compose_letter(conn, user.id, application_id)
+    if letter is None:
+        raise HTTPException(status_code=404, detail=_NO_APPLICATION)
+    return letter
+
+
 _LETTER_404: dict[int | str, dict[str, Any]] = {404: {"description": "No such letter"}}
 
 
@@ -88,15 +107,81 @@ def delete_letter(letter_id: int, user: CurrentUser, conn: DbConn) -> Response:
     return Response(status_code=204)
 
 
-@router.put("/letters/{letter_id}/texts", responses=_LETTER_404)
-def save_letter_texts(
-    letter_id: int, body: Annotated[LetterTexts, Body()], user: CurrentUser, conn: DbConn
+@router.put("/letters/{letter_id}/content", responses=_LETTER_404)
+def save_letter_content(
+    letter_id: int, body: Annotated[LetterContent, Body()], user: CurrentUser, conn: DbConn
 ) -> LetterView:
-    """The user's texts: theirs, so not checked for facts, only for the limits."""
-    letter = letters.save_texts(conn, user.id, letter_id, body)
+    """The letter's paragraphs, in order: the user's words, so not checked for facts."""
+    letter = letters.save_content(conn, user.id, letter_id, body)
     if letter is None:
         raise HTTPException(status_code=404, detail=_NO_LETTER)
     return letter
+
+
+class AdaptBody(BaseModel):
+    # None: every paragraph.
+    paragraph_ids: list[str] | None = Field(default=None, max_length=30)
+
+
+@router.post(
+    "/letters/{letter_id}/adapt",
+    response_model=LetterView,
+    responses={
+        400: {"model": Refused, "description": "Nothing to adapt, or contact details"},
+        **_LETTER_404,
+        **LLM_RESPONSES,
+    },
+)
+def adapt_letter(
+    letter_id: int,
+    body: Annotated[AdaptBody, Body()],
+    user: CurrentUser,
+    conn: DbConn,
+    client: LlmClient,
+    budget: LlmBudget,
+) -> LetterView | JSONResponse:
+    """One call that proposes a text for each paragraph, checked by code. The letter does
+    not change until the user takes a proposal."""
+    if client is None:
+        return not_configured()
+    try:
+        letter = letters.adapt_letter(conn, client, budget, user.id, letter_id, body.paragraph_ids)
+    except letters.LetterNotPossibleError as error:
+        return refused(400, str(error))
+    except Exception as error:
+        answer = llm_refusal(error)
+        if answer is None:
+            raise
+        return answer
+    if letter is None:
+        raise HTTPException(status_code=404, detail=_NO_LETTER)
+    return letter
+
+
+class SettleBody(BaseModel):
+    paragraph: str = Field(max_length=64)
+    accepted: bool
+
+
+@router.post("/letters/{letter_id}/adaptations/settle", status_code=204, responses=_LETTER_404)
+def settle_adaptation(
+    letter_id: int, body: Annotated[SettleBody, Body()], user: CurrentUser, conn: DbConn
+) -> Response:
+    """The user took a proposal, or kept their text: it is no longer shown."""
+    if not letters.settle_adaptation(conn, user.id, letter_id, body.paragraph, body.accepted):
+        raise HTTPException(status_code=404, detail="Proposition introuvable")
+    return Response(status_code=204)
+
+
+@router.get(
+    "/letters/{letter_id}/text",
+    responses={404: {"description": "No such letter"}},
+)
+def get_letter_text(letter_id: int, user: CurrentUser, conn: DbConn) -> LetterText:
+    text = letters.as_text(conn, user.id, letter_id)
+    if text is None:
+        raise HTTPException(status_code=404, detail=_NO_LETTER)
+    return text
 
 
 @router.get(

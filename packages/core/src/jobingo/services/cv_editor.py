@@ -9,7 +9,7 @@ import this module, and that no other module writes `cv_versions`.
 import psycopg
 
 from jobingo.db import Conn
-from jobingo.domain.cv_diagnostics import CvDiagnostic, diagnose_cv, diagnose_fields
+from jobingo.domain.cv_diagnostics import CvDiagnostic, diagnose_cv
 from jobingo.domain.cv_document import CvDocument, CvLang, FormDraft, TextDraft, draft_markdown
 from jobingo.domain.cv_fields import canonical_stored
 from jobingo.domain.profile import parse_cv_markdown
@@ -71,9 +71,4 @@ def save_cv(
             raise CvConflictError(document_of(load_cv(conn, user_id, lang), lang)) from error
         saved = load_cv(conn, user_id, lang)
 
-    document = document_of(saved, lang)
-    if isinstance(draft, FormDraft):
-        # A dropped keyword is no longer in what was stored: say so now.
-        dropped = diagnose_fields(draft.fields)
-        return document.model_copy(update={"diagnostics": dropped + document.diagnostics})
-    return document
+    return document_of(saved, lang)

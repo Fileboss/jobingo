@@ -33,6 +33,14 @@ _MONTHS = (
 )
 
 
+# The frame's words, the same in the PDF and in the text to copy.
+GREETING = "Madame, Monsieur,"
+CLOSING = (
+    "Dans l’attente de vous rencontrer, je vous prie d’agréer, Madame, Monsieur, l’expression de"
+    " mes salutations distinguées."
+)
+
+
 @dataclass(frozen=True)
 class RenderedLetter:
     pdf: bytes
@@ -55,7 +63,7 @@ _UNIT_SPACE = re.compile(r"(?<=\d) (?=%|€|k€)")
 
 
 def paragraphs(text: str) -> list[str]:
-    """A slot's text as paragraphs, split on blank lines."""
+    """A text as the letter's paragraphs, split on blank lines."""
     return [
         _UNIT_SPACE.sub("\u00a0", " ".join(block.split()))
         for block in text.split("\n\n")
@@ -63,8 +71,19 @@ def paragraphs(text: str) -> list[str]:
     ]
 
 
+def letter_subject(offer_title: str) -> str:
+    return f"candidature — {offer_title}"
+
+
+def letter_text(texts: list[str], identity: Identity) -> str:
+    """The letter as the body of an e-mail: from the greeting to the signature, without the
+    contact details, the date and the recipient that a page opens with."""
+    body = [paragraph for text in texts for paragraph in paragraphs(text)]
+    return "\n\n".join([GREETING, *body, CLOSING, *([identity.name] if identity.name else [])])
+
+
 def render_letter(
-    texts: dict[str, str],
+    texts: list[str],
     identity: Identity,
     *,
     offer_title: str,
@@ -82,8 +101,10 @@ def render_letter(
         identity=identity,
         date=f"Le {french_date(day)}",
         recipient=recipient,
-        offer_title=offer_title,
-        slots={spec.name: paragraphs(texts.get(spec.name, "")) for spec in manifest.slots},
+        subject=letter_subject(offer_title),
+        greeting=GREETING,
+        closing=CLOSING,
+        paragraphs=[paragraph for text in texts for paragraph in paragraphs(text)],
     )
     css = (letter_dir / "style.css").read_text(encoding="utf-8")
     rendered = render_pdf(html, css, letter_dir)

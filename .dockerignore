@@ -1,0 +1,21 @@
+# Only what the image needs: never local data, secrets or caches.
+**/.env
+**/.env.*
+data/
+evals/.env
+evals/.cache/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.svelte-kit/
+apps/web/build/
+apps/web/test-results/
+apps/web/playwright-report/
+.git/
+.claude/
+docs/
+tests/
+*.dump
+*.sqlite

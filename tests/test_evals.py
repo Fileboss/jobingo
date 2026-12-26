@@ -11,9 +11,11 @@ from pydantic import BaseModel
 from evals.harness import CachingClient, EvalBudgetExceededError, EvalConfig, Workspace
 from evals.run import run_suite
 from evals.suites import SUITES, load_cases, run_select_cv
+from jobingo.domain.letter_adaptation import AdaptedParagraph
 from jobingo.llm.anthropic_client import AnthropicLLMClient
 from jobingo.llm.client import LLMUnavailable, LLMValidationError, Prompt, Usage
 from jobingo.llm.fake import FakeLLMClient
+from jobingo.llm.tasks.adapt_letter import AdaptLetterOutput
 from jobingo.llm.tasks.select_cv_content import SELECT_CV_CONTENT_TASK
 from jobingo.render.pdf import engine_available
 
@@ -65,6 +67,7 @@ def test_the_eval_key_never_comes_from_the_shell(
     assert EvalConfig(_env_file=None).anthropic_api_key is None  # pyright: ignore[reportCallIssue]
     with pytest.raises(SystemExit):
         config.api_key()
+    assert config.setup("writing") == "claude-sonnet-5-6.adaptive-low"  # a setup names it all
 
 
 def test_the_example_key_file_lists_every_setting_with_its_default():
@@ -80,10 +83,6 @@ def test_the_example_key_file_lists_every_setting_with_its_default():
     assert values.pop("ANTHROPIC_API_KEY") == ""
     defaults = EvalConfig(_env_file=None)  # pyright: ignore[reportCallIssue]
     assert values == {name.upper(): getattr(defaults, name.lower()) for name in values}
-
-
-def test_a_setup_names_the_model_and_its_settings(config: EvalConfig):
-    assert config.setup("writing") == "claude-sonnet-5-5.off-medium"
 
 
 def test_an_answer_is_paid_once(tmp_path: Path, inner: AnthropicLLMClient):
@@ -147,7 +146,7 @@ def test_a_suite_grades_each_case_and_records_the_run(
     assert summary["passed"] is None  # no threshold yet
     assert summary["spend"]["live_calls"] == 14
     [path] = results.iterdir()
-    assert path.name == "select_cv_content.v14.claude-sonnet-5-5.off-medium.json"
+    assert path.name == "select_cv_content.v14.claude-sonnet-5-6.adaptive-low.json"
     stored = json.loads(path.read_text(encoding="utf-8"))
     first = stored["rows"][0]
     assert (first["id"], first["passed"], first["missing"]) == ("cv-01", True, [])
@@ -217,6 +216,8 @@ def test_the_extraction_suite_compares_fields_case_by_case(
 def test_the_ranking_suite_correlates_scores_with_the_hand_made_ranking(
     tmp_path: Path, config: EvalConfig, inner: AnthropicLLMClient, database_url: str
 ):
+    from tests.ratings import rated
+
     from evals.suites import spearman
     from jobingo.llm.tasks.score_offer import ScoreOfferOutput
 
@@ -231,7 +232,7 @@ def test_the_ranking_suite_correlates_scores_with_the_hand_made_ranking(
         rating = 10 - 10 * (case["rank"] - 1) / len(cases)
         fake.queue(
             "score_offer",
-            ScoreOfferOutput(mission=rating, stack=rating, salary=rating, culture=rating),
+            ScoreOfferOutput(ratings=rated(rating, rating, rating), salary=rating),
         )
 
     summary = run_suite(
@@ -242,9 +243,14 @@ def test_the_ranking_suite_correlates_scores_with_the_hand_made_ranking(
     )
 
     assert summary["score"] == 1.0
+    assert summary["detail"]["rho_tech"] == summary["detail"]["rho_communication"] == 1.0
     assert summary["threshold"] == 0.85 and summary["passed"] is True
     _, prompt = fake.prompts[0]
     assert "plateformes de données" in prompt.user  # the fictional objectives
+    assert "id=c2 | Stack technique" in prompt.user
+    # Each profile is scored with its own CV and criteria.
+    _, other = fake.prompts[-1]
+    assert "id=c3 | Secteur" in other.user and "reseaux-sociaux" in other.user
 
 
 def test_the_letter_suite_fails_a_case_with_a_refused_slot(
@@ -418,3 +424,50 @@ def test_what_does_not_serve_the_offer_may_complete_the_page_but_not_serve_it(
 
     assert fine["passed"] and fine["serving_wrongly"] == []
     assert not wrong["passed"] and wrong["serving_wrongly"] == ["colibri-01"]
+
+
+def test_a_run_the_api_refused_records_no_score(
+    tmp_path: Path, config: EvalConfig, inner: AnthropicLLMClient, database_url: str
+):
+    down = LLMUnavailable("invalid x-api-key", model="claude-sonnet-5-6", usage=Usage(), request={})
+    fake = FakeLLMClient()
+    for _ in load_cases("adapt_letter"):
+        fake.queue("adapt_letter", down)
+
+    summary = run_suite(
+        SUITES["adapt_letter"],
+        config,
+        CachingClient(inner, Decimal(5), tmp_path / "cache", live=fake),
+        results_dir=tmp_path / "results",
+    )
+
+    assert summary["score"] is None
+    assert "invalid x-api-key" in summary["stopped"]
+    assert not (tmp_path / "results").exists()
+
+
+def test_the_adaptation_suite_grades_the_letter_as_it_would_leave(
+    tmp_path: Path, config: EvalConfig, inner: AnthropicLLMClient, database_url: str
+):
+    cases = load_cases("adapt_letter")
+    fake = FakeLLMClient(usage=Usage(input_tokens=900, output_tokens=150, attempts=1))
+    for case in cases:
+        text = case["paragraphs"]["p1"]
+        if case["id"] != "ada-02":  # which keeps the name of another employer
+            text = f"Pour {case['must_mention'][0]}."
+        fake.queue(
+            "adapt_letter", AdaptLetterOutput(paragraphs=[AdaptedParagraph(id="p1", text=text)])
+        )
+
+    run_suite(
+        SUITES["adapt_letter"],
+        config,
+        CachingClient(inner, Decimal(5), tmp_path / "cache", live=fake),
+        results_dir=tmp_path / "results",
+    )
+
+    stored = json.loads(next((tmp_path / "results").iterdir()).read_text(encoding="utf-8"))
+    failed = {row["id"]: row for row in stored["rows"] if not row["passed"]}
+    assert list(failed) == ["ada-02"]
+    assert failed["ada-02"]["absent"] == ["Clairière"]
+    assert failed["ada-02"]["present"] == ["Musée des Vagues"]

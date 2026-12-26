@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { IdentityEditor, identityFields } from '#lib/identity/editor.svelte.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
 
 	const editor = new IdentityEditor();
 	let picker = $state<HTMLInputElement>();
@@ -10,6 +11,7 @@
 	onMount(() => {
 		editor.load();
 	});
+	onDestroy(() => editor.leave());
 
 	let status = $derived.by(() => {
 		if (editor.busy === 'save') return 'Enregistrement…';
@@ -54,11 +56,14 @@
 			<div role="alert" class="bg-paper px-5 py-8">
 				<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
 				<p class="mt-1 mb-4">
-					Votre identité n’a pas pu être chargée. Vérifiez que l’API tourne, puis :
+					Votre identité n’a pas pu être chargée. Vérifiez votre connexion à Internet, puis :
 				</p>
 				<Button onclick={() => editor.load()}>Réessayer</Button>
 			</div>
 		{:else}
+			{#if editor.restored && editor.dirty}
+				<RestoredNotice class="mb-6" ondiscard={() => editor.discard()} />
+			{/if}
 			{#if editor.failure}
 				<p role="alert" class="mb-6 bg-alert px-5 py-3 font-bold text-white">{editor.failure}</p>
 			{/if}
@@ -84,7 +89,7 @@
 									autocomplete={field.autocomplete}
 									placeholder={field.placeholder}
 									maxlength={300}
-									class="block w-full border-0 border-b border-ink/40 bg-transparent px-0 py-1 font-medium text-ink placeholder:text-ink-soft focus:border-ink focus:ring-0"
+									class="block w-full border-0 border-b border-ink/40 bg-transparent px-0 py-1 font-medium text-ink placeholder:text-ink-soft focus:border-ink focus:ring-0 focus-visible:shadow-[0_1px_0_0_var(--color-ink)]"
 								/>
 							</label>
 						{/each}

@@ -64,6 +64,9 @@
 	{/each}
 	{#if report}
 		<span class="text-ink-soft">depuis le {formatLongDay(report.since.slice(0, 10))}</span>
+		{#if report.all_accounts}
+			<span class="rounded-sm bg-postit px-2 font-bold text-ink">Tous les comptes</span>
+		{/if}
 	{/if}
 </div>
 
@@ -72,7 +75,9 @@
 {:else if status === 'unavailable'}
 	<div role="alert">
 		<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
-		<p class="mt-1 mb-4">Le journal n’a pas pu être lu. Vérifiez que l’API tourne, puis :</p>
+		<p class="mt-1 mb-4">
+			Le journal n’a pas pu être lu. Vérifiez votre connexion à Internet, puis :
+		</p>
 		<Button onclick={() => load(days)}>Réessayer</Button>
 	</div>
 {:else if report && total}
@@ -132,7 +137,10 @@
 
 		<aside class="grid content-start gap-5" aria-label="Plafonds et modèles">
 			<section aria-labelledby="budget-title" class="grid gap-4 bg-bristol-blue/60 px-4 py-4">
-				<h2 id="budget-title" class="font-extrabold text-ink">Plafonds de dépense</h2>
+				<div>
+					<h2 id="budget-title" class="font-extrabold text-ink">Plafonds de dépense</h2>
+					<p class="text-sm text-ink-soft">Tous comptes confondus : une seule clé paie.</p>
+				</div>
 				<BudgetMeter
 					label="Aujourd’hui"
 					spent={report.budget.today_usd}
@@ -242,5 +250,33 @@
 				</table>
 			</div>
 		</section>
+
+		{#if report.all_accounts}
+			<section aria-labelledby="accounts-title" class="mt-10 max-w-xl">
+				<h2 id="accounts-title" class="mb-3 text-2xl font-extrabold text-ink">Par compte</h2>
+				{#if report.accounts.length}
+					<table class="w-full text-left tabular-nums">
+						<thead>
+							<tr class="border-b-2 border-ink text-sm text-ink-soft">
+								<th class="py-2 pr-4 font-bold">Compte</th>
+								<th class="py-2 pr-4 text-right font-bold">Appels</th>
+								<th class="py-2 text-right font-bold">Coût</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each report.accounts as row (row.account)}
+								<tr class="border-b border-ink/10">
+									<td class="py-2 pr-4 font-bold">{row.account}</td>
+									<td class="py-2 pr-4 text-right">{formatInteger(row.calls)}</td>
+									<td class="py-2 text-right font-bold">{formatUsd(row.cost_usd)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				{:else}
+					<p class="text-ink-soft">Aucun appel sur la période.</p>
+				{/if}
+			</section>
+		{/if}
 	{/if}
 {/if}

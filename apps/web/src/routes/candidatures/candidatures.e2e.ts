@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
+import { installMe } from '../me-api.fake.ts';
 
 type Schemas = components['schemas'];
 type ApplicationView = Schemas['ApplicationView'];
@@ -24,6 +25,8 @@ class FakeApplicationsApi {
 		salary_score: null,
 		salary_min: null,
 		salary_max: null,
+		salary_period: 'an',
+		url: 'https://agrimetrics.example/jobs/7',
 		contact: { name: '', email: '', phone: '' },
 		company_notes: '',
 		events: [],
@@ -168,7 +171,7 @@ test('a CV is adapted from the application', async ({ page }) => {
 
 test('an application without offer can be added', async ({ page }) => {
 	const api = await open(page, '/candidatures');
-	await expect(page.getByRole('link', { name: 'Développeur Python' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Développeur Python', exact: true })).toBeVisible();
 	await page.getByLabel('Poste').fill('Candidature spontanée');
 	await page.getByRole('button', { name: 'Créer la candidature spontanée' }).click();
 	await expect(page).toHaveURL(/\/candidatures\/5$/);
@@ -197,7 +200,7 @@ test('a letter is written from the application, or says why not', async ({ page 
 			: route.fulfill({ json: [] })
 	);
 	await page.goto('/candidatures/5');
-	await page.getByRole('button', { name: 'Rédiger une lettre' }).click();
+	await page.getByRole('button', { name: 'Rédiger une lettre avec l’IA' }).click();
 	await expect(page.getByRole('alert')).toContainText('Votre CV est vide');
 });
 
@@ -255,6 +258,10 @@ test('the applications follow the stars first, hide the closed ones, and filter'
 	await page.route('**/api/applications', (route) => route.fulfill({ json: rows }));
 	await page.goto('/candidatures');
 	const titles = page.locator('tbody tr td:nth-child(2) a');
+	// The original offer opens beside the app.
+	const link = page.getByRole('link', { name: 'Voir l’annonce d’origine : Sans note' });
+	await expect(link).toHaveAttribute('href', 'https://agrimetrics.example/jobs/7');
+	await expect(link).toHaveAttribute('target', '_blank');
 
 	await expect(titles).toHaveText(['Quatre étoiles', 'Deux étoiles', 'Sans note']);
 	await expect(page.getByText('3 candidatures', { exact: true })).toBeVisible();
@@ -262,10 +269,32 @@ test('the applications follow the stars first, hide the closed ones, and filter'
 	await page.getByLabel('Afficher les clôturées').check();
 	await expect(titles).toHaveText(['Refusée', 'Quatre étoiles', 'Deux étoiles', 'Sans note']);
 
-	await page.getByLabel('Étoiles').selectOption('3');
+	await page.getByRole('combobox', { name: 'Étoiles' }).selectOption('3');
 	await expect(titles).toHaveText(['Refusée', 'Quatre étoiles']);
 
 	await page.getByRole('button', { name: 'Tout réinitialiser' }).click();
 	await page.getByRole('columnheader', { name: 'Adéquation' }).getByRole('button').click();
 	await expect(titles).toHaveText(['Quatre étoiles', 'Deux étoiles', 'Sans note']);
 });
+
+for (const mailEnabled of [true, false]) {
+	test(`with mail ${mailEnabled ? 'on' : 'off'}, the screens offer what the server does`, async ({
+		page
+	}) => {
+		await installMe(page, mailEnabled);
+		await open(page, '/candidatures/5');
+		await expect(page.getByText('alex', { exact: true })).toBeVisible();
+
+		const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+		await expect(nav.getByRole('link', { name: 'Échanges' })).toHaveCount(mailEnabled ? 1 : 0);
+		await expect(page.getByRole('button', { name: 'Écrire au contact' })).toHaveCount(
+			mailEnabled ? 1 : 0
+		);
+		await expect(page.getByRole('heading', { name: 'Échanges' })).toHaveCount(mailEnabled ? 1 : 0);
+
+		if (!mailEnabled) {
+			await page.goto('/echanges');
+			await expect(page.getByText('La messagerie est désactivée ici.')).toBeVisible();
+		}
+	});
+}

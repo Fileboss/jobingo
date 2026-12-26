@@ -43,5 +43,6 @@ SELECT_CV_CONTENT_TASK: Task[SelectCvContentInput, CvRanking] = Task(
     system_template="select_cv_content.v14.system.md",
     prompt_version=14,
     schema_model=CvRankingSchema,
-    max_tokens=8000,
+    # The model's thinking counts in it, beside the answer.
+    max_tokens=20000,
 )

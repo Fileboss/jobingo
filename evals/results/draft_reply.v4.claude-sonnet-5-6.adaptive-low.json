@@ -1,0 +1,95 @@
+{
+  "summary": {
+    "suite": "draft_reply",
+    "metric": "brouillons sans problème relevé par le code, trous au format attendu",
+    "prompt_version": 4,
+    "setup": "claude-sonnet-5-6.adaptive-low",
+    "model": "claude-sonnet-5-6",
+    "thinking": "adaptive",
+    "effort": "low",
+    "score": 1.0,
+    "threshold": null,
+    "passed": null,
+    "detail": {
+      "drafts_without_problem": "6/6",
+      "problems": [],
+      "placeholders": []
+    },
+    "cases": 6,
+    "spend": {
+      "live_calls": 6,
+      "cached_calls": 0,
+      "input_tokens": 1204,
+      "output_tokens": 1261,
+      "cache_read_tokens": 9840,
+      "cache_write_tokens": 1968,
+      "cost_usd": "0.020923",
+      "latency_p50_ms": 1879,
+      "latency_p95_ms": 1962
+    },
+    "stopped": null,
+    "run_at": "2026-12-23T12:12:16+00:00"
+  },
+  "rows": [
+    {
+      "id": "rep-01",
+      "intent": "accepter_entretien",
+      "passed": true,
+      "problems": [],
+      "placeholders": [],
+      "subject": "Re : Entretien — Développeur backend",
+      "body": "Bonjour,\n\nMerci pour votre message. Le mardi 6 octobre 2026 à 14 h me convient pour un entretien en visio.\n\nPouvez-vous me confirmer ce créneau et m'indiquer comment me connecter ?\n\nCordialement,",
+      "notes": ""
+    },
+    {
+      "id": "rep-02",
+      "intent": "decliner",
+      "passed": true,
+      "problems": [],
+      "placeholders": [],
+      "subject": "Re : Poste en régie chez un grand compte",
+      "body": "Bonjour,\n\nJe vous remercie pour votre message et pour votre proposition. J'ai accepté un autre poste, je ne vais donc pas y donner suite.\n\nJe vous souhaite une bonne continuation dans votre recherche.\n\nCordialement,",
+      "notes": ""
+    },
+    {
+      "id": "rep-03",
+      "intent": "demander_precisions",
+      "passed": true,
+      "problems": [],
+      "placeholders": [],
+      "subject": "Re: votre profil GitHub",
+      "body": "Bonjour,\n\nMerci pour votre message. Avant d'aller plus loin, pourriez-vous me préciser la part de télétravail prévue pour ce poste, ainsi que la fourchette de salaire envisagée ?\n\nJe vous remercie par avance pour ces précisions.\n\nCordialement,",
+      "notes": "Le brouillon ne dit pas si le sujet vous intéresse : ajoutez-le si vous souhaitez répondre à la question posée."
+    },
+    {
+      "id": "rep-04",
+      "intent": "relancer",
+      "passed": true,
+      "problems": [],
+      "placeholders": [],
+      "subject": "Re : Accusé de réception — Ingénieur logiciel backend",
+      "body": "Bonjour,\n\nJe me permets de revenir vers vous au sujet de ma candidature au poste d'ingénieur logiciel backend, dont vous avez accusé réception. Pourriez-vous m'indiquer où en est son examen ?\n\nJe reste disponible pour échanger avec vous.\n\nCordialement,",
+      "notes": "Le message annonçait un retour sous dix jours, sans que sa date soit indiquée ici : vérifiez que ce délai est écoulé avant d'envoyer."
+    },
+    {
+      "id": "rep-05",
+      "intent": "remercier",
+      "passed": true,
+      "problems": [],
+      "placeholders": [],
+      "subject": "Re : Entretien final avec la CTO",
+      "body": "Bonjour,\n\nJe vous remercie pour l'échange avec votre CTO au sujet de la plateforme de données. J'ai apprécié ce moment et je reste disponible si vous avez besoin d'un complément d'information.\n\nCordialement,",
+      "notes": "Le message reçu est une invitation à un entretien le lundi 5 octobre 2026 à 17 h : n'envoyez ce remerciement que si l'entretien a bien eu lieu. Ce brouillon ne confirme pas votre présence à ce rendez-vous."
+    },
+    {
+      "id": "rep-06",
+      "intent": "accepter_entretien",
+      "passed": true,
+      "problems": [],
+      "placeholders": [],
+      "subject": "Re : Prochaine étape",
+      "body": "Bonjour,\n\nMerci pour votre message. J'accepte avec plaisir l'entretien technique de 90 minutes. La semaine prochaine, je peux vous proposer jeudi matin ou vendredi matin.\n\nPourriez-vous me confirmer le créneau qui vous convient ?\n\nCordialement,",
+      "notes": "Aucune heure précise n'est proposée : vérifiez que vos matinées de jeudi et vendredi permettent bien un entretien de 90 minutes."
+    }
+  ]
+}

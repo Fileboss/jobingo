@@ -1,5 +1,6 @@
 import { api } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
+import { drop, keep, take } from '#lib/unsaved/unsaved.svelte.ts';
 import type { CvDiagnostic } from './diagnostics.ts';
 
 type Schemas = components['schemas'];
@@ -11,6 +12,17 @@ export type CvMode = 'form' | 'text';
 const lang = 'fr';
 const path = { params: { path: { lang } } } as const;
 const DIAGNOSTICS_DELAY_MS = 500;
+const UNSAVED_KEY = 'cv';
+
+/** The draft left unsaved on another screen, with the version it was written over. */
+type Kept = {
+	mode: CvMode;
+	text: string;
+	fields: CvFields;
+	changedBeforeSwitch: boolean;
+	started: boolean;
+	stored: CvDocument | null;
+};
 
 const emptyFields = (): CvFields => ({
 	front: '',
@@ -57,6 +69,8 @@ export class CvEditor {
 	busy = $state<'save' | 'switch' | null>(null);
 	/** A new CV stays on the empty state until the user starts writing. */
 	started = $state(false);
+	/** The draft shown was left unsaved on an earlier visit. */
+	restored = $state(false);
 
 	/** What the draft looked like when it last matched the stored CV. */
 	#baseline = $state('');
@@ -87,6 +101,43 @@ export class CvEditor {
 		this.rejected = [];
 		this.conflict = null;
 		this.failure = null;
+		this.restored = false;
+		drop(UNSAVED_KEY);
+	}
+
+	/** Puts back a draft left unsaved. It keeps the version it was written over, so that a
+	 * save over a CV changed since then meets the conflict screen instead of replacing it. */
+	#resume(kept: Kept) {
+		this.mode = kept.mode;
+		this.#baseline = this.draftKey;
+		this.text = kept.text;
+		this.fields = kept.fields;
+		this.#changedBeforeSwitch = kept.changedBeforeSwitch;
+		this.started = kept.started;
+		this.stored = kept.stored;
+		this.restored = true;
+		this.#check();
+	}
+
+	/** The screen goes: an unsaved draft is kept for the next visit. */
+	leave() {
+		clearTimeout(this.#timer);
+		// Before the load ends, the empty draft is not input.
+		if (this.status !== 'ready' || !this.dirty) return;
+		keep(UNSAVED_KEY, {
+			mode: this.mode,
+			text: this.text,
+			fields: $state.snapshot(this.fields),
+			changedBeforeSwitch: this.#changedBeforeSwitch,
+			started: this.started,
+			stored: this.stored
+		} satisfies Kept);
+	}
+
+	/** Drops the kept draft for what is stored now. */
+	async discard() {
+		drop(UNSAVED_KEY);
+		await this.load();
 	}
 
 	async load() {
@@ -94,7 +145,9 @@ export class CvEditor {
 		try {
 			const { data } = await api.GET('/api/cv/{lang}', path);
 			if (!data) throw new Error('no document');
+			const kept = take<Kept>(UNSAVED_KEY);
 			this.#adopt(data);
+			if (kept) this.#resume(kept);
 			this.status = 'ready';
 		} catch {
 			this.status = 'unavailable';

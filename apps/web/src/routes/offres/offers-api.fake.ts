@@ -14,6 +14,7 @@ export const offer = (id: number, title: string, extra: Partial<Offer> = {}): Of
 	remote: 'hybride',
 	salary_min: 60000,
 	salary_max: 70000,
+	salary_period: 'an',
 	url: 'https://stratus.example/jobs/12',
 	description_md: 'Vous concevrez les API de notre produit.',
 	llm_call_id: 12,
@@ -36,13 +37,17 @@ export const score = (
 	passed_filters: true,
 	eliminated_by: [],
 	unknown: [],
-	criteria: { mission: 8, stack: 9, salary: 6, culture: 7 },
+	criteria: [
+		{ label: 'Mission', weight: 2, rating: 8 },
+		{ label: 'Stack technique', weight: 2, rating: 9 },
+		{ label: 'Culture', weight: 1, rating: 7 }
+	],
+	salary_rating: 6,
 	fit_score: value,
 	salary_score: 60,
 	summary: 'Bon accord avec la plateforme de données visée.',
 	strengths: ['Airflow et PostgreSQL'],
 	gaps: ['Kubernetes peu pratiqué'],
-	weights: { mission: 2, stack: 2, culture: 1 },
 	llm_call_id: 21,
 	created_at: '2026-11-07T09:00:00Z',
 	stale: false,
@@ -71,6 +76,9 @@ export class FakeOffersApi {
 	scoreRequests = 0;
 	decisions: (string | null)[] = [];
 	texts: string[] = [];
+	urls: (string | null)[] = [];
+	edits: Record<string, unknown>[] = [];
+	deleted: number[] = [];
 	/** What the next intake answers: new offers, a known one completed, or none. */
 	intakeAnswer: 'new' | 'merged' | 'none' = 'new';
 
@@ -101,6 +109,7 @@ export class FakeOffersApi {
 		});
 		await page.route('**/api/offers/intake', async (route) => {
 			this.texts.push(route.request().postDataJSON().text);
+			this.urls.push(route.request().postDataJSON().url);
 			if (this.intakeAnswer === 'none') {
 				return route.fulfill({
 					status: 422,
@@ -114,6 +123,7 @@ export class FakeOffersApi {
 						offers: [this.offers[0]],
 						merged_ids: [1],
 						llm_call_id: 13,
+						url_ignored: false,
 						unscored_ids: [],
 						scoring_error: null
 					}
@@ -138,16 +148,55 @@ export class FakeOffersApi {
 					offers: added,
 					merged_ids: [],
 					llm_call_id: 13,
+					url_ignored: this.urls.at(-1) !== null,
 					unscored_ids: [],
 					scoring_error: null
 				}
 			});
 		});
-		await page.route(/\/api\/offers\/\d+$/, (route) => {
-			const id = Number(route.request().url().split('/').at(-1));
+		await page.route(/\/api\/offers\/\d+\/applications$/, (route) => {
+			const id = Number(route.request().url().split('/').at(-2));
+			const found = this.offers.find((o) => o.id === id)!;
+			const followers: Schemas['OfferFollower'][] = found.application_id
+				? [
+						{
+							id: found.application_id,
+							title: found.title,
+							company_name: found.company_name,
+							status: 'entretien',
+							adapted_cvs: 2,
+							letters: 1,
+							waiting_sends: 0
+						}
+					]
+				: [];
+			return route.fulfill({ json: followers });
+		});
+		await page.route(/\/api\/offers\/\d+(\?.*)?$/, (route) => {
+			const url = new URL(route.request().url());
+			const id = Number(url.pathname.split('/').at(-1));
 			const found = this.offers.find((o) => o.id === id);
 			if (!found) return route.fulfill({ status: 404, json: { detail: 'Offre introuvable' } });
-			return route.fulfill({ json: { ...found, application_id: null } });
+			const method = route.request().method();
+			if (method === 'DELETE') {
+				const confirmed = url.searchParams.getAll('applications').map(Number);
+				if (found.application_id && !confirmed.includes(found.application_id))
+					return route.fulfill({
+						status: 409,
+						json: { message: 'Une candidature suit cette offre.' }
+					});
+				this.deleted.push(id);
+				this.offers = this.offers.filter((o) => o.id !== id);
+				return route.fulfill({ status: 204 });
+			}
+			if (method === 'PUT') {
+				const edit = route.request().postDataJSON();
+				this.edits.push(edit);
+				Object.assign(found, edit, {
+					current_score: found.current_score && { ...found.current_score, stale: true }
+				});
+			}
+			return route.fulfill({ json: { application_id: null, ...found } });
 		});
 	}
 }

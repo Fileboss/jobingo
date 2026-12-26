@@ -14,6 +14,7 @@
 	} from '#lib/applications/format.ts';
 	import StatusPill from '#lib/applications/StatusPill.svelte';
 	import { salaryLabel, salarySortValue } from '#lib/offers/format.ts';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import SortHeader from '#lib/tables/SortHeader.svelte';
 	import TableControls from '#lib/tables/TableControls.svelte';
 	import { changeParams } from '#lib/tables/navigate.ts';
@@ -30,12 +31,20 @@
 	import Stars from '#lib/ui/Stars.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	let applications = $state.raw<ApplicationSummary[] | null>(null);
 	let unavailable = $state(false);
 	let title = $state('');
 	let company = $state('');
 	let failure = $state<string | null>(null);
+	const unsaved = new Unsaved({
+		key: 'candidatures:spontanee',
+		read: () => ({ title, company }),
+		write: (kept) => ({ title, company } = kept)
+	});
+	unsaved.loaded();
 
 	async function load() {
 		try {
@@ -61,6 +70,7 @@
 				failure = 'Cette candidature est refusée.';
 				return;
 			}
+			unsaved.saved();
 			await goto(resolve('/candidatures/[id]', { id: String(data.id) }));
 		} catch {
 			failure = 'Le serveur ne répond pas. Réessayez.';
@@ -214,6 +224,7 @@
 										class="pr-4"
 									/>
 									<SortHeader column="relance" label="Relance" {sort} {onsort} class="pr-4" />
+									<th class="pr-4 font-bold">Annonce</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -261,6 +272,9 @@
 												<span class="text-ink-soft">—</span>
 											{/if}
 										</td>
+										<td class="py-2 pr-4 text-sm">
+											<OfferLink url={application.url} title={application.title} label="Voir" />
+										</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -272,6 +286,9 @@
 
 		<BristolCard title="Candidature spontanée" colour="yellow">
 			<form class="grid gap-3" onsubmit={create}>
+				{#if unsaved.restored && unsaved.dirty}
+					<RestoredNotice blank ondiscard={() => unsaved.discard()} />
+				{/if}
 				<p class="text-sm">
 					Sans offre : une candidature spontanée, ou une recommandation. Les autres naissent d’une
 					<a href={resolve('/offres')} class="font-bold text-ink">offre</a>.
@@ -280,6 +297,8 @@
 					<span class="font-bold">Poste</span>
 					<input
 						bind:value={title}
+						name="title"
+						autocomplete="off"
 						required
 						maxlength="300"
 						class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
@@ -289,6 +308,8 @@
 					<span class="font-bold">Entreprise</span>
 					<input
 						bind:value={company}
+						name="company"
+						autocomplete="off"
 						maxlength="300"
 						class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 					/>

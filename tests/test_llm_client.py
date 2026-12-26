@@ -125,15 +125,15 @@ def test_sends_a_strict_schema_the_tier_and_a_cached_system_part(make_client: An
     assert usage.attempts == 1
 
 
-def test_thinking_off_is_between_tools_on_sonnet_5_5(make_client: Any):
+def test_thinking_off_is_between_tools_on_sonnet_5_5_and_adaptive_is_sent_as_such(
+    make_client: Any,
+):
     api = Api(_message('{"score": 1}'))
     writing = replace(RATE, tier="writing")
     make_client(api).run(writing, Prompt(user="Note"))
     assert api.bodies[0]["thinking"] == {"type": "between_tools"}
     assert "system" not in api.bodies[0]
 
-
-def test_adaptive_thinking_is_sent_as_such(make_client: Any):
     api = Api(_message('{"score": 1}'))
     tiers = {**TIERS, "fast": TierSettings("claude-haiku-5-5", "adaptive", "high")}
     make_client(api, tiers).run(RATE, Prompt(user="Note"))
@@ -144,6 +144,7 @@ def test_adaptive_thinking_is_sent_as_such(make_client: Any):
     "tier",
     [
         TierSettings("claude-opus-5-5", "off", "medium"),
+        TierSettings("claude-sonnet-5-6", "off", "low"),
         TierSettings("claude-haiku-5-5", "off", "xhigh"),
         TierSettings("claude-unpriced", "adaptive", "medium"),
     ],
@@ -153,6 +154,11 @@ def test_refuses_settings_the_api_would_reject_or_could_not_cost(
 ):
     with pytest.raises((ValueError, UnknownModelError)):
         make_client(Api(), {**TIERS, "fast": tier})
+
+
+def test_a_model_that_always_thinks_names_the_setting_to_change(make_client: Any):
+    with pytest.raises(ValueError, match="set LLM_WRITING_THINKING=adaptive"):
+        make_client(Api(), {**TIERS, "writing": TierSettings("claude-sonnet-5-6", "off", "low")})
 
 
 @pytest.mark.parametrize(
@@ -173,6 +179,16 @@ def test_retries_once_and_counts_both_attempts(make_client: Any, first: dict[str
     assert result.usage.output_tokens == 30
     retry = api.bodies[1]["messages"][0]["content"]
     assert retry.startswith("Note\n\nL'appel précédent a échoué la validation")
+
+
+def test_a_retry_reason_names_the_field_not_what_the_model_wrote(make_client: Any):
+    api = Api(_message('{"score": "Alex Moreau, 12 rue des Lilas"}'), _message('{"score": 3}'))
+    result = make_client(api).run(RATE, Prompt(user="Note"))
+
+    assert result.retry_reason is not None and "score" in result.retry_reason
+    assert "Lilas" not in result.retry_reason
+    # The model itself is told what was wrong, value included, to correct it.
+    assert "Lilas" in api.bodies[1]["messages"][0]["content"]
 
 
 def test_a_second_invalid_answer_fails_with_its_usage(make_client: Any):
@@ -227,11 +243,10 @@ def test_costs_follow_the_published_rates():
         cache_write_tokens=1_000_000,
         attempts=1,
     )
-    # 2 input + 2.5 cache write + 0.2 cache read + 10 output
-    assert cost_usd("claude-sonnet-5-5", usage) == Decimal("14.7")
+    # 2 input + 2.5 cache write + 0.1 cache read + 10 output
+    assert cost_usd("claude-sonnet-5-5", usage) == Decimal("14.6")
 
-
-def test_haiku_bills_a_long_prompt_at_its_higher_rates():
+    # Haiku bills a long prompt at its higher rates.
     short = Usage(input_tokens=100_000, output_tokens=1_000, attempts=1)
     long = Usage(input_tokens=100_001, output_tokens=1_000, attempts=1)
     assert cost_usd("claude-haiku-5-5", short) == Decimal("0.0105")

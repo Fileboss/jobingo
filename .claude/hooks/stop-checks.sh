@@ -21,8 +21,8 @@ backend() {
 }
 
 client() {
-  corepack pnpm --filter @jobingo/web run check &&
-    corepack pnpm --filter @jobingo/web run lint
+  pnpm --filter @jobingo/web run check &&
+    pnpm --filter @jobingo/web run lint
 }
 
 case "${JOBINGO_ROLE:-}" in

@@ -89,6 +89,17 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @jobingo/web exec playwright test
 
+  image:
+    name: Release image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      # Builds the image, starts it with deploy/compose.example.yml and checks it.
+      - run: make smoke
+
   contract:
     name: API contract
     runs-on: ubuntu-latest
@@ -119,7 +130,9 @@ jobs:
       - name: Dependency vulnerabilities (pip-audit)
         run: |
           uv export --all-groups --no-emit-workspace -o requirements.txt
-          uvx pip-audit -r requirements.txt --disable-pip --strict
+          # CVE-2026-137940 is in Pillow's ImageMath, which neither the app nor a dependency
+          # calls, and has no fixed version yet: remove the exception once it has one.
+          uvx pip-audit -r requirements.txt --disable-pip --strict --ignore-vuln CVE-2026-137940
       # `# nosec B608` marks queries whose f-string inserts only module constants
       # (column lists, joins); every value goes through a placeholder.
       - name: Static analysis (bandit, medium severity and above)

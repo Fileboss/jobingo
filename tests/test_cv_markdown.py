@@ -117,10 +117,13 @@ def test_windows_line_endings_from_the_browser_are_normalised():
     assert "\r" not in stored and parse_cv_markdown(stored).errors == []
 
 
-def test_hand_written_ids_are_kept_and_duplicates_still_reported():
-    typed = "## Résumé\nTexte. <!-- id=a -->\nAutre. <!-- id=a -->\n"
-    profile = parse_cv_markdown(normalize_cv(typed))
-    assert not profile.is_valid
+def test_a_duplicate_id_blocks_and_a_missing_one_does_not():
+    typed = "## Loisirs\n- Vélo <!-- id=a -->\n- Voile <!-- id=a -->\n"
+    duplicated = parse_cv_markdown(normalize_cv(typed))  # hand-written ids are kept
+    assert not duplicated.is_valid
+    assert [(e.kind, e.line_no) for e in duplicated.errors] == [("duplicate_id", 3)]
+    missing = parse_cv_markdown("## Loisirs\n- Vélo <!-- id=a -->\n- Voile\n")
+    assert missing.is_valid and [e.kind for e in missing.errors] == ["missing_id"]
 
 
 def test_front_matter_language_is_kept_in_both_views():
@@ -143,3 +146,25 @@ def test_hash_signs_inside_a_sentence_are_not_tags():
     stored = normalize_cv(typed)
     bullet = next(i for i in parse_cv_markdown(stored).items if i.kind == "bullet")
     assert bullet.tags == [] and "C# et F#" in bullet.text
+
+
+MULTI = """## Expériences
+### Nordlys — Cheffe de projet — 2022 – 2026 #"gestion de projet" #agile
+- Pilotage du déploiement en 12 agences #"conduite du changement"
+"""
+
+
+def test_a_keyword_of_several_words_is_quoted_in_the_text_and_kept_whole():
+    stored = normalize_cv(MULTI)
+    items = _by_text(parse_cv_markdown(stored))
+    assert items["Nordlys — Cheffe de projet — 2022 – 2026"].tags == ["gestion de projet", "agile"]
+    assert items["Pilotage du déploiement en 12 agences"].tags == ["conduite du changement"]
+    assert 'tags="gestion de projet,agile"' in stored
+
+    clean = to_clean_view(stored)
+    assert '#"gestion de projet" #agile' in clean
+    assert normalize_cv(clean, stored) == stored  # the round trip changes nothing
+
+    hyphenated = normalize_cv("## Expériences\n### Acme — Dev — 2020 #gestion-de-projet\n")
+    [item] = [i for i in parse_cv_markdown(hyphenated).items if i.kind == "experience"]
+    assert item.tags == ["gestion-de-projet"]  # one word

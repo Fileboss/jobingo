@@ -146,13 +146,17 @@ def draft_reply(
     conn: DbConn,
     client: LlmClient,
     budget: LlmBudget,
+    settings: AppSettings,
 ) -> ReplyDraft | JSONResponse:
     """A draft for the user to edit, with what to check beside it. Nothing is queued:
     the edited text goes to `/actions`, which refuses a gap left in it."""
     if client is None:
         return not_configured()
     try:
-        draft = replies.draft_reply(conn, client, budget, user.id, message_id, body)
+        mailbox = mail.own_addresses(settings)
+        draft = replies.draft_reply(
+            conn, client, budget, user.id, message_id, body, mailbox=mailbox
+        )
     except Exception as error:
         answer = llm_refusal(error)
         if answer is None:

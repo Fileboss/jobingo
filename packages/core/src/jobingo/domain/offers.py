@@ -4,15 +4,21 @@ row, and which URLs may become a link."""
 import hashlib
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Self
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 # The vocabulary the objectives' filters are written in. Free text such as « CDD de
 # 12 mois » would make a filter on a known value fail for the wrong reason.
 type Contract = Literal["CDI", "CDD", "freelance", "stage", "alternance", "interim", ""]
 type Remote = Literal["sur site", "hybride", "remote", ""]
+type SalaryPeriod = Literal["an", "mois"]
+
+
+def yearly(amount: int | None, period: SalaryPeriod) -> int | None:
+    """What a stated amount comes to in a year: the one figure offers are compared on."""
+    return amount * 12 if amount is not None and period == "mois" else amount
 
 
 class ExtractedOffer(BaseModel):
@@ -26,6 +32,8 @@ class ExtractedOffer(BaseModel):
     remote: Remote = ""
     salary_min: int | None = None
     salary_max: int | None = None
+    # What the amounts are for, as the offer states them.
+    salary_period: SalaryPeriod = "an"
     url: str | None = None
     description_md: str = ""
 
@@ -43,6 +51,8 @@ class Offer(BaseModel):
     remote: Remote
     salary_min: int | None
     salary_max: int | None
+    # The two amounts are as stated, for this period: compare them through `yearly`.
+    salary_period: SalaryPeriod
     url: str | None
     description_md: str
     # The extraction that created the offer, and the last one that completed it.
@@ -57,8 +67,58 @@ class Offer(BaseModel):
     updated_at: datetime
 
 
+MAX_INTAKE_CHARS = 50_000
+
+
+_Url = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
+def _checked_url(url: str | None) -> str | None:
+    if url and web_url(url) is None:
+        raise ValueError("l'adresse de l'annonce doit commencer par http:// ou https://")
+    return url or None
+
+
 class OfferIntake(BaseModel):
-    text: str = Field(min_length=1, max_length=50_000)
+    text: str = Field(min_length=1, max_length=MAX_INTAKE_CHARS)
+    # Where the user found the offer: a pasted text rarely holds its own address.
+    url: Annotated[_Url | None, AfterValidator(_checked_url)] = None
+
+
+_Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+_Salary = Annotated[int, Field(ge=0, le=10_000_000)]
+
+
+class OfferEdit(BaseModel):
+    """The user's correction of what the extraction read: every field, as the form
+    shows it. The user's values replace the stored ones; a later source still only
+    fills what is empty."""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    company_name: _Line = ""
+    locations: list[_Line] = Field(default=[], max_length=20)
+    contract: Contract = ""
+    remote: Remote = ""
+    salary_min: _Salary | None = None
+    salary_max: _Salary | None = None
+    salary_period: SalaryPeriod = "an"
+    url: Annotated[_Url | None, AfterValidator(_checked_url)] = None
+    description_md: str = Field(default="", max_length=50_000)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.salary_min is not None and self.salary_max is not None:
+            if self.salary_min > self.salary_max:
+                raise ValueError("le salaire minimum dépasse le maximum")
+        return self
+
+    def cleaned_locations(self) -> list[str]:
+        """Each city once, in the order given, without the empty ones."""
+        kept: list[str] = []
+        for place in self.locations:
+            if place and _fold(place) not in {_fold(known) for known in kept}:
+                kept.append(place)
+        return kept
 
 
 class IntakeResult(BaseModel):
@@ -67,6 +127,8 @@ class IntakeResult(BaseModel):
     offers: list[Offer]
     merged_ids: list[int]
     llm_call_id: int
+    # The user gave one address and the text held several offers: it went to none.
+    url_ignored: bool = False
     # Offers stored but not scored, because a scoring call failed, and why.
     unscored_ids: list[int] = []
     scoring_error: str | None = None
@@ -142,10 +204,15 @@ def merged_fields(existing: Offer, incoming: ExtractedOffer) -> dict[str, object
     url = web_url(incoming.url)
     if existing.url is None and url:
         updates["url"] = url
-    if existing.salary_min is None and incoming.salary_min is not None:
-        updates["salary_min"] = incoming.salary_min
-    if existing.salary_max is None and incoming.salary_max is not None:
-        updates["salary_max"] = incoming.salary_max
+    # The amounts and their period go together: a monthly amount never joins a yearly one.
+    unknown = existing.salary_min is None and existing.salary_max is None
+    if unknown and (incoming.salary_min is not None or incoming.salary_max is not None):
+        updates["salary_period"] = incoming.salary_period
+    if unknown or existing.salary_period == incoming.salary_period:
+        if existing.salary_min is None and incoming.salary_min is not None:
+            updates["salary_min"] = incoming.salary_min
+        if existing.salary_max is None and incoming.salary_max is not None:
+            updates["salary_max"] = incoming.salary_max
     if len(incoming.description_md.strip()) > len(existing.description_md.strip()):
         updates["description_md"] = incoming.description_md
     return updates

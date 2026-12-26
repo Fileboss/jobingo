@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from jobingo.domain.mail import Category
+from jobingo.domain.offers import SalaryPeriod
 
 type EventType = Literal[
     "applied",
@@ -140,6 +141,22 @@ class ApplicationSummary(BaseModel):
     salary_score: int | None
     salary_min: int | None
     salary_max: int | None
+    salary_period: SalaryPeriod | None
+    # The original offer's address, if known.
+    url: str | None
+
+
+class OfferFollower(BaseModel):
+    """An application that goes with its offer when the user deletes the offer."""
+
+    id: int
+    title: str
+    company_name: str
+    status: Status
+    adapted_cvs: int
+    letters: int
+    # Sends proposed or failed, which are turned down with it.
+    waiting_sends: int
 
 
 class LinkedMessage(BaseModel):

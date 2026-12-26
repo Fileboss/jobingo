@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from jinja2 import DictLoader
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
+from tests.accounts import TEST_USERNAME
 
 from jobingo.config import Settings
 from jobingo.db import Conn
@@ -62,8 +63,10 @@ type Call = Callable[..., int | None]
 
 @pytest.fixture
 def user_id(client: TestClient, conn: Conn, settings: Settings) -> int:
-    account = get_account(conn, settings.account_username)
+    account = get_account(conn, TEST_USERNAME)
     assert account is not None
+    # Logging in left its own events: each test starts from an empty log.
+    conn.execute("DELETE FROM app_events")
     return account.id
 
 
@@ -138,18 +141,18 @@ def test_usage_sums_every_call_failed_ones_included(client: TestClient, call: Ca
     assert sum(day["calls"] for day in report["daily"][:-1]) == 0
     assert Decimal(report["budget"]["today_usd"]) == Decimal("0.00089")
     assert report["configured"] is False
-    assert [m["model"] for m in report["models"]] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert [m["model"] for m in report["models"]] == ["claude-haiku-5-5", "claude-sonnet-5-6"]
 
 
-def test_usage_with_no_call_reports_nothing_measured(client: TestClient):
+def test_usage_counts_only_the_period_and_without_a_call_reports_nothing_measured(
+    client: TestClient, call: Call, conn: Conn
+):
     report = client.get("/api/observability/usage").json()
     assert report["total"]["calls"] == 0
     assert report["total"]["latency_p50_ms"] is None
     assert report["tasks"] == []
     assert len(report["daily"]) == 30
 
-
-def test_usage_counts_only_the_period(client: TestClient, call: Call, conn: Conn):
     old = call()
     call()
     conn.execute(
@@ -241,7 +244,10 @@ def test_another_accounts_calls_and_events_stay_hidden(client: TestClient, call:
 
     assert client.get(f"/api/observability/calls/{theirs}").status_code == 404
     assert client.get("/api/observability/calls").json()["calls"] == []
-    assert client.get("/api/observability/usage").json()["total"]["calls"] == 0
+    usage = client.get("/api/observability/usage").json()
+    assert usage["total"]["calls"] == 0
+    # The caps are shared, so their meters count every account's spending.
+    assert Decimal(usage["budget"]["today_usd"]) > 0
     assert client.get("/api/observability/events").json()["events"] == []
 
 

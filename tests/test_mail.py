@@ -16,6 +16,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from tests.ratings import rated
 
 from jobingo.config import Settings
 from jobingo.connectors.imap import ImapMailbox
@@ -38,21 +39,14 @@ LINKEDIN_SENDER = "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>"
 # --- the alert reader, in code --------------------------------------------------
 
 
-def test_an_alert_gives_each_job_card_once():
+def test_an_alert_gives_each_job_card_once_with_its_link_rebuilt_without_tracking():
     offers = parse_linkedin_alert(LINKEDIN_ALERT)
     assert [(o.job_id, o.title, o.company_name, o.location) for o in offers] == [
         ("3901234567", "Ingénieur logiciel Python", "Plume Énergie", "Lyon, Auvergne-Rhône-Alpes"),
         ("3907654321", "Data engineer", "Voltéo", "Paris (Hybride)"),
     ]
-
-
-def test_an_alert_link_is_rebuilt_without_tracking():
-    assert parse_linkedin_alert(LINKEDIN_ALERT)[0].url == (
-        "https://www.linkedin.com/jobs/view/3901234567"
-    )
-
-
-def test_links_that_are_not_jobs_are_ignored():
+    assert offers[0].url == "https://www.linkedin.com/jobs/view/3901234567"
+    # Links that are not jobs are ignored.
     assert parse_linkedin_alert("<a href='https://www.linkedin.com/feed'>Fil</a>") == []
 
 
@@ -323,7 +317,7 @@ def test_another_senders_alert_is_read_by_the_model_then_scored(
     fake.queue("extract_offer", ExtractOfferOutput(offers=[lead]))
     fake.queue(
         "score_offer",
-        ScoreOfferOutput(mission=7, stack=8, salary=5, culture=6, strengths=[], summary="Bien."),
+        ScoreOfferOutput(ratings=rated(7, 8, 6), salary=5, strengths=[], summary="Bien."),
     )
 
     report = _sync(client)
@@ -487,10 +481,9 @@ def test_an_interview_is_dated_from_the_message(
     client.post(f"/api/mail/messages/{message['id']}/suggestion/accept")
 
     events = client.get(f"/api/applications/{app_id}").json()["events"]
-    assert [(e["type"], e["occurred_at"]) for e in events][0] == (
-        "interview_scheduled",
-        "2026-11-20",
-    )
+    # Found by type: the timeline's order depends on today's date.
+    interviews = [e["occurred_at"] for e in events if e["type"] == "interview_scheduled"]
+    assert interviews == ["2026-11-20"]
 
 
 def test_a_reply_in_a_thread_follows_the_first_message(
@@ -574,7 +567,7 @@ def test_a_job_described_in_a_message_becomes_an_offer(
     )
     fake.queue(
         "score_offer",
-        ScoreOfferOutput(mission=7, stack=8, salary=5, culture=6, strengths=[], summary="Bien."),
+        ScoreOfferOutput(ratings=rated(7, 8, 6), salary=5, strengths=[], summary="Bien."),
     )
 
     report = _sync(client)
@@ -660,3 +653,25 @@ def test_the_candidate_is_redacted_from_the_message(
     assert task == "classify_message"
     assert "Alex" not in prompt.user
     assert "[CANDIDAT]" in prompt.user
+
+
+def test_what_else_the_app_knows_of_the_candidate_is_redacted(
+    client: TestClient, mailbox: Mailbox, fake: FakeLLMClient, settings: Settings
+):
+    """The first name alone, the profile handles and the mailbox's own address: a
+    quoted reply names them all."""
+    identity = {"name": "Alex Moreau", "email": "", "phone": "", "address": "Lyon 3e"}
+    identity |= {"linkedin": "linkedin.com/in/alex-moreau-dev", "github": "", "website": ""}
+    client.put("/api/identity", json=identity)
+    quoted = (
+        f"Bonjour Alex,\n\nLe 3 nov., <{settings.mail_from}> a écrit :\n"
+        "> voir linkedin.com/in/alex-moreau-dev, j'habite Lyon 3e"
+    )
+    mailbox.deliver(_from("rh@volteo.test", "Re: candidature", quoted))
+    fake.queue("classify_message", _classified("recruiter_other"))
+
+    _sync(client)
+
+    [(_, prompt)] = fake.prompts
+    for value in ("Alex", settings.mail_from, "alex-moreau-dev", "Lyon 3e"):
+        assert value not in prompt.user

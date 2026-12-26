@@ -36,6 +36,81 @@
         }
       }
     },
+    "/api/session": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Log In",
+        "description": "Opens a session in an HttpOnly cookie. The same refusal whether the name exists or not.",
+        "operationId": "log_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong username or password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Log Out",
+        "description": "Closes the session, if any: logging out twice is not an error.",
+        "operationId": "log_out",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/me": {
       "get": {
         "tags": [
@@ -49,7 +124,41 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/preferences": {
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save My Preferences",
+        "operationId": "save_my_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -174,6 +283,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "No such application"
           },
           "422": {
             "description": "Validation Error",
@@ -1359,6 +1471,58 @@
         }
       }
     },
+    "/api/offers/file": {
+      "post": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Read Offer File",
+        "description": "The text of an offer dropped as a file, for the user to read before extracting it.\nNo call: the text then goes through the intake like a pasted one.",
+        "operationId": "read_offer_file",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferFileText"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A file whose text cannot be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/offers": {
       "get": {
         "tags": [
@@ -1489,6 +1653,136 @@
           },
           "404": {
             "description": "No such offer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Edit Offer",
+        "description": "The user's correction of what the extraction read. The score becomes stale and\nis not redone: scoring again is the user's click.",
+        "operationId": "edit_offer",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoredOffer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such offer"
+          },
+          "409": {
+            "description": "Another offer has the same key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "Delete Offer",
+        "description": "Erased with its scores, and with the applications named in `applications`: the ones\nthe user saw. An offer another application follows is refused.",
+        "operationId": "delete_offer",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offer Id"
+            }
+          },
+          {
+            "name": "applications",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Applications"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such offer"
+          },
+          "409": {
+            "description": "An application the user did not confirm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1635,6 +1929,56 @@
         }
       }
     },
+    "/api/offers/{offer_id}/applications": {
+      "get": {
+        "tags": [
+          "offers"
+        ],
+        "summary": "List Offer Applications",
+        "description": "The applications that would go with the offer, for the user to confirm.",
+        "operationId": "list_offer_applications",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferFollower"
+                  },
+                  "title": "Response List Offer Applications"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such offer"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/objectives": {
       "get": {
         "tags": [
@@ -1680,6 +2024,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ObjectivesView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/objectives/places": {
+      "get": {
+        "tags": [
+          "objectives"
+        ],
+        "summary": "Read Places",
+        "description": "How each accepted place is understood, and what it covers, before saving.",
+        "operationId": "read_places",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "maxItems": 30,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 0,
+              "default": 30,
+              "title": "Radius Km"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceReading"
+                  },
+                  "title": "Response Read Places"
                 }
               }
             }
@@ -2194,6 +2603,9 @@
               }
             }
           },
+          "404": {
+            "description": "No such application"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -2291,6 +2703,52 @@
         }
       }
     },
+    "/api/applications/{application_id}/letters/empty": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Compose Letter",
+        "description": "An empty letter to compose by hand and from the user's blocks: no model call.",
+        "operationId": "compose_letter",
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such application"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/letters/{letter_id}": {
       "get": {
         "tags": [
@@ -2372,14 +2830,14 @@
         }
       }
     },
-    "/api/letters/{letter_id}/texts": {
+    "/api/letters/{letter_id}/content": {
       "put": {
         "tags": [
           "letters"
         ],
-        "summary": "Save Letter Texts",
-        "description": "The user's texts: theirs, so not checked for facts, only for the limits.",
-        "operationId": "save_letter_texts",
+        "summary": "Save Letter Content",
+        "description": "The letter's paragraphs, in order: the user's words, so not checked for facts.",
+        "operationId": "save_letter_content",
         "parameters": [
           {
             "name": "letter_id",
@@ -2396,7 +2854,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LetterTexts"
+                "$ref": "#/components/schemas/LetterContent"
               }
             }
           }
@@ -2408,6 +2866,196 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LetterView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such letter"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letters/{letter_id}/adapt": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Adapt Letter",
+        "description": "One call that proposes a text for each paragraph, checked by code. The letter does\nnot change until the user takes a proposal.",
+        "operationId": "adapt_letter",
+        "parameters": [
+          {
+            "name": "letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Letter Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdaptBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing to adapt, or contact details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such letter"
+          },
+          "429": {
+            "description": "A spending cap is reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model's answer was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No API key, or the API is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letters/{letter_id}/adaptations/settle": {
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Settle Adaptation",
+        "description": "The user took a proposal, or kept their text: it is no longer shown.",
+        "operationId": "settle_adaptation",
+        "parameters": [
+          {
+            "name": "letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Letter Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such letter"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letters/{letter_id}/text": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Get Letter Text",
+        "operationId": "get_letter_text",
+        "parameters": [
+          {
+            "name": "letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Letter Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterText"
                 }
               }
             }
@@ -2482,6 +3130,229 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letter-blocks": {
+      "get": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "List Letter Blocks",
+        "description": "In the user's order.",
+        "operationId": "list_letter_blocks",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LetterBlock"
+                  },
+                  "type": "array",
+                  "title": "Response List Letter Blocks"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Create Letter Block",
+        "description": "A paragraph to reuse. The model may read it, so contact details are refused.",
+        "operationId": "create_letter_block",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterBlockBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterBlock"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A name already used, or contact details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letter-blocks/order": {
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Order Letter Blocks",
+        "operationId": "order_letter_blocks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LetterBlock"
+                  },
+                  "type": "array",
+                  "title": "Response Order Letter Blocks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/letter-blocks/{block_id}": {
+      "put": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Update Letter Block",
+        "description": "Letters already made from the block do not change.",
+        "operationId": "update_letter_block",
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Block Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterBlockBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterBlock"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A name already used, or contact details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such block"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "letters"
+        ],
+        "summary": "Delete Letter Block",
+        "operationId": "delete_letter_block",
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Block Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such block"
           },
           "422": {
             "description": "Validation Error",
@@ -3400,6 +4271,29 @@
   },
   "components": {
     "schemas": {
+      "AccountUsage": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "cost_usd": {
+            "type": "string",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "AccountUsage"
+      },
       "ActionStatus": {
         "type": "string",
         "enum": [
@@ -3649,6 +4543,64 @@
         ],
         "title": "ActionView"
       },
+      "AdaptBody": {
+        "properties": {
+          "paragraph_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph Ids"
+          }
+        },
+        "type": "object",
+        "title": "AdaptBody"
+      },
+      "Adaptation": {
+        "properties": {
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "proposed": {
+            "type": "string",
+            "title": "Proposed"
+          },
+          "rejected_reason": {
+            "type": "string",
+            "title": "Rejected Reason"
+          },
+          "unsourced_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsourced Names"
+          },
+          "llm_call_id": {
+            "type": "integer",
+            "title": "Llm Call Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "proposed",
+          "rejected_reason",
+          "unsourced_names",
+          "llm_call_id"
+        ],
+        "title": "Adaptation",
+        "description": "A proposal for one paragraph."
+      },
       "AppEvent": {
         "properties": {
           "id": {
@@ -3682,6 +4634,17 @@
               }
             ],
             "title": "Llm Call Id"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
           }
         },
         "type": "object",
@@ -3863,6 +4826,27 @@
               }
             ],
             "title": "Salary Max"
+          },
+          "salary_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalaryPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "type": "object",
@@ -3880,7 +4864,9 @@
           "fit_score",
           "salary_score",
           "salary_min",
-          "salary_max"
+          "salary_max",
+          "salary_period",
+          "url"
         ],
         "title": "ApplicationSummary"
       },
@@ -3997,6 +4983,27 @@
             ],
             "title": "Salary Max"
           },
+          "salary_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalaryPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
           "contact": {
             "$ref": "#/components/schemas/Contact"
           },
@@ -4035,6 +5042,8 @@
           "salary_score",
           "salary_min",
           "salary_max",
+          "salary_period",
+          "url",
           "contact",
           "company_notes",
           "events",
@@ -4101,6 +5110,23 @@
         ],
         "title": "AttachmentRequest",
         "description": "A letter of the application, or the CV: adapted to its offer when there is a\ndraft for it, else the CV page as it stands."
+      },
+      "BlockOrder": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "BlockOrder"
       },
       "BudgetUse": {
         "properties": {
@@ -4194,6 +5220,17 @@
           "latency_ms": {
             "type": "integer",
             "title": "Latency Ms"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
           },
           "system_prompt": {
             "anyOf": [
@@ -4398,6 +5435,17 @@
           "latency_ms": {
             "type": "integer",
             "title": "Latency Ms"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
           }
         },
         "type": "object",
@@ -4493,41 +5541,54 @@
         ],
         "title": "ConvertRequest"
       },
-      "Criteria": {
+      "Credentials": {
         "properties": {
-          "mission": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Mission"
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Username"
           },
-          "stack": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Stack"
-          },
-          "salary": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Salary"
-          },
-          "culture": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": 0.0,
-            "title": "Culture"
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password"
           }
         },
         "type": "object",
         "required": [
-          "mission",
-          "stack",
-          "salary",
-          "culture"
+          "username",
+          "password"
         ],
-        "title": "Criteria"
+        "title": "Credentials"
+      },
+      "Criterion": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "weight": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Weight",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "Criterion",
+        "description": "One thing the user wants an offer judged on. The model rates it from 0 to 10;\nits weight says how much the rating counts in the fit, and 0 makes it not count."
       },
       "CvConflict": {
         "properties": {
@@ -6035,6 +7096,13 @@
             "title": "Locations",
             "default": []
           },
+          "radius_km": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Radius Km",
+            "default": 30
+          },
           "salary_min_eur": {
             "anyOf": [
               {
@@ -6253,6 +7321,11 @@
             "type": "integer",
             "title": "Llm Call Id"
           },
+          "url_ignored": {
+            "type": "boolean",
+            "title": "Url Ignored",
+            "default": false
+          },
           "unscored_ids": {
             "items": {
               "type": "integer"
@@ -6292,6 +7365,108 @@
           "remercier",
           "candidater"
         ]
+      },
+      "LetterBlock": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "text",
+          "updated_at"
+        ],
+        "title": "LetterBlock"
+      },
+      "LetterBlockBody": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "LetterBlockBody"
+      },
+      "LetterContent": {
+        "properties": {
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/LetterParagraph"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Paragraphs"
+          },
+          "recipient": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Recipient",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "paragraphs"
+        ],
+        "title": "LetterContent"
+      },
+      "LetterParagraph": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "text"
+        ],
+        "title": "LetterParagraph",
+        "description": "One paragraph of a letter, as the user composed it. A passage the model wrote has its\nslot's name as its id."
       },
       "LetterSummary": {
         "properties": {
@@ -6335,27 +7510,24 @@
         ],
         "title": "LetterSummary"
       },
-      "LetterTexts": {
+      "LetterText": {
         "properties": {
-          "texts": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Texts"
-          },
-          "recipient": {
+          "subject": {
             "type": "string",
-            "maxLength": 300,
-            "title": "Recipient",
-            "default": ""
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
           }
         },
         "type": "object",
         "required": [
-          "texts"
+          "subject",
+          "body"
         ],
-        "title": "LetterTexts"
+        "title": "LetterText",
+        "description": "The whole letter to paste into an e-mail."
       },
       "LetterView": {
         "properties": {
@@ -6400,12 +7572,27 @@
             "type": "string",
             "title": "Recipient"
           },
-          "slots": {
+          "offer_description": {
+            "type": "string",
+            "title": "Offer Description"
+          },
+          "offer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Url"
+          },
+          "paragraphs": {
             "items": {
-              "$ref": "#/components/schemas/SlotView"
+              "$ref": "#/components/schemas/ParagraphView"
             },
             "type": "array",
-            "title": "Slots"
+            "title": "Paragraphs"
           },
           "cited_ids": {
             "items": {
@@ -6443,7 +7630,9 @@
           "application_title",
           "company_name",
           "recipient",
-          "slots",
+          "offer_description",
+          "offer_url",
+          "paragraphs",
           "cited_ids",
           "warnings",
           "problems",
@@ -6563,6 +7752,39 @@
           "suggestions"
         ],
         "title": "MailboxStatus"
+      },
+      "Me": {
+        "properties": {
+          "cv_preview": {
+            "type": "boolean",
+            "title": "Cv Preview"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "mail_enabled": {
+            "type": "boolean",
+            "title": "Mail Enabled"
+          },
+          "observability": {
+            "type": "boolean",
+            "title": "Observability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_preview",
+          "id",
+          "username",
+          "mail_enabled",
+          "observability"
+        ],
+        "title": "Me"
       },
       "Message": {
         "properties": {
@@ -6917,17 +8139,19 @@
               "contracts": [],
               "remote": [],
               "locations": [],
+              "radius_km": 30,
               "excluded_keywords": [],
               "excluded_companies": []
             }
           },
-          "weights": {
-            "$ref": "#/components/schemas/Weights",
-            "default": {
-              "mission": 1.0,
-              "stack": 1.0,
-              "culture": 1.0
-            }
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Criteria"
           },
           "preferences": {
             "type": "string",
@@ -7021,6 +8245,9 @@
             ],
             "title": "Salary Max"
           },
+          "salary_period": {
+            "$ref": "#/components/schemas/SalaryPeriod"
+          },
           "url": {
             "anyOf": [
               {
@@ -7092,6 +8319,7 @@
           "remote",
           "salary_min",
           "salary_max",
+          "salary_period",
           "url",
           "description_md",
           "llm_call_id",
@@ -7109,6 +8337,164 @@
           "shortlisted",
           "dismissed"
         ]
+      },
+      "OfferEdit": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "company_name": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Company Name",
+            "default": ""
+          },
+          "locations": {
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Locations",
+            "default": []
+          },
+          "contract": {
+            "$ref": "#/components/schemas/Contract",
+            "default": ""
+          },
+          "remote": {
+            "$ref": "#/components/schemas/Remote",
+            "default": ""
+          },
+          "salary_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Min"
+          },
+          "salary_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Max"
+          },
+          "salary_period": {
+            "$ref": "#/components/schemas/SalaryPeriod",
+            "default": "an"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "description_md": {
+            "type": "string",
+            "maxLength": 50000,
+            "title": "Description Md",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "OfferEdit",
+        "description": "The user's correction of what the extraction read: every field, as the form\nshows it. The user's values replace the stored ones; a later source still only\nfills what is empty."
+      },
+      "OfferFile": {
+        "properties": {
+          "data_base64": {
+            "type": "string",
+            "maxLength": 13981016,
+            "title": "Data Base64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_base64"
+        ],
+        "title": "OfferFile"
+      },
+      "OfferFileText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "OfferFileText"
+      },
+      "OfferFollower": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "adapted_cvs": {
+            "type": "integer",
+            "title": "Adapted Cvs"
+          },
+          "letters": {
+            "type": "integer",
+            "title": "Letters"
+          },
+          "waiting_sends": {
+            "type": "integer",
+            "title": "Waiting Sends"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "company_name",
+          "status",
+          "adapted_cvs",
+          "letters",
+          "waiting_sends"
+        ],
+        "title": "OfferFollower",
+        "description": "An application that goes with its offer when the user deletes the offer."
       },
       "OfferInput": {
         "properties": {
@@ -7146,6 +8532,18 @@
             "maxLength": 50000,
             "minLength": 1,
             "title": "Text"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "type": "object",
@@ -7185,12 +8583,27 @@
           "criteria": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Criteria"
+                "items": {
+                  "$ref": "#/components/schemas/RatedCriterion"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Criteria"
+          },
+          "salary_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salary Rating"
           },
           "fit_score": {
             "anyOf": [
@@ -7232,9 +8645,6 @@
             "type": "array",
             "title": "Gaps"
           },
-          "weights": {
-            "$ref": "#/components/schemas/Weights"
-          },
           "llm_call_id": {
             "anyOf": [
               {
@@ -7265,12 +8675,12 @@
           "eliminated_by",
           "unknown",
           "criteria",
+          "salary_rating",
           "fit_score",
           "salary_score",
           "summary",
           "strengths",
           "gaps",
-          "weights",
           "llm_call_id",
           "created_at"
         ],
@@ -7416,6 +8826,67 @@
         ],
         "title": "PageItem"
       },
+      "ParagraphView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Text"
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "proposed": {
+            "type": "string",
+            "title": "Proposed"
+          },
+          "rejected_reason": {
+            "type": "string",
+            "title": "Rejected Reason"
+          },
+          "unsourced_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsourced Names"
+          },
+          "adaptation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Adaptation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "text",
+          "words",
+          "proposed",
+          "rejected_reason",
+          "unsourced_names",
+          "adaptation"
+        ],
+        "title": "ParagraphView"
+      },
       "PhotoUpload": {
         "properties": {
           "data_base64": {
@@ -7428,6 +8899,92 @@
           "data_base64"
         ],
         "title": "PhotoUpload"
+      },
+      "PlaceReading": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "towns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Towns"
+          },
+          "whole_area": {
+            "type": "boolean",
+            "title": "Whole Area"
+          },
+          "covers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Covers"
+          },
+          "covered": {
+            "type": "integer",
+            "title": "Covered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "towns",
+          "whole_area",
+          "covers",
+          "covered"
+        ],
+        "title": "PlaceReading",
+        "description": "How an accepted place was understood, for the user to check."
+      },
+      "Preferences": {
+        "properties": {
+          "cv_preview": {
+            "type": "boolean",
+            "title": "Cv Preview"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cv_preview"
+        ],
+        "title": "Preferences",
+        "description": "How the account wants its screens."
+      },
+      "RatedCriterion": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "weight"
+        ],
+        "title": "RatedCriterion",
+        "description": "A criterion as it was when the offer was scored, with the model's rating: a score\nkeeps them, so it still explains itself once the objectives change."
       },
       "Rating": {
         "properties": {
@@ -7528,6 +9085,13 @@
         ],
         "title": "ReplyRequest"
       },
+      "SalaryPeriod": {
+        "type": "string",
+        "enum": [
+          "an",
+          "mois"
+        ]
+      },
       "SaveRequest": {
         "properties": {
           "draft": {
@@ -7600,6 +9164,9 @@
               }
             ],
             "title": "Salary Max"
+          },
+          "salary_period": {
+            "$ref": "#/components/schemas/SalaryPeriod"
           },
           "url": {
             "anyOf": [
@@ -7693,6 +9260,7 @@
           "remote",
           "salary_min",
           "salary_max",
+          "salary_period",
           "url",
           "description_md",
           "llm_call_id",
@@ -7833,51 +9401,24 @@
         "title": "SendEmailPayload",
         "description": "Everything that leaves, frozen at proposal. The sender's name is the identity's,\nput in by code: this payload never reaches the model. `message_id` is generated\nonce, so a retry sends the same Message-ID."
       },
-      "SlotView": {
+      "SettleBody": {
         "properties": {
-          "name": {
+          "paragraph": {
             "type": "string",
-            "title": "Name"
+            "maxLength": 64,
+            "title": "Paragraph"
           },
-          "max_words": {
-            "type": "integer",
-            "title": "Max Words"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "words": {
-            "type": "integer",
-            "title": "Words"
-          },
-          "proposed": {
-            "type": "string",
-            "title": "Proposed"
-          },
-          "rejected_reason": {
-            "type": "string",
-            "title": "Rejected Reason"
-          },
-          "unsourced_names": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Unsourced Names"
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
           }
         },
         "type": "object",
         "required": [
-          "name",
-          "max_words",
-          "text",
-          "words",
-          "proposed",
-          "rejected_reason",
-          "unsourced_names"
+          "paragraph",
+          "accepted"
         ],
-        "title": "SlotView"
+        "title": "SettleBody"
       },
       "StaleCount": {
         "properties": {
@@ -8290,6 +9831,19 @@
           },
           "budget": {
             "$ref": "#/components/schemas/BudgetUse"
+          },
+          "all_accounts": {
+            "type": "boolean",
+            "title": "All Accounts",
+            "default": false
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountUsage"
+            },
+            "type": "array",
+            "title": "Accounts",
+            "default": []
           }
         },
         "type": "object",
@@ -8362,34 +9916,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "Weights": {
-        "properties": {
-          "mission": {
-            "type": "number",
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Mission",
-            "default": 1
-          },
-          "stack": {
-            "type": "number",
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Stack",
-            "default": 1
-          },
-          "culture": {
-            "type": "number",
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Culture",
-            "default": 1
-          }
-        },
-        "type": "object",
-        "title": "Weights",
-        "description": "How much each of the model's ratings counts in the fit score. The salary has its\nown score, so no weight: a weight stored before that is ignored on reading."
       }
     }
   }

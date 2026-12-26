@@ -4,6 +4,8 @@
 	import { api } from '#lib/api/client.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { composerKey, Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 	import {
 		intentLabels,
 		splitAddresses,
@@ -47,6 +49,21 @@
 	let drafting = $state(false);
 	let draft = $state.raw<ReplyDraft | null>(null);
 
+	const unsaved = new Unsaved({
+		// Fixed for the composer's life, like the values it was seeded with.
+		key: (() => composerKey(applicationId, messageId))(),
+		read: () => ({ to, cc, subject, body, withCv, letterIds, intent, instruction, draft }),
+		write: (kept) => {
+			({ to, cc, subject, body, withCv, letterIds, intent, instruction, draft } = kept);
+		}
+	});
+	unsaved.loaded();
+
+	function cancel() {
+		unsaved.abandon();
+		oncancel();
+	}
+
 	async function askDraft() {
 		if (messageId === null) return;
 		drafting = true;
@@ -89,8 +106,10 @@
 		};
 		try {
 			const { data, error } = await api.POST('/api/actions', { body: proposal });
-			if (data) await goto(resolve('/echanges/envois/[id]', { id: String(data.id) }));
-			else failure = error && 'message' in error ? error.message : 'La proposition a échoué.';
+			if (data) {
+				unsaved.saved();
+				await goto(resolve('/echanges/envois/[id]', { id: String(data.id) }));
+			} else failure = error && 'message' in error ? error.message : 'La proposition a échoué.';
 		} catch {
 			failure = 'Le serveur ne répond pas. Réessayez.';
 		} finally {
@@ -99,6 +118,9 @@
 	}
 </script>
 
+{#if unsaved.restored && unsaved.dirty}
+	<RestoredNotice class="mb-3" blank ondiscard={() => unsaved.discard()} />
+{/if}
 {#if messageId !== null}
 	<div
 		class="mb-3 grid gap-3 bg-bristol-lilac px-4 py-4 sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:items-end sm:px-6"
@@ -107,6 +129,7 @@
 			<span class="text-sm font-bold">Intention</span>
 			<select
 				bind:value={intent}
+				name="intent"
 				class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 			>
 				{#each Object.entries(intentLabels) as [value, label] (value)}
@@ -118,6 +141,8 @@
 			<span class="text-sm font-bold">Consigne</span>
 			<input
 				bind:value={instruction}
+				name="instruction"
+				autocomplete="off"
 				maxlength="2000"
 				placeholder="Ce que vous voulez dire : vos disponibilités, une raison…"
 				class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
@@ -148,8 +173,10 @@
 		<span class="text-sm font-bold">À</span>
 		<input
 			bind:value={to}
+			name="to"
 			required
 			autocomplete="off"
+			spellcheck="false"
 			class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
 		/>
 	</label>
@@ -157,8 +184,10 @@
 		<span class="text-sm font-bold">Copie</span>
 		<input
 			bind:value={cc}
+			name="cc"
 			placeholder="Facultatif"
 			autocomplete="off"
+			spellcheck="false"
 			class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
 		/>
 	</label>
@@ -166,6 +195,8 @@
 		<span class="text-sm font-bold">Objet</span>
 		<input
 			bind:value={subject}
+			name="subject"
+			autocomplete="off"
 			required
 			maxlength="300"
 			class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
@@ -175,6 +206,7 @@
 		<span class="text-sm font-bold">Message</span>
 		<textarea
 			bind:value={body}
+			name="body"
 			required
 			rows="8"
 			maxlength="20000"
@@ -208,7 +240,7 @@
 	{/if}
 	<div class="flex flex-wrap items-center gap-3">
 		<Button type="submit" disabled={busy}>{busy ? 'Préparation…' : 'Préparer l’envoi'}</Button>
-		<Button variant="quiet" onclick={oncancel}>Annuler</Button>
+		<Button variant="quiet" onclick={cancel}>Annuler</Button>
 		<span class="text-sm text-ink-soft"
 			>Rien ne part avant votre validation, à l’écran suivant.</span
 		>

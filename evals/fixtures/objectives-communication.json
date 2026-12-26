@@ -1,0 +1,10 @@
+{
+  "hard_filters": {},
+  "criteria": [
+    {"label": "Mission", "description": "le contenu du poste : rédaction, réseaux sociaux, relations presse, événements", "weight": 2},
+    {"label": "Compétences", "description": "ce que le poste demande de savoir faire, comparé à mon parcours", "weight": 2},
+    {"label": "Secteur", "description": "le domaine de l'employeur : je préfère la culture, l'environnement et l'économie sociale et solidaire", "weight": 1.5},
+    {"label": "Évolution", "description": "les responsabilités et les perspectives que le poste ouvre", "weight": 1}
+  ],
+  "preferences": "Je cherche un poste de chargée de communication, en CDI, à Lyon ou en télétravail partiel. J'aime écrire, animer des réseaux sociaux et organiser des événements. Je vise 34 000 € brut par an au minimum. Je ne veux pas d'un poste commercial ni d'un poste purement administratif."
+}

@@ -24,11 +24,31 @@
 }
 
 @layer base {
+	/* The binder is paper in any system theme: scrollbars, lists and date pickers stay light. */
+	html {
+		color-scheme: light;
+	}
+
 	body {
 		background: var(--color-desk);
 		color: var(--color-ink-deep);
 		font-family: var(--font-sans);
 		font-size: 1.0625rem;
+	}
+
+	/* Native lists take the system's colours unless told otherwise. */
+	select {
+		background-color: var(--color-paper);
+		color: var(--color-ink-deep);
+	}
+
+	/* No double-tap zoom delay, and a tap shows the ink instead of the system's grey. */
+	a,
+	button,
+	label,
+	summary {
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: color-mix(in srgb, var(--color-ink) 15%, transparent);
 	}
 
 	:focus-visible {

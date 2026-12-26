@@ -63,10 +63,11 @@ def test_every_selected_item_is_in_the_pdf_in_order(panel: bool):
     assert rendered.pages == 1
 
 
-def test_an_unselected_item_is_absent():
-    selection = _selection(
-        parse_cv_markdown(FIXTURE), {"nordlys-03", "skill-kubernetes", "formation-02"}
-    )
+def test_an_unselected_item_is_absent_and_a_bullet_leaves_with_its_experience():
+    profile = parse_cv_markdown(FIXTURE)
+    summary = next(item for item in profile.items if item.kind == "resume")
+    excluded = {"nordlys-03", "skill-kubernetes", "formation-02", "batiflux", summary.id}
+    selection = _selection(profile, excluded)
 
     text = compact(extract_pdf_text(render_cv(selection, ALEX).pdf))
 
@@ -74,15 +75,10 @@ def test_an_unselected_item_is_absent():
     assert "Kubernetes" not in text
     assert compact("Certification AWS") not in text
     assert compact("Migration de 120 tâches") in text
-
-
-def test_a_bullet_leaves_with_its_experience():
-    selection = _selection(parse_cv_markdown(FIXTURE), {"batiflux"})
-
-    text = compact(extract_pdf_text(render_cv(selection, ALEX).pdf))
-
     assert "Batiflux" not in text
     assert compact("Refonte du module de devis") not in text
+    assert selection.resume is None
+    assert compact(summary.text) not in text
 
 
 def test_the_panel_holds_contact_and_skills_only_when_on():
@@ -101,17 +97,20 @@ def test_the_panel_holds_contact_and_skills_only_when_on():
     assert contact < experience < skills
 
 
-def test_the_panel_stays_the_first_block_of_the_document():
+def test_the_template_keeps_the_reading_order_and_the_text_whole():
+    """Tika, the extraction many recruiting tools run, reads the stretched spaces of a
+    justified line as doubled ones (found with `make ats`)."""
     template = (TEMPLATE_DIR / "template.html").read_text(encoding="utf-8")
     assert template.index('<aside class="panel">') < template.index("<main>")
-
-
-def test_the_stylesheet_keeps_the_reading_order_and_the_text_whole():
     css = (TEMPLATE_DIR / "style.css").read_text(encoding="utf-8")
     declarations = "\n".join(line for line in css.splitlines() if line.rstrip().endswith(";"))
     assert "position: relative" not in declarations
     assert "text-transform" not in declarations
     assert "hyphens: none" in declarations
+    assert "justify" not in css
+    manifest = load_manifest()
+    assert manifest.max_pages == 1
+    assert set(manifest.options) == {"photo", "panneau_competences", "loisirs"}
 
 
 @pytest.mark.parametrize("panel", [True, False])
@@ -154,7 +153,8 @@ def test_an_empty_identity_leaves_nothing_behind():
 def test_identity_is_injected_at_render_time_only(panel: bool):
     selection = _selection(parse_cv_markdown(FIXTURE), options=_options(panneau_competences=panel))
 
-    text = compact(extract_pdf_text(render_cv(selection, ALEX).pdf))
+    pdf = render_cv(selection, ALEX).pdf
+    text = compact(extract_pdf_text(pdf))
 
     for value in (ALEX.name, ALEX.email, ALEX.phone, ALEX.website, "alex-moreau"):
         assert compact(value) in text
@@ -163,7 +163,7 @@ def test_identity_is_injected_at_render_time_only(panel: bool):
     # ...which the link keeps.
     links = {
         str(annotation.get_object()["/A"]["/URI"])
-        for page in PdfReader(io.BytesIO(render_cv(selection, ALEX).pdf)).pages
+        for page in PdfReader(io.BytesIO(pdf)).pages
         for annotation in cast(list[Any], page.get("/Annots", []))
         if "/A" in annotation.get_object()
     }
@@ -178,20 +178,24 @@ def test_identity_is_injected_at_render_time_only(panel: bool):
         assert value not in stored
 
 
-def test_the_metadata_names_the_document():
-    rendered = render_cv(_selection(parse_cv_markdown(FIXTURE)), ALEX)
+def test_the_document_is_named_has_standard_headings_and_embeds_its_font():
+    """The embedded font keeps the layout from depending on the machine."""
+    rendered = render_cv(_selection(parse_cv_markdown(WITH_HOBBIES)), ALEX)
+    reader = PdfReader(io.BytesIO(rendered.pdf))
 
-    metadata = PdfReader(io.BytesIO(rendered.pdf)).metadata
-
-    assert metadata is not None
-    assert metadata.title == "CV — Alex Moreau"
-    assert metadata.author == "Alex Moreau"
-
-
-def test_standard_section_headings_are_present():
-    text = extract_pdf_text(render_cv(_selection(parse_cv_markdown(WITH_HOBBIES)), ALEX).pdf)
+    assert reader.metadata is not None
+    assert reader.metadata.title == "CV — Alex Moreau"
+    assert reader.metadata.author == "Alex Moreau"
+    text = extract_pdf_text(rendered.pdf)
     for label in ("Expérience", "Formation", "Compétences", "Loisirs"):
         assert label in text
+    fonts: set[str] = set()
+    for page in reader.pages:
+        resources = cast(dict[str, Any], page["/Resources"])
+        for font in cast(dict[str, Any], resources["/Font"]).values():
+            fonts.add(str(font["/BaseFont"]))
+    assert fonts
+    assert all("Lato" in font for font in fonts), fonts
 
 
 def _long_cv() -> str:
@@ -246,7 +250,7 @@ def test_a_panel_longer_than_its_page_is_cut_and_verify_says_so():
     assert missing and missing[-1] == "sk69"
 
 
-def test_verify_reports_an_item_missing_from_the_pdf():
+def test_verify_reports_an_item_missing_or_out_of_order():
     """The check has to be able to fail, or it proves nothing."""
     selection = _selection(parse_cv_markdown(FIXTURE))
     rendered = render_cv(selection, ALEX)
@@ -255,48 +259,12 @@ def test_verify_reports_an_item_missing_from_the_pdf():
     tampered.competences.append(
         tampered.competences[0].model_copy(update={"id": "fantome", "text": "Rust et Haskell"})
     )
-
     assert verify_cv_pdf(rendered.pdf, tampered) == [PdfProblem("item_missing", "fantome")]
-
-
-def test_verify_reports_items_out_of_order():
-    selection = _selection(parse_cv_markdown(FIXTURE))
-    rendered = render_cv(selection, ALEX)
 
     shuffled = selection.model_copy(deep=True)
     shuffled.competences.reverse()
-
     kinds = {problem.kind for problem in verify_cv_pdf(rendered.pdf, shuffled)}
     assert kinds == {"item_out_of_sequence"}
-
-
-def test_the_manifest_declares_the_options_and_one_page():
-    manifest = load_manifest()
-    assert manifest.max_pages == 1
-    assert set(manifest.options) == {"photo", "panneau_competences", "loisirs"}
-
-
-def test_the_font_is_embedded_so_the_layout_does_not_depend_on_the_machine():
-    rendered = render_cv(_selection(parse_cv_markdown(FIXTURE)), ALEX)
-
-    fonts: set[str] = set()
-    for page in PdfReader(io.BytesIO(rendered.pdf)).pages:
-        resources = cast(dict[str, Any], page["/Resources"])
-        for font in cast(dict[str, Any], resources["/Font"]).values():
-            fonts.add(str(font["/BaseFont"]))
-    assert fonts
-    assert all("Lato" in font for font in fonts), fonts
-
-
-def test_a_summary_left_out_is_not_in_the_pdf():
-    profile = parse_cv_markdown(FIXTURE)
-    summary = next(item for item in profile.items if item.kind == "resume")
-
-    selection = _selection(profile, excluded={summary.id})
-    text = compact(extract_pdf_text(render_cv(selection, ALEX).pdf))
-
-    assert selection.resume is None
-    assert compact(summary.text) not in text
 
 
 @pytest.mark.parametrize(
@@ -338,10 +306,3 @@ def test_what_a_recruiting_tool_reads(panel: bool):
     assert text.index("Formation") < text.index("Projets personnels")
     assert text.index("Compétences") < text.index("Langues") < text.index("Anglais : C1")
     assert "ﬁ" not in text and "ﬂ" not in text  # no ligature glyph
-
-
-def test_no_text_is_justified():
-    """Tika, the extraction many recruiting tools run, reads the stretched spaces of a
-    justified line as doubled ones (found with `make ats`)."""
-    css = (TEMPLATE_DIR / "style.css").read_text(encoding="utf-8")
-    assert "justify" not in css

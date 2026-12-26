@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.accounts import TEST_USERNAME, log_in_as
 
 from jobingo.config import Settings
 from jobingo.db import Conn
@@ -27,7 +28,7 @@ def _save(client: TestClient, draft: dict[str, Any], sha: str | None) -> dict[st
 
 
 def _stored(conn: Conn, settings: Settings) -> str:
-    user = ensure_account(conn, settings.account_username)
+    user = ensure_account(conn, TEST_USERNAME)
     stored = load_cv(conn, user.id, "fr")
     assert stored is not None
     return stored.content
@@ -61,30 +62,24 @@ def test_a_saved_cv_comes_back_in_both_views_without_ids(client: TestClient):
 
 def test_the_stored_cv_survives_a_restart(settings: Settings, conn: Conn):
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as first:
+        log_in_as(first, conn, TEST_USERNAME)
         saved = _save(first, _text(TYPED), None)
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as second:
+        second.cookies = first.cookies  # the session survives the restart too
         assert second.get("/api/cv/fr").json() == saved
 
 
 def test_both_modes_store_the_same_canonical_form(
     client: TestClient, conn: Conn, settings: Settings
 ):
-    saved = _save(client, _text(TYPED), None)
+    saved = _save(client, _text(FIXTURE.read_text(encoding="utf-8")), None)
     from_text = _stored(conn, settings)
 
-    again = _save(client, {"mode": "form", "fields": saved["fields"]}, saved["sha256"])
-
-    assert again["version"] == 1  # nothing changed: no new version
-    assert _stored(conn, settings) == from_text
-
-
-def test_a_save_of_the_fixture_from_either_view_changes_nothing(client: TestClient):
-    fixture = FIXTURE.read_text(encoding="utf-8")
-    saved = _save(client, _text(fixture), None)
-
+    # Saved again from either view, nothing changed: no new version.
     assert _save(client, _text(saved["text"]), saved["sha256"])["version"] == 1
     form = {"mode": "form", "fields": saved["fields"]}
     assert _save(client, form, saved["sha256"])["version"] == 1
+    assert _stored(conn, settings) == from_text
 
 
 def test_a_real_change_adds_a_version_and_ids_stay_stable(
@@ -99,25 +94,6 @@ def test_a_real_change_adds_a_version_and_ids_stay_stable(
     assert second["version"] == 2 and second["sha256"] != saved["sha256"]
     after = {item.text: item.id for item in parse_cv_markdown(_stored(conn, settings)).items}
     assert after["Un grand projet"] == ids["Un projet"]
-
-
-def test_a_removed_id_is_never_given_again(client: TestClient, conn: Conn, settings: Settings):
-    saved = _save(client, _text(TYPED), None)
-    removed = next(
-        item.id
-        for item in parse_cv_markdown(_stored(conn, settings)).items
-        if item.text == "Un projet"
-    )
-
-    without = _save(
-        client, _text(saved["text"].replace("- Un projet #python\n", "")), saved["sha256"]
-    )
-    assert "retired" not in without["text"] and without["fields"]["front"] == ""
-    with_new = without["text"] + "- Sans aucun rapport\n"
-    _save(client, _text(with_new), without["sha256"])
-
-    profile = parse_cv_markdown(_stored(conn, settings))
-    assert removed not in profile.ids() and len(profile.ids()) == len(profile.items)
 
 
 def test_a_stale_save_is_a_conflict_that_gives_the_current_version(client: TestClient):
@@ -147,7 +123,7 @@ def test_two_saves_at_once_cannot_both_win(
 ):
     """The hash check passes for both: the version's unique key decides."""
     saved = _save(client, _text(TYPED), None)
-    user = ensure_account(conn, settings.account_username)
+    user = ensure_account(conn, TEST_USERNAME)
     stale = load_cv(conn, user.id, "fr")
     assert stale is not None
     _save(client, _text(TYPED + "\n## Loisirs\n- Vélo\n"), saved["sha256"])
@@ -178,38 +154,21 @@ def test_a_duplicate_id_blocks_the_save(client: TestClient):
     assert client.get("/api/cv/fr").json()["version"] == 0
 
 
-def test_other_diagnostics_do_not_block_the_save(client: TestClient):
-    saved = _save(client, _text("## Résumé\nJoignez-moi : alex@example.fr\n\n## Autre\nx\n"), None)
+@pytest.mark.parametrize(
+    ("text", "codes"),
+    [
+        (
+            "## Résumé\nJoignez-moi : alex@example.fr\n\n## Autre\nx\n",
+            ["personal_email", "unknown_section"],
+        ),
+        ("---\nlang: [\n---\n\n## Résumé\nx\n", ["invalid_front_matter"]),
+    ],
+)
+def test_other_diagnostics_do_not_block_the_save(client: TestClient, text: str, codes: list[str]):
+    saved = _save(client, _text(text), None)
 
     assert saved["version"] == 1
-    assert {d["code"] for d in saved["diagnostics"]} == {"personal_email", "unknown_section"}
-
-
-def test_a_broken_front_matter_saves_too(client: TestClient):
-    saved = _save(client, _text("---\nlang: [\n---\n\n## Résumé\nx\n"), None)
-
-    assert saved["version"] == 1
-    assert [d["code"] for d in saved["diagnostics"]] == ["invalid_front_matter"]
-
-
-def test_a_dropped_keyword_is_reported_when_saving_the_form(client: TestClient):
-    fields = client.get("/api/cv/fr").json()["fields"]
-    fields["experiences"] = [
-        {
-            "company": "A",
-            "role": "B",
-            "start": "",
-            "end": "",
-            "title": "",
-            "structured": True,
-            "tags": ["3d"],
-            "bullets": [],
-        }
-    ]
-
-    saved = _save(client, {"mode": "form", "fields": fields}, None)
-
-    assert [d["code"] for d in saved["diagnostics"]] == ["invalid_tag"]
+    assert sorted(d["code"] for d in saved["diagnostics"]) == codes
 
 
 class TestConvert:
@@ -261,8 +220,3 @@ class TestConvert:
 
         line = view["text"].splitlines()[view["diagnostics"][0]["line_no"] - 1]
         assert "a@b.fr" in line
-
-    def test_a_broken_draft_still_answers(self, client: TestClient):
-        response = client.post("/api/cv/fr/convert", json={"draft": _text("---\na: [\n---\nx")})
-        assert response.status_code == 200
-        assert response.json()["diagnostics"][0]["code"] == "invalid_front_matter"

@@ -1,11 +1,13 @@
 """What the user is looking for. The hard filters and the weights are applied by code;
-the preferences are free text the model reads to rate an offer."""
+the criteria and the preferences are text the model reads to rate an offer."""
 
-from typing import Annotated
+import math
+from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from jobingo.domain.offers import Contract, Offer, Remote
+from jobingo.domain.offers import Contract, Offer, Remote, yearly
+from jobingo.domain.places import distance_km
 from jobingo.domain.text import fold
 
 Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -17,27 +19,51 @@ class HardFilters(BaseModel):
 
     contracts: list[Contract] = Field(default=[], max_length=10)
     remote: list[Remote] = Field(default=[], max_length=10)
-    # Matched as a part of one of the offer's cities: « Lyon » keeps « Lyon 3e ».
+    # A town stands for what is around it, within `radius_km`; a region or a department
+    # for all its towns.
     locations: list[Term] = Field(default=[], max_length=30)
+    radius_km: int = Field(default=30, ge=0, le=200)
     salary_min_eur: int | None = Field(default=None, ge=0, le=1_000_000)
     # Matched in the title and the description.
     excluded_keywords: list[Term] = Field(default=[], max_length=50)
     excluded_companies: list[Term] = Field(default=[], max_length=50)
 
 
-class Weights(BaseModel):
-    """How much each of the model's ratings counts in the fit score. The salary has its
-    own score, so no weight: a weight stored before that is ignored on reading."""
+class Criterion(BaseModel):
+    """One thing the user wants an offer judged on. The model rates it from 0 to 10;
+    its weight says how much the rating counts in the fit, and 0 makes it not count."""
 
-    mission: Weight = 1
-    stack: Weight = 1
-    culture: Weight = 1
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    # What the criterion judges, in the user's words: the model reads it.
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    weight: Weight = 1
+
+
+MAX_CRITERIA = 6
+
+# The former three criteria, which suit a developer: existing objectives keep them.
+DEFAULT_CRITERIA = [
+    Criterion(label="Mission", description="ce que le poste fait faire"),
+    Criterion(label="Stack technique", description="les outils et langages"),
+    Criterion(label="Culture", description="l'équipe et ses pratiques"),
+]
 
 
 class Objectives(BaseModel):
     hard_filters: HardFilters = HardFilters()
-    weights: Weights = Weights()
+    criteria: list[Criterion] = Field(
+        default_factory=lambda: [c.model_copy() for c in DEFAULT_CRITERIA],
+        min_length=1,
+        max_length=MAX_CRITERIA,
+    )
     preferences: str = Field(default="", max_length=4000)
+
+    @model_validator(mode="after")
+    def _distinct_criteria(self) -> Self:
+        labels = [_norm(criterion.label) for criterion in self.criteria]
+        if len(set(labels)) != len(labels):
+            raise ValueError("deux critères portent le même nom")
+        return self
 
 
 class FilterResult(BaseModel):
@@ -50,6 +76,27 @@ class FilterResult(BaseModel):
 
 def _norm(value: str) -> str:
     return " ".join(fold(value).split())
+
+
+def _place_problem(cities: list[str], filters: HardFilters) -> str | None:
+    """Why none of the offer's cities suits, or None. One accepted city is enough: « Paris
+    ou Toulouse » passes « Toulouse ». A place the table does not know, abroad for instance,
+    is compared as text, which also keeps « Lyon 3e » for « Lyon »."""
+    nearest = (math.inf, "")
+    for place in filters.locations:
+        for city in cities:
+            if _norm(place) in _norm(city):
+                return None
+            distance = distance_km(place, city)
+            if distance is None:
+                continue
+            if distance <= filters.radius_km:
+                return None
+            nearest = min(nearest, (distance, place))
+    reason = f"lieu non retenu : {', '.join(cities)}"
+    if nearest[0] < math.inf:
+        reason += f" (à {round(nearest[0])} km de {nearest[1]})"
+    return reason
 
 
 def apply_hard_filters(offer: Offer, filters: HardFilters) -> FilterResult:
@@ -73,16 +120,16 @@ def apply_hard_filters(offer: Offer, filters: HardFilters) -> FilterResult:
             eliminated.append(f"télétravail non retenu : {offer.remote}")
 
     if filters.locations:
-        # One city the user accepts is enough: « Paris ou Toulouse » passes « Toulouse ».
         cities = [city for city in offer.locations if city.strip()]
         if not cities:
             unknown.append("lieu")
-        elif not any(_norm(place) in _norm(city) for place in filters.locations for city in cities):
-            eliminated.append(f"lieu non retenu : {', '.join(cities)}")
+        elif problem := _place_problem(cities, filters):
+            eliminated.append(problem)
 
     if filters.salary_min_eur is not None:
         # The top of the range: an offer that may reach the minimum stays.
-        stated = offer.salary_max if offer.salary_max is not None else offer.salary_min
+        top = offer.salary_max if offer.salary_max is not None else offer.salary_min
+        stated = yearly(top, offer.salary_period)
         if stated is None:
             unknown.append("salaire")
         elif stated < filters.salary_min_eur:

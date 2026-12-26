@@ -5,10 +5,15 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.ts';
 	import type { components } from '#lib/api/schema.d.ts';
+	import { composeLetter } from '#lib/letters/compose.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
 	import { remoteLabels, salaryLabel } from '#lib/offers/format.ts';
+	import DeleteOfferDialog from '#lib/offers/DeleteOfferDialog.svelte';
+	import OfferForm from '#lib/offers/OfferForm.svelte';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import ScoreCard from '#lib/offers/ScoreCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import { correctionKey, has } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type OfferPage = components['schemas']['ScoredOffer'];
 
@@ -70,6 +75,28 @@
 		}
 	}
 
+	// A correction left unsaved reopens, as the user left it.
+	let editing = $state(has(correctionKey(Number(page.params.id))));
+	let confirming = $state(false);
+	let deleteFailure = $state<string | null>(null);
+
+	async function remove() {
+		deleteFailure = null;
+		try {
+			const { error, response } = await api.DELETE('/api/offers/{offer_id}', {
+				params: { path: { offer_id: id } }
+			});
+			if (response.ok || response.status === 404) {
+				await goto(resolve('/offres'));
+				return;
+			}
+			deleteFailure =
+				error && 'message' in error ? String(error.message) : 'La suppression a échoué.';
+		} catch {
+			deleteFailure = 'Le serveur ne répond pas. Réessayez.';
+		}
+	}
+
 	let applying = $state(false);
 
 	async function apply() {
@@ -79,6 +106,27 @@
 				params: { path: { offer_id: id } }
 			});
 			if (data) await goto(resolve('/candidatures/[id]', { id: String(data.id) }));
+		} finally {
+			applying = false;
+		}
+	}
+
+	let composeFailure = $state<string | null>(null);
+
+	/** A letter belongs to an application: the offer's, created if there is none yet. */
+	async function compose() {
+		applying = true;
+		composeFailure = null;
+		try {
+			const { data } = await api.POST('/api/offers/{offer_id}/application', {
+				params: { path: { offer_id: id } }
+			});
+			if (!data) throw new Error('no application');
+			// Known from now on, even if the letter then fails.
+			if (offer) offer = { ...offer, application_id: data.id };
+			await composeLetter(data.id);
+		} catch {
+			composeFailure = 'La lettre n’a pas pu être créée. Réessayez.';
 		} finally {
 			applying = false;
 		}
@@ -102,17 +150,51 @@
 			<Button onclick={load}>Réessayer</Button>
 		</div>
 	{:else if offer}
-		<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">{offer.title}</h1>
-		<p class="text-xl font-bold text-ink-soft">{offer.company_name || 'Entreprise non nommée'}</p>
-
-		<dl class="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 bg-paper px-5 py-4 sm:grid-cols-4">
-			{#each [['Lieu', offer.locations.join(', ') || '—'], ['Contrat', offer.contract || '—'], ['Télétravail', remoteLabels[offer.remote]], ['Salaire', salaryLabel(offer)]] as [label, value] (label)}
-				<div>
-					<dt class="text-sm font-bold text-ink-soft">{label}</dt>
-					<dd class="font-extrabold text-ink">{value}</dd>
+		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+			<div class="min-w-0">
+				<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">{offer.title}</h1>
+				<p class="text-xl font-bold text-ink-soft">
+					{offer.company_name || 'Entreprise non nommée'}
+					<OfferLink url={offer.url} title={offer.title} class="ml-2 text-base" />
+				</p>
+			</div>
+			{#if !editing}
+				<div class="flex flex-wrap items-center gap-1 pt-2">
+					{#if confirming && offer.application_id == null}
+						<span class="font-bold text-ink">Supprimer l’offre et ses notes ? C’est définitif.</span
+						>
+						<Button variant="quiet" onclick={remove}>Supprimer</Button>
+						<Button variant="quiet" onclick={() => (confirming = false)}>Annuler</Button>
+					{:else}
+						<Button variant="quiet" onclick={() => (editing = true)}>Corriger l’offre</Button>
+						<Button variant="quiet" onclick={() => (confirming = true)}>Supprimer</Button>
+					{/if}
 				</div>
-			{/each}
-		</dl>
+			{/if}
+		</div>
+		{#if deleteFailure}
+			<p role="alert" class="mt-3 bg-alert px-4 py-2 font-bold text-white">{deleteFailure}</p>
+		{/if}
+
+		{#if editing}
+			<OfferForm
+				{offer}
+				onsaved={(saved) => {
+					offer = saved;
+					editing = false;
+				}}
+				oncancel={() => (editing = false)}
+			/>
+		{:else}
+			<dl class="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 bg-paper px-5 py-4 sm:grid-cols-4">
+				{#each [['Lieu', offer.locations.join(', ') || '—'], ['Contrat', offer.contract || '—'], ['Télétravail', remoteLabels[offer.remote]], ['Salaire', salaryLabel(offer)]] as [label, value] (label)}
+					<div>
+						<dt class="text-sm font-bold text-ink-soft">{label}</dt>
+						<dd class="font-extrabold text-ink">{value}</dd>
+					</div>
+				{/each}
+			</dl>
+		{/if}
 		<p class="mt-2 text-sm text-ink-soft">
 			Reçue le {formatDateTime(offer.created_at)}{#if offer.message_id}
 				par
@@ -124,16 +206,6 @@
 					href={resolve('/suivi/appels/[id]', { id: String(offer.llm_call_id) })}
 					class="font-bold text-ink">l’appel #{offer.llm_call_id}</a
 				>{/if}.
-			{#if offer.url}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- an external page -->
-				<a
-					href={offer.url}
-					rel="noopener noreferrer"
-					target="_blank"
-					class="ml-2 font-bold text-ink">Voir l’annonce d’origine</a
-				>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			{/if}
 		</p>
 
 		<section aria-labelledby="score-title" class="mt-8 bg-paper px-5 py-5">
@@ -154,7 +226,8 @@
 			{#if offer.current_score}
 				{#if offer.current_score.stale}
 					<p class="mb-3 bg-postit px-3 py-2">
-						<span class="font-bold">Note périmée :</span> vos objectifs ou votre CV ont changé depuis.
+						<span class="font-bold">Note périmée :</span> vos objectifs, votre CV ou l’offre ont changé
+						depuis.
 					</p>
 				{/if}
 				<ScoreCard score={offer.current_score} />
@@ -197,8 +270,22 @@
 					{:else}
 						<Button onclick={apply} disabled={applying}>Candidater</Button>
 						<p class="mt-2 text-sm">
-							Crée son suivi ; l’offre est marquée retenue. Le CV adapté et la lettre se font depuis
-							la candidature.
+							Crée son suivi ; l’offre est marquée retenue. Le CV adapté se fait depuis la
+							candidature.
+						</p>
+					{/if}
+				</div>
+				<div class="bg-bristol-lilac px-4 py-4">
+					<h2 class="mb-2 font-extrabold text-ink">Lettre de motivation</h2>
+					<Button onclick={compose} disabled={applying}>Composer une lettre</Button>
+					<p class="mt-2 text-sm">
+						À partir de vos blocs, sans IA.{#if !offer.application_id}
+							Crée aussi la candidature.{/if}
+						<a href={resolve('/blocs')} class="font-bold text-ink">Gérer mes blocs</a>
+					</p>
+					{#if composeFailure}
+						<p role="alert" class="mt-2 bg-alert px-3 py-2 text-sm font-bold text-white">
+							{composeFailure}
 						</p>
 					{/if}
 				</div>
@@ -206,3 +293,11 @@
 		</div>
 	{/if}
 </div>
+
+{#if offer && confirming && offer.application_id != null}
+	<DeleteOfferDialog
+		{offer}
+		ondeleted={() => goto(resolve('/offres'))}
+		onclose={() => (confirming = false)}
+	/>
+{/if}

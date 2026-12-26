@@ -28,7 +28,7 @@ class ObjectivesView(BaseModel):
 
 def load_objectives(conn: Conn, user_id: int) -> tuple[Objectives, datetime | None]:
     row = conn.execute(
-        "SELECT hard_filters, weights, preferences, updated_at FROM objectives WHERE user_id = %s",
+        "SELECT hard_filters, criteria, preferences, updated_at FROM objectives WHERE user_id = %s",
         (user_id,),
     ).fetchone()
     if row is None:
@@ -36,7 +36,7 @@ def load_objectives(conn: Conn, user_id: int) -> tuple[Objectives, datetime | No
     objectives = Objectives.model_validate(
         {
             "hard_filters": row["hard_filters"],
-            "weights": row["weights"],
+            "criteria": row["criteria"],
             "preferences": row["preferences"],
         }
     )
@@ -62,18 +62,18 @@ def view(conn: Conn, user_id: int) -> ObjectivesView:
 def save_objectives(conn: Conn, user_id: int, objectives: Objectives) -> ObjectivesView:
     conn.execute(
         """
-        INSERT INTO objectives (user_id, hard_filters, weights, preferences)
+        INSERT INTO objectives (user_id, hard_filters, criteria, preferences)
         VALUES (%s, %s, %s, %s)
         ON CONFLICT (user_id) DO UPDATE SET
             hard_filters = EXCLUDED.hard_filters,
-            weights = EXCLUDED.weights,
+            criteria = EXCLUDED.criteria,
             preferences = EXCLUDED.preferences,
             updated_at = now()
         """,
         (
             user_id,
             Jsonb(objectives.hard_filters.model_dump(mode="json")),
-            Jsonb(objectives.weights.model_dump(mode="json")),
+            Jsonb([c.model_dump(mode="json") for c in objectives.criteria]),
             objectives.preferences.strip(),
         ),
     )

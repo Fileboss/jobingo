@@ -27,10 +27,11 @@ from jobingo.domain.cv_proposal import (
 )
 from jobingo.domain.cv_selection import CvOptions, OptionBlockers
 from jobingo.domain.identity import Identity
+from jobingo.domain.letter import SLOT_TITLES
 from jobingo.domain.profile import parse_cv_markdown
 from jobingo.render.cv import load_manifest, render_cv
 from jobingo.render.letter import render_letter
-from jobingo.services.letters import LetterView, SlotView
+from jobingo.services.letters import LetterView, ParagraphView
 from jobingo.services.observability import eval_report
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -165,7 +166,6 @@ LETTER = {
 
 
 def letter_view() -> LetterView:
-    slots = [("accroche", 60), ("adequation", 140), ("motivation", 100)]
     return LetterView(
         id=3,
         application_id=5,
@@ -175,17 +175,20 @@ def letter_view() -> LetterView:
         application_title=OFFER.title,
         company_name=OFFER.company,
         recipient="Plume Énergie, équipe data",
-        slots=[
-            SlotView(
-                name=name,
-                max_words=limit,
-                text=LETTER[name],
-                words=len(LETTER[name].split()),
-                proposed=LETTER[name],
+        offer_description=OFFER.description,
+        offer_url=None,
+        paragraphs=[
+            ParagraphView(
+                id=name,
+                name=SLOT_TITLES[name],
+                text=text,
+                words=len(text.split()),
+                proposed=text,
                 rejected_reason="",
                 unsourced_names=[],
+                adaptation=None,
             )
-            for name, limit in slots
+            for name, text in LETTER.items()
         ],
         cited_ids=["helianthe-01", "helianthe-02", "helianthe-03"],
         warnings=[],
@@ -237,7 +240,7 @@ def main() -> None:
 
     letter = letter_view()
     rendered = render_letter(
-        {slot.name: slot.text for slot in letter.slots},
+        [paragraph.text for paragraph in letter.paragraphs],
         ALEX,
         offer_title=OFFER.title,
         recipient=letter.recipient,

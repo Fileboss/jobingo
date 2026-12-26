@@ -1,45 +1,74 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { LetterEditor } from '#lib/letters/letter.svelte.ts';
+	import { api } from '#lib/api/client.ts';
+	import { LetterEditor, type LetterBlock } from '#lib/letters/letter.svelte.ts';
+	import LetterText from '#lib/letters/LetterText.svelte';
+	import ParagraphCard from '#lib/letters/ParagraphCard.svelte';
+	import { matches } from '#lib/tables/table.ts';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import PdfSheet from '#lib/preview/PdfSheet.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
 
-	const LABELS: Record<
-		string,
-		{ title: string; colour: 'yellow' | 'blue' | 'green'; hint: string }
-	> = {
-		accroche: { title: 'Accroche', colour: 'yellow', hint: 'pourquoi cette offre' },
-		adequation: {
-			title: 'Adéquation',
-			colour: 'blue',
-			hint: 'tirée de vos réalisations seulement'
-		},
-		motivation: { title: 'Motivation', colour: 'green', hint: 'tirée de l’offre et de vos notes' }
-	};
-
 	const editor = new LetterEditor(Number(page.params.id));
 	editor.load();
-	onDestroy(() => editor.flush());
+	onDestroy(() => editor.leave());
 
 	let letter = $derived(editor.letter);
-	let pages = $derived(editor.preview?.pages ?? 0);
-	let overflow = $derived(letter !== null && pages > letter.max_pages);
-	let canDownload = $derived(
-		editor.preview !== null &&
-			!overflow &&
-			!editor.refreshing &&
-			!editor.failure &&
-			letter !== null &&
-			letter.problems.length === 0
+	let blocks = $state.raw<LetterBlock[] | null>(null);
+	let blocksFailed = $state(false);
+	let search = $state('');
+	let found = $derived((blocks ?? []).filter((b) => matches(search, [b.name, b.text])));
+	/** Said to a screen reader: the block lands in another part of the screen. */
+	let announced = $state('');
+
+	async function loadBlocks() {
+		blocksFailed = false;
+		try {
+			const { data } = await api.GET('/api/letter-blocks');
+			if (!data) throw new Error('no blocks');
+			blocks = data;
+		} catch {
+			blocksFailed = true;
+		}
+	}
+	onMount(loadBlocks);
+
+	let empty = $derived(editor.paragraphs.filter((p) => !p.text.trim()).map((p) => p.name));
+	let waiting = $derived(
+		editor.paragraphs.filter((p) => editor.proposal(p)?.rejected_reason === '').length
 	);
-	const words = (text: string) => (text.match(/[\p{L}\p{N}'’-]+/gu) ?? []).length;
+	let written = $derived(editor.paragraphs.some((p) => p.text.trim()));
+	let overflow = $derived(letter !== null && editor.pages > letter.max_pages);
+
+	function addBlock(block: LetterBlock) {
+		editor.add(block.name, block.text);
+		announced = `« ${block.name} » ajouté à la lettre.`;
+	}
+
+	let adapted = $state(false);
+	async function adaptAll() {
+		await editor.adapt();
+		adapted = !editor.failure;
+	}
+
+	async function addFree() {
+		const id = editor.add('Paragraphe libre', '');
+		await tick();
+		document.querySelector<HTMLTextAreaElement>(`[data-paragraph="${id}"]`)?.focus();
+	}
 </script>
 
+<svelte:window
+	onbeforeunload={(event) => {
+		if (editor.dirty) event.preventDefault();
+	}}
+/>
+
 <svelte:head>
-	<title>Lettre | Jobingo</title>
+	<title>Atelier de lettre | Jobingo</title>
 </svelte:head>
 
 <div class="flex-1 px-3 pt-2 pb-12 sm:px-6">
@@ -53,141 +82,237 @@
 			<Button onclick={() => editor.load()}>Réessayer</Button>
 		</div>
 	{:else if letter}
-		<p class="mb-2">
-			<a
-				href={resolve('/candidatures/[id]', { id: String(letter.application_id) })}
-				class="font-bold text-ink">← {letter.application_title}</a
-			>
-		</p>
-		<div class="mx-auto grid max-w-[96rem] gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_auto]">
-			<div class="min-w-0">
-				<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">
-					Lettre de motivation
-				</h1>
-				<p class="mt-1 mb-5 max-w-3xl text-ink-soft">
-					Le cadre (date, objet, formule, signature) vient du modèle de lettre ; le modèle de
-					langage n’a écrit que les trois passages. Un passage refusé par le code reste vide :
-					écrivez-le, ou reprenez la proposition en connaissance de cause.
-					{#if letter.llm_call_id}
-						<a
-							href={resolve('/suivi/appels/[id]', { id: String(letter.llm_call_id) })}
-							class="font-bold text-ink">Voir l’appel #{letter.llm_call_id}</a
-						>
-					{/if}
-				</p>
-
-				{#if letter.warnings.length}
-					<ul class="mb-5 max-w-3xl list-disc bg-postit py-2 pr-4 pl-8">
-						{#each letter.warnings as warning (warning)}<li>{warning}</li>{/each}
-					</ul>
-				{/if}
-
-				<div class="grid gap-6">
-					<label class="grid max-w-md gap-1">
-						<span class="font-bold">Destinataire</span>
-						<input
-							value={editor.recipient}
-							oninput={(e) => editor.setRecipient(e.currentTarget.value)}
-							maxlength="300"
-							class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
-						/>
-					</label>
-
-					{#each letter.slots as slot, index (slot.name)}
-						{@const label = LABELS[slot.name] ?? { title: slot.name, colour: 'yellow', hint: '' }}
-						{@const text = editor.texts.get(slot.name) ?? ''}
-						{@const count = words(text)}
-						<BristolCard title={label.title} colour={label.colour} tab={index} note={label.hint}>
-							<label class="grid gap-1">
-								<span class="sr-only">{label.title}</span>
-								<textarea
-									value={text}
-									oninput={(e) => editor.setText(slot.name, e.currentTarget.value)}
-									rows="5"
-									class="rounded-sm border-ink/40 bg-paper leading-relaxed focus:border-ink focus:ring-ink"
-								></textarea>
-							</label>
-							<p
-								class={[
-									'mt-1 text-sm tabular-nums',
-									count > slot.max_words ? 'font-bold text-alert' : 'text-ink-soft'
-								]}
-							>
-								{count} mot{count > 1 ? 's' : ''} sur {slot.max_words}
-							</p>
-							{#if slot.rejected_reason && text !== slot.proposed}
-								<p class="mt-2 border-l-2 border-alert pl-2 text-sm">
-									<span class="font-bold text-alert">Proposition refusée</span>
-									<span class="text-ink-soft">({slot.rejected_reason}) :</span>
-									« {slot.proposed} »
-									<button
-										type="button"
-										onclick={() => editor.setText(slot.name, slot.proposed)}
-										class="ml-1 cursor-pointer font-bold text-ink underline underline-offset-4"
-									>
-										Utiliser quand même
-									</button>
-								</p>
-							{/if}
-							{#if slot.unsourced_names.length && text === slot.proposed}
-								<p class="mt-1 text-sm font-bold text-alert">
-									À vérifier : {slot.unsourced_names.join(', ')}, absent{slot.unsourced_names
-										.length > 1
-										? 's'
-										: ''} des sources.
-								</p>
-							{/if}
-						</BristolCard>
-					{/each}
-				</div>
-			</div>
-
-			<aside
-				aria-label="Aperçu du PDF"
-				class="self-start xl:sticky xl:top-3 xl:w-[calc((100dvh-7.5rem)*210/297)]"
-			>
-				<div class="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-					<p role="status" class="font-bold text-ink">
-						{#if editor.refreshing}Mise à jour…{:else if editor.preview}{pages} page{pages > 1
-								? 's'
-								: ''}{/if}
+		<div class="mx-auto max-w-[110rem]">
+			<p class="mb-2">
+				<a
+					href={resolve('/candidatures/[id]', { id: String(letter.application_id) })}
+					class="font-bold text-ink">← La candidature</a
+				>
+			</p>
+			<h1 class="text-4xl leading-tight font-extrabold text-ink sm:text-5xl">Atelier de lettre</h1>
+			<p class="text-xl font-bold wrap-anywhere text-ink-soft">
+				{letter.application_title}{letter.company_name ? ` · ${letter.company_name}` : ''}
+				<OfferLink url={letter.offer_url} title={letter.application_title} class="ml-2 text-base" />
+			</p>
+			{#if letter.offer_description}
+				<details class="mt-3 max-w-4xl">
+					<summary class="cursor-pointer font-bold text-ink">Lire l’annonce ici</summary>
+					<p class="mt-2 max-h-96 overflow-y-auto bg-paper px-4 py-3 whitespace-pre-line">
+						{letter.offer_description}
 					</p>
-					{#if editor.preview && canDownload}
-						<!-- eslint-disable svelte/no-navigation-without-resolve -- a blob, not a route -->
-						<a
-							href={editor.preview.url}
-							download={editor.preview.filename}
-							class="rounded-sm bg-ink px-4 py-1.5 font-extrabold text-white no-underline hover:bg-ink-deep"
-							>Télécharger le PDF</a
-						>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					{/if}
-				</div>
-				{#if letter.problems.length}
-					<p class="mb-2 bg-postit px-4 py-2 leading-snug">
-						<span class="font-bold">À régler avant de télécharger :</span>
-						{letter.problems.join(' ; ')}.
-					</p>
-				{/if}
-				{#if overflow}
-					<p class="mb-2 bg-postit px-4 py-2 font-bold">
-						La lettre fait {pages} pages : raccourcissez-la.
-					</p>
-				{/if}
-				{#if editor.failure}
-					<div
-						role="alert"
-						class="mb-2 flex flex-wrap items-center gap-x-3 bg-alert px-4 py-2 text-white"
+				</details>
+			{/if}
+			{#if letter.llm_call_id}
+				<p class="mt-3 max-w-4xl text-ink-soft">
+					Le modèle a rédigé trois passages. Un passage refusé par le code reste vide : écrivez-le,
+					retirez-le, ou reprenez la proposition en connaissance de cause.
+					<a
+						href={resolve('/suivi/appels/[id]', { id: String(letter.llm_call_id) })}
+						class="font-bold text-ink">Voir l’appel #{letter.llm_call_id}</a
 					>
-						<p class="min-w-0 flex-1 basis-48 font-bold">{editor.failure}</p>
-						<Button variant="inverse" onclick={() => editor.refresh()}>Réessayer</Button>
+				</p>
+			{/if}
+			{#if letter.warnings.length}
+				<ul class="mt-3 max-w-4xl list-disc bg-postit py-2 pr-4 pl-8">
+					{#each letter.warnings as warning (warning)}<li>{warning}</li>{/each}
+				</ul>
+			{/if}
+
+			<!-- One column after the blocks: the letter, its text, the PDF. On a wide screen, the text
+			     or the PDF stands beside the letter. -->
+			<div
+				class={[
+					'mt-6 grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] xl:grid-rows-[auto_1fr]',
+					editor.previewing
+						? 'xl:grid-cols-[17rem_minmax(0,1fr)_auto]'
+						: 'xl:grid-cols-[17rem_minmax(0,1fr)_minmax(0,26rem)]'
+				]}
+			>
+				<aside aria-label="Mes blocs" class="lg:sticky lg:top-3 lg:row-span-4 xl:row-span-2">
+					<BristolCard title="Mes blocs" colour="lilac">
+						{#if blocksFailed}
+							<p role="alert" class="font-bold text-ink">Vos blocs n’ont pas pu être chargés.</p>
+							<Button variant="quiet" class="!px-0" onclick={loadBlocks}>Réessayer</Button>
+						{:else if blocks === null}
+							<p class="text-ink-soft" role="status">Chargement…</p>
+						{:else}
+							{#if blocks.length === 0}
+								<p class="mb-3 text-sm">
+									Pas encore de bloc. Écrivez un paragraphe libre, puis « Garder comme bloc » pour
+									le réutiliser dans vos prochaines lettres.
+								</p>
+							{/if}
+							{#if blocks.length > 1}
+								<input
+									type="search"
+									bind:value={search}
+									aria-label="Rechercher un bloc"
+									placeholder="Rechercher un bloc"
+									autocomplete="off"
+									class="-mx-2 mb-2 w-[calc(100%+1rem)] rounded-sm border-ink/40 bg-paper px-3 py-1 text-sm focus:border-ink focus:ring-ink sm:-mx-4 sm:w-[calc(100%+2rem)]"
+								/>
+								<p role="status" class={['text-sm', !found.length && 'mb-3']}>
+									{found.length ? '' : 'Aucun bloc ne correspond.'}
+								</p>
+							{/if}
+							<ul class="-mx-2 mb-3 grid max-h-[60dvh] gap-2 overflow-y-auto sm:-mx-4">
+								{#each found as block (block.id)}
+									<li>
+										<button
+											type="button"
+											onclick={() => addBlock(block)}
+											aria-label="Ajouter à la lettre : {block.name}"
+											class="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-sm bg-paper px-3 py-2 text-left hover:shadow-[inset_0_0_0_2px_var(--color-ink)] focus-visible:-outline-offset-2"
+										>
+											<span class="font-extrabold wrap-anywhere text-ink">{block.name}</span>
+											<span aria-hidden="true" class="font-extrabold text-ink">+</span>
+											<span class="col-span-2 line-clamp-2 text-sm text-ink-soft">{block.text}</span
+											>
+										</button>
+									</li>
+								{/each}
+							</ul>
+							<a href={resolve('/blocs')} class="text-sm font-bold text-ink">Gérer mes blocs</a>
+						{/if}
+					</BristolCard>
+					<p class="sr-only" role="status">{announced}</p>
+				</aside>
+
+				<div class="min-w-0">
+					<div class="mb-3 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
+						<Button disabled={!written || editor.adapting !== null} onclick={adaptAll}>
+							{editor.adapting === 'all' ? 'Adaptation…' : 'Adapter à l’offre'}
+						</Button>
+						<p role="status" class="min-w-0 flex-1 basis-60 text-sm">
+							{#if editor.adapting}
+								Le modèle lit la lettre et l’annonce, une dizaine de secondes…
+							{:else if waiting}
+								<span class="font-bold text-ink"
+									>{waiting} proposition{waiting > 1 ? 's' : ''} à examiner.</span
+								> Rien ne change sans votre accord.
+							{:else if adapted}
+								Rien d’autre à proposer.
+							{:else}
+								<span class="text-ink-soft"
+									>Facultatif : l’IA propose, paragraphe par paragraphe, et vous choisissez.</span
+								>
+							{/if}
+						</p>
 					</div>
+					<div class="rounded-sm bg-paper px-5 py-5 sm:px-8 sm:py-7">
+						<label class="flex flex-wrap items-baseline gap-x-2 text-sm">
+							<span class="font-bold text-ink-soft">Destinataire</span>
+							<input
+								bind:value={editor.recipient}
+								oninput={() => editor.changed()}
+								autocomplete="off"
+								maxlength="300"
+								class="min-w-0 flex-1 basis-56 border-0 border-b border-ink/25 bg-transparent p-0 font-bold text-ink focus:border-ink focus:ring-0"
+							/>
+						</label>
+						<p class="mt-2 mb-5 text-sm text-ink-soft">
+							La date, l’objet et « Madame, Monsieur, » sont ajoutés ici par le modèle de lettre.
+						</p>
+						<div class="grid gap-6">
+							{#each editor.paragraphs as paragraph, index (paragraph.id)}
+								<ParagraphCard
+									{editor}
+									{paragraph}
+									{index}
+									stored={blocks?.some((block) => block.text === paragraph.text.trim()) ?? false}
+									onblock={(block) => (blocks = [...(blocks ?? []), block])}
+								/>
+							{:else}
+								<p
+									class="border-2 border-dashed border-ink/20 px-4 py-10 text-center text-ink-soft"
+								>
+									Cliquez sur un bloc, ou ajoutez un paragraphe libre, pour commencer la lettre.
+								</p>
+							{/each}
+						</div>
+						<div class="mt-5">
+							<Button variant="quiet" class="!px-0" onclick={addFree}
+								>+ Ajouter un paragraphe libre</Button
+							>
+						</div>
+						<p class="mt-5 text-sm text-ink-soft">
+							La formule de politesse et votre signature ferment la lettre.
+						</p>
+					</div>
+				</div>
+
+				<aside
+					aria-label="Texte à copier"
+					class={[
+						'min-w-0 lg:col-start-2 xl:sticky xl:top-3 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-y-auto',
+						editor.previewing && 'xl:hidden'
+					]}
+				>
+					<LetterText
+						text={editor.text}
+						waiting={editor.textFailed
+							? editor.dirty
+								? 'Pas à jour : la lettre n’est pas enregistrée.'
+								: 'Pas à jour : le texte n’a pas pu être relu.'
+							: editor.dirty || editor.busy
+								? 'Mise à jour…'
+								: ''}
+					/>
+				</aside>
+
+				<div class="grid min-w-0 gap-3 lg:col-start-2 xl:row-start-2">
+					{#if editor.failure}
+						<div
+							role="alert"
+							class="flex flex-wrap items-center gap-x-3 bg-alert px-4 py-2 text-white"
+						>
+							<p class="min-w-0 flex-1 basis-48 font-bold">{editor.failure}</p>
+							<Button variant="inverse" onclick={() => editor.refresh()}>Réessayer</Button>
+						</div>
+					{/if}
+					{#if overflow}
+						<p role="alert" class="bg-postit px-4 py-2 font-bold">
+							La lettre fait {editor.pages} pages : raccourcissez-la pour la télécharger.
+						</p>
+					{/if}
+					{#if empty.length}
+						<p class="bg-postit px-4 py-2">
+							<span class="font-bold">À remplir ou à retirer avant de télécharger :</span>
+							{empty.join(', ')}.
+						</p>
+					{/if}
+					<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+						<Button
+							disabled={!editor.paragraphs.length || empty.length > 0 || editor.downloading}
+							onclick={() => editor.download()}
+						>
+							{editor.downloading ? 'Production du PDF…' : 'Télécharger le PDF'}
+						</Button>
+						<Button
+							variant="quiet"
+							aria-expanded={editor.previewing}
+							onclick={() => editor.togglePreview()}
+						>
+							{editor.previewing ? 'Fermer l’aperçu' : 'Aperçu du PDF'}
+						</Button>
+						<p role="status" class="ml-auto text-sm text-ink-soft">
+							{#if editor.busy}Enregistrement…{:else if !editor.failure}Enregistrée{/if}
+						</p>
+					</div>
+				</div>
+
+				{#if editor.previewing}
+					<aside
+						aria-label="Aperçu du PDF"
+						class="lg:col-start-2 xl:sticky xl:top-3 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:w-[calc((100dvh-5rem)*210/297*0.8)]"
+					>
+						<PdfSheet
+							url={editor.preview?.url ?? null}
+							placeholder={editor.busy ? 'Production du PDF…' : 'Pas encore d’aperçu.'}
+						/>
+					</aside>
 				{/if}
-				<PdfSheet
-					url={editor.preview?.url ?? null}
-					placeholder={editor.refreshing ? 'Production du PDF…' : 'Pas encore d’aperçu.'}
-				/>
-			</aside>
+			</div>
 		</div>
 	{/if}
 </div>

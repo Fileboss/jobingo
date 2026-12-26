@@ -4,12 +4,6 @@
 
 	type Props = { score: OfferScore };
 	let { score }: Props = $props();
-
-	const CRITERIA = [
-		['mission', 'Mission'],
-		['stack', 'Stack technique'],
-		['culture', 'Culture']
-	] as const;
 </script>
 
 {#if !score.passed_filters}
@@ -37,24 +31,30 @@
 	<p class="mt-3 max-w-2xl">{score.summary}</p>
 
 	<dl class="mt-4 grid gap-2.5">
-		{#each CRITERIA as [name, label] (name)}
-			{@const value = criteria[name]}
-			<div class="grid grid-cols-[8rem_minmax(0,1fr)_5rem] items-center gap-3 text-sm">
-				<dt class="font-bold">{label}</dt>
+		{#each criteria as criterion, index (index)}
+			<div class="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem] items-center gap-3 text-sm">
+				<dt class="font-bold break-words">{criterion.label}</dt>
 				<dd class="h-2.5 overflow-hidden rounded-full bg-ink/15" aria-hidden="true">
-					<div class="h-full rounded-full bg-ink" style:width="{value * 10}%"></div>
+					<div
+						class="h-full rounded-full bg-ink"
+						style:width="{(criterion.rating ?? 0) * 10}%"
+					></div>
 				</dd>
 				<dd class="text-right tabular-nums">
-					<span class="font-extrabold text-ink">{value}</span>/10
-					<span class="text-ink-soft">× {score.weights[name]}</span>
+					{#if criterion.rating == null}
+						<span class="text-ink-soft">non noté</span>
+					{:else}
+						<span class="font-extrabold text-ink">{criterion.rating}</span>/10
+					{/if}
+					<span class="text-ink-soft">× {criterion.weight}</span>
 				</dd>
 			</div>
 		{/each}
 	</dl>
 	<p class="mt-2 text-sm text-ink-soft">
-		Le modèle note chaque critère ; l’adéquation est leur moyenne, pondérée par vos objectifs et
-		calculée par le code. Le salaire est noté à part : une offre qui n’en indique pas n’est pas
-		pénalisée.
+		Le modèle note chacun de vos critères ; l’adéquation est leur moyenne, pondérée par vos
+		objectifs et calculée par le code. Le salaire est noté à part : une offre qui n’en indique pas
+		n’est pas pénalisée.
 	</p>
 
 	<div class="mt-4 grid gap-4 sm:grid-cols-2">

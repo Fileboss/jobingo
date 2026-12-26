@@ -8,20 +8,21 @@ from psycopg.types.json import Jsonb
 
 from jobingo.db import Conn
 from jobingo.domain.objectives import apply_hard_filters
-from jobingo.domain.offers import OfferDecision
+from jobingo.domain.offers import OfferDecision, yearly
 from jobingo.domain.profile import parse_cv_markdown
 from jobingo.domain.scoring import (
-    Criteria,
     OfferScore,
+    RatedCriterion,
     ScoredOffer,
     ScoringRun,
     fit_score,
     objectives_hash,
+    rate,
     salary_score,
 )
 from jobingo.llm.client import LLMCallError, LLMClient, LLMUnavailable
 from jobingo.llm.journal import Budget, LLMBudgetExceeded, run_task
-from jobingo.llm.tasks.score_offer import SCORE_OFFER_TASK, ScoreOfferInput
+from jobingo.llm.tasks.score_offer import SCORE_OFFER_TASK, CriterionInput, ScoreOfferInput
 from jobingo.logs import event
 from jobingo.services.cv import load_cv
 from jobingo.services.identity import redaction_values
@@ -31,10 +32,12 @@ from jobingo.services.offers import get_offer, list_offers
 log = logging.getLogger(__name__)
 
 _COLUMNS = """
-    id, offer_id, passed_filters, eliminated_by, unknown, criteria, fit_score,
-    salary_score, summary, strengths, gaps, weights, llm_call_id, created_at,
-    objectives_hash, cv_version
+    s.id, s.offer_id, s.passed_filters, s.eliminated_by, s.unknown, s.criteria, s.fit_score,
+    s.salary_score, s.salary_rating, s.summary, s.strengths, s.gaps, s.llm_call_id, s.created_at,
+    s.objectives_hash, s.cv_version, o.content_changed_at
 """
+# A score with the content of its offer: a correction or a merge after it makes it stale.
+_FROM = "offer_scores s JOIN offers o ON o.id = s.offer_id"
 
 
 class OfferNotFoundError(Exception):
@@ -49,7 +52,10 @@ def _context(conn: Conn, user_id: int) -> tuple[str, int]:
 
 
 def _score_of(row: dict[str, Any], context: tuple[str, int]) -> OfferScore:
-    stale = (row["objectives_hash"], row["cv_version"]) != context
+    changed = row["content_changed_at"]
+    stale = (row["objectives_hash"], row["cv_version"]) != context or (
+        changed is not None and changed > row["created_at"]
+    )
     return OfferScore.model_validate(row | {"stale": stale})
 
 
@@ -58,8 +64,8 @@ def latest_scores(conn: Conn, user_id: int) -> dict[int, OfferScore]:
     context = _context(conn, user_id)
     rows = conn.execute(
         f"""
-        SELECT DISTINCT ON (offer_id) {_COLUMNS} FROM offer_scores
-        WHERE user_id = %s ORDER BY offer_id, id DESC
+        SELECT DISTINCT ON (s.offer_id) {_COLUMNS} FROM {_FROM}
+        WHERE s.user_id = %s ORDER BY s.offer_id, s.id DESC
         """,  # nosec B608
         (user_id,),
     )
@@ -69,8 +75,8 @@ def latest_scores(conn: Conn, user_id: int) -> dict[int, OfferScore]:
 def latest_score(conn: Conn, user_id: int, offer_id: int) -> OfferScore | None:
     row = conn.execute(
         f"""
-        SELECT {_COLUMNS} FROM offer_scores
-        WHERE user_id = %s AND offer_id = %s ORDER BY id DESC LIMIT 1
+        SELECT {_COLUMNS} FROM {_FROM}
+        WHERE s.user_id = %s AND s.offer_id = %s ORDER BY s.id DESC LIMIT 1
         """,  # nosec B608
         (user_id, offer_id),
     ).fetchone()
@@ -91,12 +97,14 @@ def score_offer(
     stored = load_cv(conn, user_id, "fr")
     filtered = apply_hard_filters(offer, objectives.hard_filters)
 
-    criteria: Criteria | None = None
+    rated: list[RatedCriterion] | None = None
+    salary_rating: float | None = None
     scores: tuple[int | None, int | None] = (None, None)
     summary, strengths, gaps, call_id = "", [], [], None
     if filtered.passed:
         profile = parse_cv_markdown(stored.content if stored else "")
         tags = sorted({tag for item in profile.items for tag in item.tags})
+        ids = [f"c{index}" for index in range(1, len(objectives.criteria) + 1)]
         output, call_id = run_task(
             conn,
             client,
@@ -109,44 +117,50 @@ def score_offer(
                 location=", ".join(offer.locations),
                 contract=offer.contract,
                 remote=offer.remote,
-                salary_min=offer.salary_min,
-                salary_max=offer.salary_max,
+                salary_min=yearly(offer.salary_min, offer.salary_period),
+                salary_max=yearly(offer.salary_max, offer.salary_period),
                 description_md=offer.description_md,
                 objectives_preferences=objectives.preferences,
                 profile_tags=tags,
+                criteria=[
+                    CriterionInput(id=key, label=c.label, description=c.description)
+                    for key, c in zip(ids, objectives.criteria, strict=True)
+                ],
             ),
             redaction_values=redaction_values(conn, user_id),
         )
-        criteria = Criteria(
-            mission=output.mission, stack=output.stack, salary=output.salary, culture=output.culture
-        )
-        scores = (
-            fit_score(criteria, objectives.weights),
-            salary_score(criteria, offer),
-        )
+        # The first rating of each criterion given; an unknown id is dropped, and a
+        # criterion left unrated does not count in the fit.
+        given: dict[str, float | None] = {}
+        for answer in output.ratings:
+            if answer.id in ids:
+                given.setdefault(answer.id, answer.rating)
+        rated = rate(objectives.criteria, [given.get(key) for key in ids])
+        salary_rating = output.salary
+        scores = (fit_score(rated), salary_score(output.salary, offer))
         summary, strengths, gaps = output.summary, output.strengths, output.gaps
 
     with conn.transaction():
-        row = conn.execute(
-            f"""
+        inserted = conn.execute(
+            """
             INSERT INTO offer_scores (user_id, offer_id, passed_filters, eliminated_by, unknown,
-                criteria, fit_score, salary_score, summary, strengths, gaps, weights,
+                criteria, salary_rating, fit_score, salary_score, summary, strengths, gaps,
                 objectives_hash, cv_version, llm_call_id)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING {_COLUMNS}
-            """,  # nosec B608
+            RETURNING id
+            """,
             (
                 user_id,
                 offer.id,
                 filtered.passed,
                 Jsonb(filtered.eliminated_by),
                 Jsonb(filtered.unknown),
-                Jsonb(criteria.model_dump()) if criteria else None,
+                Jsonb([c.model_dump() for c in rated]) if rated is not None else None,
+                salary_rating,
                 *scores,
                 summary,
                 Jsonb(strengths),
                 Jsonb(gaps),
-                Jsonb(objectives.weights.model_dump()),
                 objectives_hash(objectives),
                 stored.version if stored else 0,
                 call_id,
@@ -156,6 +170,11 @@ def score_offer(
             "UPDATE offers SET state = %s WHERE user_id = %s AND id = %s",
             ("scored" if filtered.passed else "filtered", user_id, offer.id),
         )
+    assert inserted is not None
+    row = conn.execute(
+        f"SELECT {_COLUMNS} FROM {_FROM} WHERE s.user_id = %s AND s.id = %s",  # nosec B608
+        (user_id, inserted["id"]),
+    ).fetchone()
     assert row is not None
     event(
         log,
@@ -164,8 +183,9 @@ def score_offer(
         llm_call_id=call_id,
         offer_id=offer.id,
         score=scores[0],
-        ratings=criteria.model_dump() if criteria else None,
-        weights=objectives.weights.model_dump(),
+        ratings=[c.rating for c in rated] if rated is not None else None,
+        weights=[c.weight for c in objectives.criteria],
+        unrated=[c.label for c in rated if c.rating is None] if rated is not None else [],
         eliminated_by=filtered.eliminated_by,
         unknown=filtered.unknown,
     )
@@ -225,7 +245,8 @@ def score_many(
 
 
 def stale_offer_ids(conn: Conn, user_id: int) -> list[int]:
-    """Offers never scored, or scored on other objectives or another CV version."""
+    """Offers never scored, or scored on other objectives, another CV version, or before
+    their content changed."""
     scores = latest_scores(conn, user_id)
     return [
         offer.id

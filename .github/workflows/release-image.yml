@@ -1,0 +1,96 @@
+# The hosted release. A merge into main that brings a new version in pyproject.toml publishes
+# the image as `0.4.0`, then creates the tag `v0.4.0` and its GitHub release, with that
+# version's part of CHANGELOG.md. A merge that keeps the version publishes nothing.
+# Published to ghcr.io/<owner>/jobingo only once `make smoke` has passed on it.
+name: Release image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false # a release is not stopped halfway
+
+jobs:
+  version:
+    name: Version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      new: ${{ steps.read.outputs.new }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # with the tags
+      - id: read
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          python3 scripts/release_notes.py "$version" > /dev/null
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then new=false; else new=true; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    name: Smoke test
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      # Builds the image, starts it with deploy/compose.example.yml and checks it.
+      - run: make smoke
+
+  publish:
+    name: Publish
+    needs: [version, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # `0.4.0` names a version, `sha-<commit>` pins one build.
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/jobingo
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=sha,format=long
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Creates the version's tag too, once its image is published.
+  release:
+    name: GitHub release
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          python3 scripts/release_notes.py "$VERSION" > notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Jobingo $VERSION" --notes-file notes.md

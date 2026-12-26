@@ -4,24 +4,25 @@
 	import { api } from '#lib/api/client.ts';
 	import type { components } from '#lib/api/schema.d.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
+	import { MAX_CRITERIA, PRESETS, type Criterion } from '#lib/objectives/presets.ts';
 	import { remoteLabels } from '#lib/offers/format.ts';
+	import PlaceReadings from '#lib/objectives/PlaceReadings.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import TagInput from '#lib/ui/TagInput.svelte';
 	import Tick from '#lib/ui/Tick.svelte';
+	import TrashIcon from '#lib/ui/TrashIcon.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type Schemas = components['schemas'];
 	type ObjectivesView = Schemas['ObjectivesView'];
 	type Contract = Schemas['HardFilters']['contracts'][number];
 	type Remote = Schemas['HardFilters']['remote'][number];
-	type WeightName = keyof Schemas['Weights'];
 
 	const CONTRACTS: Contract[] = ['CDI', 'CDD', 'freelance', 'stage', 'alternance', 'interim'];
+	const RADII = [0, 10, 30, 50, 100];
 	const REMOTES: Remote[] = ['sur site', 'hybride', 'remote'];
-	const WEIGHTS: [WeightName, string, string][] = [
-		['mission', 'Mission', 'ce que le poste fait faire'],
-		['stack', 'Stack technique', 'les outils et langages'],
-		['culture', 'Culture', 'l’équipe et ses pratiques']
-	];
 
 	let view = $state.raw<ObjectivesView | null>(null);
 	let phase = $state<'loading' | 'ready' | 'unavailable'>('loading');
@@ -30,20 +31,45 @@
 
 	let contracts = $state<Contract[]>([]);
 	let remote = $state<Remote[]>([]);
-	let locations = $state('');
+	let locations = $state<string[]>([]);
+	let radius = $state(30);
 	// A number field binds a number, or null when empty.
 	let salary = $state<number | null>(null);
-	let keywords = $state('');
-	let companies = $state('');
-	let weights = $state<Record<WeightName, number>>({ mission: 1, stack: 1, culture: 1 });
+	let keywords = $state<string[]>([]);
+	let companies = $state<string[]>([]);
+	let criteria = $state<Criterion[]>([]);
 	let preferences = $state('');
 	let savedKey = $state('');
 
-	const list = (text: string) =>
-		text
-			.split(',')
-			.map((term) => term.trim())
-			.filter(Boolean);
+	const unsaved = new Unsaved({
+		key: 'objectifs',
+		read: () => ({
+			contracts,
+			remote,
+			locations,
+			radius,
+			salary,
+			keywords,
+			companies,
+			criteria,
+			preferences
+		}),
+		write: (kept) => {
+			({
+				contracts,
+				remote,
+				locations,
+				radius,
+				salary,
+				keywords,
+				companies,
+				criteria,
+				preferences
+			} = kept);
+		}
+	});
+
+	const list = (terms: string[]) => terms.map((term) => term.trim()).filter(Boolean);
 
 	function body() {
 		return {
@@ -51,11 +77,16 @@
 				contracts: [...contracts],
 				remote: [...remote],
 				locations: list(locations),
+				radius_km: radius,
 				salary_min_eur: salary,
 				excluded_keywords: list(keywords),
 				excluded_companies: list(companies)
 			},
-			weights: { ...weights },
+			criteria: criteria.map((c) => ({
+				label: c.label.trim(),
+				description: (c.description ?? '').trim(),
+				weight: c.weight
+			})),
 			preferences: preferences.trim()
 		};
 	}
@@ -65,11 +96,12 @@
 		const filters = data.objectives.hard_filters;
 		contracts = [...(filters.contracts ?? [])];
 		remote = [...(filters.remote ?? [])];
-		locations = (filters.locations ?? []).join(', ');
+		locations = [...(filters.locations ?? [])];
+		radius = filters.radius_km ?? 30;
 		salary = filters.salary_min_eur ?? null;
-		keywords = (filters.excluded_keywords ?? []).join(', ');
-		companies = (filters.excluded_companies ?? []).join(', ');
-		weights = { ...weights, ...data.objectives.weights };
+		keywords = [...(filters.excluded_keywords ?? [])];
+		companies = [...(filters.excluded_companies ?? [])];
+		criteria = (data.objectives.criteria ?? []).map((c) => ({ ...c }));
 		preferences = data.objectives.preferences ?? '';
 		savedKey = JSON.stringify(body());
 	}
@@ -79,6 +111,7 @@
 			const { data } = await api.GET('/api/objectives');
 			if (!data) throw new Error('no objectives');
 			adopt(data);
+			unsaved.loaded();
 			phase = 'ready';
 		} catch {
 			phase = 'unavailable';
@@ -89,6 +122,10 @@
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
+		if (criteriaProblem) {
+			criterionFields[criteriaProblem.index]?.focus();
+			return;
+		}
 		saving = true;
 		failure = null;
 		try {
@@ -98,6 +135,7 @@
 				return;
 			}
 			adopt(data);
+			unsaved.saved();
 		} catch {
 			failure = 'Le serveur ne répond pas. Vos réglages sont gardés : réessayez.';
 		} finally {
@@ -108,6 +146,30 @@
 	function toggle<T>(values: T[], value: T, on: boolean): T[] {
 		return on ? [...values, value] : values.filter((v) => v !== value);
 	}
+
+	function usePreset(name: string) {
+		const preset = PRESETS.find((p) => p.name === name);
+		if (preset) criteria = preset.criteria.map((c) => ({ ...c }));
+	}
+
+	function addCriterion() {
+		if (criteria.length < MAX_CRITERIA)
+			criteria = [...criteria, { label: '', description: '', weight: 1 }];
+	}
+
+	/** What the server would refuse, said before sending, on the criterion at fault. */
+	let criteriaProblem = $derived.by((): { index: number; message: string } | null => {
+		const labels = criteria.map((c) => c.label.trim().toLocaleLowerCase('fr'));
+		if (!criteria.length) return { index: -1, message: 'Gardez au moins un critère.' };
+		const unnamed = labels.findIndex((label) => !label);
+		if (unnamed >= 0) return { index: unnamed, message: 'Chaque critère a besoin d’un nom.' };
+		const repeated = labels.findIndex((label, i) => labels.indexOf(label) !== i);
+		if (repeated >= 0) return { index: repeated, message: 'Deux critères portent le même nom.' };
+		return null;
+	});
+	/** The name field of each criterion, to put the keyboard on the one at fault. */
+	const criterionFields: HTMLInputElement[] = [];
+	const criterionErrorId = 'objectifs-critere-erreur';
 
 	let dirty = $derived(phase === 'ready' && JSON.stringify(body()) !== savedKey);
 	let passing = $derived(view?.offers.filter((offer) => offer.passed) ?? []);
@@ -135,6 +197,9 @@
 	{:else}
 		<div class="grid gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_28rem]">
 			<form class="grid gap-6" onsubmit={save}>
+				{#if unsaved.restored && unsaved.dirty}
+					<RestoredNotice ondiscard={() => unsaved.discard()} />
+				{/if}
 				<BristolCard title="Filtres éliminatoires" colour="salmon" tab={0}>
 					<p class="mb-4 text-sm">
 						Une offre est écartée seulement si elle indique une valeur qui ne passe pas. Si elle ne
@@ -164,78 +229,181 @@
 								{/each}
 							</div>
 						</fieldset>
-						<label class="grid gap-1">
-							<span class="font-bold">Lieux</span>
-							<input
+						<div class="grid content-start gap-1">
+							<span class="font-bold" aria-hidden="true">Lieux</span>
+							<TagInput
 								bind:value={locations}
-								placeholder="Lyon, Villeurbanne"
-								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+								label="Lieux"
+								item="le lieu"
+								placeholder="Lyon, Villeurbanne…"
+								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
+							<label class="mt-1 flex flex-wrap items-center gap-2">
+								<span class="text-sm font-bold">Et autour</span>
+								<select
+									bind:value={radius}
+									name="radius"
+									class="rounded-sm border-ink/40 bg-paper py-1 text-sm focus:border-ink focus:ring-ink"
+								>
+									{#each RADII as km (km)}
+										<option value={km}>{km ? `jusqu’à ${km} km` : 'ce lieu exactement'}</option>
+									{/each}
+								</select>
+							</label>
+							<PlaceReadings places={list(locations)} {radius} />
 							<span class="text-sm text-ink-soft"
-								>Séparés par des virgules. « Lyon » garde « Lyon 3e ».</span
+								>Une virgule sépare deux lieux : des villes, un département ou une région.</span
 							>
-						</label>
+						</div>
 						<label class="grid gap-1">
 							<span class="font-bold">Salaire minimum</span>
 							<input
 								bind:value={salary}
+								name="salary-min"
+								autocomplete="off"
 								type="number"
 								min="0"
-								step="1000"
+								step="any"
 								inputmode="numeric"
-								placeholder="55000"
+								placeholder="55&#8239;000…"
 								class="rounded-sm border-ink/40 bg-paper tabular-nums focus:border-ink focus:ring-ink"
 							/>
 							<span class="text-sm text-ink-soft"
-								>En euros bruts annuels, comparé au haut de la fourchette.</span
+								>En euros bruts annuels, comparé au haut de la fourchette ; un salaire mensuel
+								compte pour douze mois. 0 € accepte tout, stages compris ; vide, rien n’est filtré.</span
 							>
 						</label>
-						<label class="grid gap-1">
-							<span class="font-bold">Mots-clés exclus</span>
-							<input
+						<div class="grid content-start gap-1">
+							<span class="font-bold" aria-hidden="true">Mots-clés exclus</span>
+							<TagInput
 								bind:value={keywords}
-								placeholder="régie, ESN"
-								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+								label="Mots-clés exclus"
+								placeholder="régie, ESN, centre d’appels…"
+								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
-							<span class="text-sm text-ink-soft">Cherchés dans l’intitulé et l’annonce.</span>
-						</label>
-						<label class="grid gap-1">
-							<span class="font-bold">Entreprises exclues</span>
-							<input
+							<span class="text-sm text-ink-soft"
+								>Cherchés dans l’intitulé et l’annonce. Une virgule sépare deux mots-clés, qui
+								peuvent avoir plusieurs mots.</span
+							>
+						</div>
+						<div class="grid content-start gap-1">
+							<span class="font-bold" aria-hidden="true">Entreprises exclues</span>
+							<TagInput
 								bind:value={companies}
-								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+								label="Entreprises exclues"
+								item="l’entreprise"
+								class="rounded-sm border border-ink/40 bg-paper px-3 py-2 focus-within:border-ink"
 							/>
-						</label>
+						</div>
 					</div>
 				</BristolCard>
 
-				<BristolCard title="Pondérations" colour="yellow" tab={1}>
-					<p class="mb-4 text-sm">
-						Le modèle note chaque critère de 0 à 10. L’adéquation d’une offre est leur moyenne
-						pondérée, calculée par le code : à 0, un critère ne compte pas. Le salaire est noté à
-						part, et ne pénalise pas une offre qui n’en indique pas.
-					</p>
-					<div class="grid gap-4 sm:grid-cols-2">
-						{#each WEIGHTS as [name, label, hint] (name)}
-							<label class="grid gap-1">
-								<span class="flex items-baseline justify-between gap-3">
-									<span
-										><span class="font-bold">{label}</span>
-										<span class="text-sm text-ink-soft">{hint}</span></span
-									>
-									<span class="font-extrabold text-ink tabular-nums">× {weights[name]}</span>
-								</span>
-								<input
-									type="range"
-									min="0"
-									max="5"
-									step="0.5"
-									bind:value={weights[name]}
-									class="accent-ink"
-								/>
-							</label>
-						{/each}
+				<BristolCard title="Critères" colour="yellow" tab={1}>
+					<div class="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+						<p class="max-w-2xl text-sm">
+							Ce sur quoi vous voulez juger une offre, avec vos mots : le modèle note chaque critère
+							de 0 à 10, et l’adéquation est leur moyenne pondérée, calculée par le code. À 0, un
+							critère ne compte pas. Le salaire est noté à part : inutile d’en faire un critère.
+						</p>
+						<label class="grid gap-1 text-sm">
+							<span class="font-bold">Partir d’un modèle</span>
+							<select
+								value=""
+								onchange={(event) => {
+									usePreset(event.currentTarget.value);
+									event.currentTarget.value = '';
+								}}
+								class="rounded-sm border-ink/40 bg-paper py-1 text-sm focus:border-ink focus:ring-ink"
+							>
+								<option value="" disabled>Choisir un profil…</option>
+								{#each PRESETS as preset (preset.name)}
+									<option value={preset.name}>{preset.label}</option>
+								{/each}
+							</select>
+						</label>
 					</div>
+					<ol class="@container grid gap-3">
+						{#each criteria as criterion, index (index)}
+							<li
+								class="grid items-end gap-x-4 gap-y-2 rounded-sm bg-paper/70 px-3 py-3 @md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] @3xl:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem_auto]"
+							>
+								<label class="grid min-w-0 gap-1">
+									<span class="text-sm font-bold">Critère {index + 1}</span>
+									<input
+										bind:this={criterionFields[index]}
+										bind:value={criterion.label}
+										aria-invalid={criteriaProblem?.index === index || undefined}
+										aria-describedby={criteriaProblem?.index === index
+											? criterionErrorId
+											: undefined}
+										name="criterion-{index + 1}"
+										autocomplete="off"
+										maxlength="60"
+										placeholder="Mission…"
+										class="w-full min-w-0 rounded-sm border-ink/40 bg-paper font-bold focus:border-ink focus:ring-ink"
+									/>
+								</label>
+								<label class="grid min-w-0 gap-1">
+									<span class="text-sm text-ink-soft">Ce qu’il juge</span>
+									<input
+										bind:value={criterion.description}
+										name="criterion-{index + 1}-description"
+										autocomplete="off"
+										maxlength="300"
+										placeholder="ce que le poste fait faire…"
+										class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+									/>
+								</label>
+								<label class="grid min-w-0 gap-1">
+									<span class="flex items-baseline justify-between text-sm">
+										<span class="text-ink-soft">Poids</span>
+										<span class="font-extrabold text-ink tabular-nums">× {criterion.weight}</span>
+									</span>
+									<input
+										type="range"
+										min="0"
+										max="5"
+										step="0.5"
+										bind:value={criterion.weight}
+										aria-label="Poids : {criterion.label || `critère ${index + 1}`}"
+										class="w-full min-w-0 accent-ink"
+									/>
+								</label>
+								<button
+									type="button"
+									onclick={() => (criteria = criteria.filter((_, i) => i !== index))}
+									disabled={criteria.length <= 1}
+									aria-label="Retirer le critère : {criterion.label || index + 1}"
+									title="Retirer le critère"
+									class="grid size-9 cursor-pointer place-items-center justify-self-end rounded-sm text-ink-soft hover:bg-bristol-salmon/60 hover:text-alert disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+								>
+									<TrashIcon />
+								</button>
+								{#if criteriaProblem?.index === index}
+									<p
+										id={criterionErrorId}
+										role="alert"
+										class="col-span-full text-sm font-bold text-alert"
+									>
+										{criteriaProblem.message}
+									</p>
+								{/if}
+							</li>
+						{/each}
+					</ol>
+					<div class="mt-3 flex flex-wrap items-center gap-4">
+						<Button
+							variant="quiet"
+							onclick={addCriterion}
+							disabled={criteria.length >= MAX_CRITERIA}>Ajouter un critère</Button
+						>
+						<span class="text-sm text-ink-soft">{criteria.length} sur {MAX_CRITERIA} au plus.</span>
+					</div>
+					{#if criteriaProblem?.index === -1}
+						<p role="alert" class="mt-3 bg-paper px-4 py-2 font-bold text-ink">
+							{criteriaProblem.message}
+						</p>
+					{/if}
 				</BristolCard>
 
 				<BristolCard title="Ce que vous cherchez" colour="green" tab={2}>
@@ -243,6 +411,7 @@
 						<span class="sr-only">Préférences</span>
 						<textarea
 							bind:value={preferences}
+							name="preferences"
 							rows="6"
 							maxlength="4000"
 							placeholder="Le poste, l’équipe, les pratiques qui comptent pour vous, ce que vous évitez…"

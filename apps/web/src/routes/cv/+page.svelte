@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import CvConflict from '#lib/cv/CvConflict.svelte';
 	import CvDiagnostics from '#lib/cv/CvDiagnostics.svelte';
 	import CvEmpty from '#lib/cv/CvEmpty.svelte';
@@ -10,6 +10,7 @@
 	import { savedOn } from '#lib/cv/format.ts';
 	import { cardOfSection } from '#lib/cv/sections.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
 
 	const editor = new CvEditor();
 	const modes: { key: CvMode; label: string }[] = [
@@ -21,6 +22,7 @@
 	onMount(() => {
 		editor.load();
 	});
+	onDestroy(() => editor.leave());
 
 	// Live diagnostics: any edit asks the server again, shortly after.
 	let lastKey: string | null = null;
@@ -112,7 +114,9 @@
 		{:else if editor.status === 'unavailable'}
 			<div role="alert" class="bg-paper px-5 py-8">
 				<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
-				<p class="mt-1 mb-4">Votre CV n’a pas pu être chargé. Vérifiez que l’API tourne, puis :</p>
+				<p class="mt-1 mb-4">
+					Votre CV n’a pas pu être chargé. Vérifiez votre connexion à Internet, puis :
+				</p>
 				<Button onclick={() => editor.load()}>Réessayer</Button>
 			</div>
 		{:else if editor.isEmpty}
@@ -126,6 +130,11 @@
 						ontake={() => editor.takeStored()}
 						onoverwrite={() => editor.overwrite()}
 					/>
+				</div>
+			{/if}
+			{#if editor.restored && editor.dirty}
+				<div class="mb-6 xl:col-span-full">
+					<RestoredNotice ondiscard={() => editor.discard()} />
 				</div>
 			{/if}
 			{#if editor.rejected.length}
@@ -146,13 +155,13 @@
 				</p>
 			{/if}
 
-			<main inert={editor.busy === 'switch'} class="min-w-0">
+			<div inert={editor.busy === 'switch'} class="min-w-0">
 				{#if editor.mode === 'form'}
 					<CvForm {editor} />
 				{:else}
 					<CvTextEditor bind:this={textEditor} bind:value={editor.text} label="Texte du CV" />
 				{/if}
-			</main>
+			</div>
 			<div class="max-xl:order-first max-xl:mb-6">
 				<CvDiagnostics diagnostics={editor.diagnostics} {place} onselect={select} />
 			</div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import RuledArea from '#lib/ui/RuledArea.svelte';
+	import TagInput from '#lib/ui/TagInput.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import type { ExperienceFields } from './editor.svelte.ts';
 
@@ -17,7 +18,7 @@
 
 	let name = $derived(experience.structured ? experience.company : experience.title);
 	let heading = $derived(name.trim() || 'nouvelle expérience');
-	let titleField = $state<HTMLInputElement>();
+	let titleField = $state<HTMLTextAreaElement>();
 
 	$effect(() => {
 		if (autofocus) titleField?.focus();
@@ -43,7 +44,7 @@
 			/>
 			<TextField bind:value={experience.role} label="Poste de {heading}" placeholder="Poste" />
 			<!-- Each date is as wide as its text, so the dash sits right after the start. -->
-			<div class="flex items-baseline gap-2">
+			<div class="flex flex-wrap items-baseline gap-x-2">
 				<TextField
 					bind:value={experience.start}
 					label="Début de {heading}"
@@ -70,13 +71,11 @@
 				Détailler l’intitulé
 			</Button>
 		{/if}
-		<TextField
-			bind:value={
-				() => experience.tags.join(' '), (value) => (experience.tags = value.split(/\s+/))
-			}
+		<TagInput
+			bind:value={experience.tags}
 			label="Mots-clés de {heading}"
-			placeholder="Mots-clés"
-			class="text-[0.9375rem] opacity-80"
+			placeholder="Mots-clés, avec des virgules"
+			class="text-[0.9375rem]"
 		/>
 		{#if flagged}
 			<p class="w-fit bg-postit px-2 text-sm font-bold">À vérifier</p>
@@ -109,7 +108,7 @@
 			() => experience.bullets.join('\n'), (value) => (experience.bullets = value.split('\n'))
 		}
 		label="Réalisations de {heading}, une par ligne"
-		placeholder="Une réalisation par ligne, avec #mot-clé à la fin si besoin"
+		placeholder="Une réalisation par ligne, avec #mot-clé ou #&quot;plusieurs mots&quot; à la fin si besoin"
 		rows={3}
 	/>
 </article>

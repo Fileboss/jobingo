@@ -21,6 +21,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log In
+         * @description Opens a session in an HttpOnly cookie. The same refusal whether the name exists or not.
+         */
+        post: operations["log_in"];
+        /**
+         * Log Out
+         * @description Closes the session, if any: logging out twice is not an error.
+         */
+        delete: operations["log_out"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -31,6 +55,23 @@ export interface paths {
         /** Get Me */
         get: operations["get_me"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save My Preferences */
+        put: operations["save_my_preferences"];
         post?: never;
         delete?: never;
         options?: never;
@@ -384,6 +425,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offers/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Offer File
+         * @description The text of an offer dropped as a file, for the user to read before extracting it.
+         *     No call: the text then goes through the intake like a pasted one.
+         */
+        post: operations["read_offer_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/offers": {
         parameters: {
             query?: never;
@@ -451,9 +513,19 @@ export interface paths {
         };
         /** Get Offer */
         get: operations["get_offer"];
-        put?: never;
+        /**
+         * Edit Offer
+         * @description The user's correction of what the extraction read. The score becomes stale and
+         *     is not redone: scoring again is the user's click.
+         */
+        put: operations["edit_offer"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Offer
+         * @description Erased with its scores, and with the applications named in `applications`: the ones
+         *     the user saw. An offer another application follows is refused.
+         */
+        delete: operations["delete_offer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -499,6 +571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offers/{offer_id}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offer Applications
+         * @description The applications that would go with the offer, for the user to confirm.
+         */
+        get: operations["list_offer_applications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/objectives": {
         parameters: {
             query?: never;
@@ -516,6 +608,26 @@ export interface paths {
          * @description The whole document; the offers come back through the saved filters.
          */
         put: operations["save_objectives"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/objectives/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Places
+         * @description How each accepted place is understood, and what it covers, before saving.
+         */
+        get: operations["read_places"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -704,6 +816,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application_id}/letters/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compose Letter
+         * @description An empty letter to compose by hand and from the user's blocks: no model call.
+         */
+        post: operations["compose_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}": {
         parameters: {
             query?: never;
@@ -722,7 +854,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/letters/{letter_id}/texts": {
+    "/api/letters/{letter_id}/content": {
         parameters: {
             query?: never;
             header?: never;
@@ -731,10 +863,68 @@ export interface paths {
         };
         get?: never;
         /**
-         * Save Letter Texts
-         * @description The user's texts: theirs, so not checked for facts, only for the limits.
+         * Save Letter Content
+         * @description The letter's paragraphs, in order: the user's words, so not checked for facts.
          */
-        put: operations["save_letter_texts"];
+        put: operations["save_letter_content"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/adapt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adapt Letter
+         * @description One call that proposes a text for each paragraph, checked by code. The letter does
+         *     not change until the user takes a proposal.
+         */
+        post: operations["adapt_letter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/adaptations/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Adaptation
+         * @description The user took a proposal, or kept their text: it is no longer shown.
+         */
+        post: operations["settle_adaptation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Letter Text */
+        get: operations["get_letter_text"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -754,6 +944,68 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letter-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Letter Blocks
+         * @description In the user's order.
+         */
+        get: operations["list_letter_blocks"];
+        put?: never;
+        /**
+         * Create Letter Block
+         * @description A paragraph to reuse. The model may read it, so contact details are refused.
+         */
+        post: operations["create_letter_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letter-blocks/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Order Letter Blocks */
+        put: operations["order_letter_blocks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letter-blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Letter Block
+         * @description Letters already made from the block do not change.
+         */
+        put: operations["update_letter_block"];
+        post?: never;
+        /** Delete Letter Block */
+        delete: operations["delete_letter_block"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1105,6 +1357,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountUsage */
+        AccountUsage: {
+            /** Account */
+            account: string;
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: string;
+        };
         /** @enum {string} */
         ActionStatus: "proposed" | "approved" | "sending" | "sent" | "failed" | "rejected";
         /** ActionSummary */
@@ -1168,6 +1429,27 @@ export interface components {
             /** Decided At */
             decided_at: string | null;
         };
+        /** AdaptBody */
+        AdaptBody: {
+            /** Paragraph Ids */
+            paragraph_ids?: string[] | null;
+        };
+        /**
+         * Adaptation
+         * @description A proposal for one paragraph.
+         */
+        Adaptation: {
+            /** Original */
+            original: string;
+            /** Proposed */
+            proposed: string;
+            /** Rejected Reason */
+            rejected_reason: string;
+            /** Unsourced Names */
+            unsourced_names: string[];
+            /** Llm Call Id */
+            llm_call_id: number;
+        };
         /** AppEvent */
         AppEvent: {
             /** Id */
@@ -1186,6 +1468,8 @@ export interface components {
             };
             /** Llm Call Id */
             llm_call_id: number | null;
+            /** Account */
+            account?: string | null;
         };
         /** ApplicationEvent */
         ApplicationEvent: {
@@ -1239,6 +1523,9 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"] | null;
+            /** Url */
+            url: string | null;
         };
         /** ApplicationView */
         ApplicationView: {
@@ -1270,6 +1557,9 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"] | null;
+            /** Url */
+            url: string | null;
             contact: components["schemas"]["Contact"];
             /** Company Notes */
             company_notes: string;
@@ -1301,6 +1591,11 @@ export interface components {
             kind: components["schemas"]["DocumentKind"];
             /** Letter Id */
             letter_id?: number | null;
+        };
+        /** BlockOrder */
+        BlockOrder: {
+            /** Ids */
+            ids: number[];
         };
         /** BudgetUse */
         BudgetUse: {
@@ -1345,6 +1640,8 @@ export interface components {
             cost_usd: string;
             /** Latency Ms */
             latency_ms: number;
+            /** Account */
+            account?: string | null;
             /** System Prompt */
             system_prompt: string | null;
             /** User Prompt */
@@ -1407,6 +1704,8 @@ export interface components {
             cost_usd: string;
             /** Latency Ms */
             latency_ms: number;
+            /** Account */
+            account?: string | null;
         };
         /** @enum {string} */
         Category: "offer" | "rejection" | "interview" | "recruiter_other" | "other";
@@ -1443,16 +1742,31 @@ export interface components {
         ConvertRequest: {
             draft: components["schemas"]["CvDraft"];
         };
-        /** Criteria */
-        Criteria: {
-            /** Mission */
-            mission: number;
-            /** Stack */
-            stack: number;
-            /** Salary */
-            salary: number;
-            /** Culture */
-            culture: number;
+        /** Credentials */
+        Credentials: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /**
+         * Criterion
+         * @description One thing the user wants an offer judged on. The model rates it from 0 to 10;
+         *     its weight says how much the rating counts in the fit, and 0 makes it not count.
+         */
+        Criterion: {
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Weight
+             * @default 1
+             */
+            weight: number;
         };
         /** CvConflict */
         CvConflict: {
@@ -2018,6 +2332,11 @@ export interface components {
              * @default []
              */
             locations: string[];
+            /**
+             * Radius Km
+             * @default 30
+             */
+            radius_km: number;
             /** Salary Min Eur */
             salary_min_eur?: number | null;
             /**
@@ -2136,6 +2455,11 @@ export interface components {
             /** Llm Call Id */
             llm_call_id: number;
             /**
+             * Url Ignored
+             * @default false
+             */
+            url_ignored: boolean;
+            /**
              * Unscored Ids
              * @default []
              */
@@ -2145,6 +2469,50 @@ export interface components {
         };
         /** @enum {string} */
         Intent: "decliner" | "accepter_entretien" | "demander_precisions" | "relancer" | "remercier" | "candidater";
+        /** LetterBlock */
+        LetterBlock: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LetterBlockBody */
+        LetterBlockBody: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /** LetterContent */
+        LetterContent: {
+            /** Paragraphs */
+            paragraphs: components["schemas"]["LetterParagraph"][];
+            /**
+             * Recipient
+             * @default
+             */
+            recipient: string;
+        };
+        /**
+         * LetterParagraph
+         * @description One paragraph of a letter, as the user composed it. A passage the model wrote has its
+         *     slot's name as its id.
+         */
+        LetterParagraph: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
         /** LetterSummary */
         LetterSummary: {
             /** Id */
@@ -2164,17 +2532,15 @@ export interface components {
              */
             updated_at: string;
         };
-        /** LetterTexts */
-        LetterTexts: {
-            /** Texts */
-            texts: {
-                [key: string]: string;
-            };
-            /**
-             * Recipient
-             * @default
-             */
-            recipient: string;
+        /**
+         * LetterText
+         * @description The whole letter to paste into an e-mail.
+         */
+        LetterText: {
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
         };
         /** LetterView */
         LetterView: {
@@ -2200,8 +2566,12 @@ export interface components {
             company_name: string;
             /** Recipient */
             recipient: string;
-            /** Slots */
-            slots: components["schemas"]["SlotView"][];
+            /** Offer Description */
+            offer_description: string;
+            /** Offer Url */
+            offer_url: string | null;
+            /** Paragraphs */
+            paragraphs: components["schemas"]["ParagraphView"][];
             /** Cited Ids */
             cited_ids: string[];
             /** Warnings */
@@ -2249,6 +2619,19 @@ export interface components {
             waiting: number;
             /** Suggestions */
             suggestions: number;
+        };
+        /** Me */
+        Me: {
+            /** Cv Preview */
+            cv_preview: boolean;
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            /** Mail Enabled */
+            mail_enabled: boolean;
+            /** Observability */
+            observability: boolean;
         };
         /** Message */
         Message: {
@@ -2356,19 +2739,14 @@ export interface components {
              *       "contracts": [],
              *       "remote": [],
              *       "locations": [],
+             *       "radius_km": 30,
              *       "excluded_keywords": [],
              *       "excluded_companies": []
              *     }
              */
             hard_filters: components["schemas"]["HardFilters"];
-            /**
-             * @default {
-             *       "mission": 1,
-             *       "stack": 1,
-             *       "culture": 1
-             *     }
-             */
-            weights: components["schemas"]["Weights"];
+            /** Criteria */
+            criteria?: components["schemas"]["Criterion"][];
             /**
              * Preferences
              * @default
@@ -2399,6 +2777,7 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"];
             /** Url */
             url: string | null;
             /** Description Md */
@@ -2423,6 +2802,72 @@ export interface components {
         /** @enum {string} */
         OfferDecision: "shortlisted" | "dismissed";
         /**
+         * OfferEdit
+         * @description The user's correction of what the extraction read: every field, as the form
+         *     shows it. The user's values replace the stored ones; a later source still only
+         *     fills what is empty.
+         */
+        OfferEdit: {
+            /** Title */
+            title: string;
+            /**
+             * Company Name
+             * @default
+             */
+            company_name: string;
+            /**
+             * Locations
+             * @default []
+             */
+            locations: string[];
+            /** @default  */
+            contract: components["schemas"]["Contract"];
+            /** @default  */
+            remote: components["schemas"]["Remote"];
+            /** Salary Min */
+            salary_min?: number | null;
+            /** Salary Max */
+            salary_max?: number | null;
+            /** @default an */
+            salary_period: components["schemas"]["SalaryPeriod"];
+            /** Url */
+            url?: string | null;
+            /**
+             * Description Md
+             * @default
+             */
+            description_md: string;
+        };
+        /** OfferFile */
+        OfferFile: {
+            /** Data Base64 */
+            data_base64: string;
+        };
+        /** OfferFileText */
+        OfferFileText: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * OfferFollower
+         * @description An application that goes with its offer when the user deletes the offer.
+         */
+        OfferFollower: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Company Name */
+            company_name: string;
+            status: components["schemas"]["Status"];
+            /** Adapted Cvs */
+            adapted_cvs: number;
+            /** Letters */
+            letters: number;
+            /** Waiting Sends */
+            waiting_sends: number;
+        };
+        /**
          * OfferInput
          * @description An offer pasted by the user, until offers have their own screen.
          */
@@ -2441,6 +2886,8 @@ export interface components {
         OfferIntake: {
             /** Text */
             text: string;
+            /** Url */
+            url?: string | null;
         };
         /** OfferScore */
         OfferScore: {
@@ -2454,7 +2901,10 @@ export interface components {
             eliminated_by: string[];
             /** Unknown */
             unknown: string[];
-            criteria: components["schemas"]["Criteria"] | null;
+            /** Criteria */
+            criteria: components["schemas"]["RatedCriterion"][] | null;
+            /** Salary Rating */
+            salary_rating: number | null;
             /** Fit Score */
             fit_score: number | null;
             /** Salary Score */
@@ -2465,7 +2915,6 @@ export interface components {
             strengths: string[];
             /** Gaps */
             gaps: string[];
-            weights: components["schemas"]["Weights"];
             /** Llm Call Id */
             llm_call_id: number | null;
             /**
@@ -2526,10 +2975,65 @@ export interface components {
             /** Selected */
             selected: boolean;
         };
+        /** ParagraphView */
+        ParagraphView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Words */
+            words: number;
+            /** Proposed */
+            proposed: string;
+            /** Rejected Reason */
+            rejected_reason: string;
+            /** Unsourced Names */
+            unsourced_names: string[];
+            adaptation: components["schemas"]["Adaptation"] | null;
+        };
         /** PhotoUpload */
         PhotoUpload: {
             /** Data Base64 */
             data_base64: string;
+        };
+        /**
+         * PlaceReading
+         * @description How an accepted place was understood, for the user to check.
+         */
+        PlaceReading: {
+            /** Name */
+            name: string;
+            /** Towns */
+            towns: string[];
+            /** Whole Area */
+            whole_area: boolean;
+            /** Covers */
+            covers: string[];
+            /** Covered */
+            covered: number;
+        };
+        /**
+         * Preferences
+         * @description How the account wants its screens.
+         */
+        Preferences: {
+            /** Cv Preview */
+            cv_preview: boolean;
+        };
+        /**
+         * RatedCriterion
+         * @description A criterion as it was when the offer was scored, with the model's rating: a score
+         *     keeps them, so it still explains itself once the objectives change.
+         */
+        RatedCriterion: {
+            /** Label */
+            label: string;
+            /** Weight */
+            weight: number;
+            /** Rating */
+            rating?: number | null;
         };
         /** Rating */
         Rating: {
@@ -2568,6 +3072,8 @@ export interface components {
              */
             instruction: string;
         };
+        /** @enum {string} */
+        SalaryPeriod: "an" | "mois";
         /** SaveRequest */
         SaveRequest: {
             draft: components["schemas"]["CvDraft"];
@@ -2590,6 +3096,7 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
+            salary_period: components["schemas"]["SalaryPeriod"];
             /** Url */
             url: string | null;
             /** Description Md */
@@ -2673,22 +3180,12 @@ export interface components {
             /** Message Id */
             message_id: string;
         };
-        /** SlotView */
-        SlotView: {
-            /** Name */
-            name: string;
-            /** Max Words */
-            max_words: number;
-            /** Text */
-            text: string;
-            /** Words */
-            words: number;
-            /** Proposed */
-            proposed: string;
-            /** Rejected Reason */
-            rejected_reason: string;
-            /** Unsourced Names */
-            unsourced_names: string[];
+        /** SettleBody */
+        SettleBody: {
+            /** Paragraph */
+            paragraph: string;
+            /** Accepted */
+            accepted: boolean;
         };
         /** StaleCount */
         StaleCount: {
@@ -2864,6 +3361,16 @@ export interface components {
             /** Daily */
             daily: components["schemas"]["DailyCost"][];
             budget: components["schemas"]["BudgetUse"];
+            /**
+             * All Accounts
+             * @default false
+             */
+            all_accounts: boolean;
+            /**
+             * Accounts
+             * @default []
+             */
+            accounts: components["schemas"]["AccountUsage"][];
         };
         /** User */
         User: {
@@ -2884,28 +3391,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /**
-         * Weights
-         * @description How much each of the model's ratings counts in the fit score. The salary has its
-         *     own score, so no weight: a weight stored before that is ignored on reading.
-         */
-        Weights: {
-            /**
-             * Mission
-             * @default 1
-             */
-            mission: number;
-            /**
-             * Stack
-             * @default 1
-             */
-            stack: number;
-            /**
-             * Culture
-             * @default 1
-             */
-            culture: number;
         };
     };
     responses: never;
@@ -2945,6 +3430,75 @@ export interface operations {
             };
         };
     };
+    log_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Wrong username or password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many failed attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    log_out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_me: {
         parameters: {
             query?: never;
@@ -2960,7 +3514,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    save_my_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2984,6 +3569,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DraftSummary"][];
                 };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -3883,6 +4475,48 @@ export interface operations {
             };
         };
     };
+    read_offer_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferFileText"];
+                };
+            };
+            /** @description A file whose text cannot be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_offers: {
         parameters: {
             query?: never;
@@ -4008,6 +4642,104 @@ export interface operations {
             };
         };
     };
+    edit_offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoredOffer"];
+                };
+            };
+            /** @description No such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another offer has the same key */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_offer: {
+        parameters: {
+            query?: {
+                applications?: number[] | null;
+            };
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An application the user did not confirm */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     score_offer: {
         parameters: {
             query?: never;
@@ -4115,6 +4847,44 @@ export interface operations {
             };
         };
     };
+    list_offer_applications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferFollower"][];
+                };
+            };
+            /** @description No such offer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_objectives: {
         parameters: {
             query?: never;
@@ -4155,6 +4925,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectivesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_places: {
+        parameters: {
+            query: {
+                name: string[];
+                radius_km?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceReading"][];
                 };
             };
             /** @description Validation Error */
@@ -4558,6 +5360,13 @@ export interface operations {
                     "application/json": components["schemas"]["LetterSummary"][];
                 };
             };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4643,6 +5452,44 @@ export interface operations {
             };
         };
     };
+    compose_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterView"];
+                };
+            };
+            /** @description No such application */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_letter: {
         parameters: {
             query?: never;
@@ -4717,7 +5564,7 @@ export interface operations {
             };
         };
     };
-    save_letter_texts: {
+    save_letter_content: {
         parameters: {
             query?: never;
             header?: never;
@@ -4728,7 +5575,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LetterTexts"];
+                "application/json": components["schemas"]["LetterContent"];
             };
         };
         responses: {
@@ -4739,6 +5586,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LetterView"];
+                };
+            };
+            /** @description No such letter */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adapt_letter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterView"];
+                };
+            };
+            /** @description Nothing to adapt, or contact details */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such letter */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description A spending cap is reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The model's answer was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No API key, or the API is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    settle_adaptation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such letter */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_letter_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterText"];
                 };
             };
             /** @description No such letter */
@@ -4804,6 +5807,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    list_letter_blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterBlock"][];
+                };
+            };
+        };
+    };
+    create_letter_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterBlockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterBlock"];
+                };
+            };
+            /** @description A name already used, or contact details */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_letter_blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterBlock"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_letter_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterBlockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterBlock"];
+                };
+            };
+            /** @description No such block */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A name already used, or contact details */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_letter_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such block */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

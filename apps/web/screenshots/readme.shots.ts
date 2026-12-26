@@ -24,6 +24,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Montpellier'],
 		salary_min: 55000,
 		salary_max: 62000,
+		salary_period: 'an',
 		application_id: 5,
 		current_score: score(2, 86, { salary_score: 70 })
 	}),
@@ -33,6 +34,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'remote',
 		salary_min: 58000,
 		salary_max: 68000,
+		salary_period: 'an',
 		application_id: 8,
 		current_score: score(3, 81, { salary_score: 80 })
 	}),
@@ -41,6 +43,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Grenoble'],
 		salary_min: 52000,
 		salary_max: 60000,
+		salary_period: 'an',
 		created_at: '2026-11-13T08:40:00Z',
 		current_score: score(9, 77, { salary_score: 60 })
 	}),
@@ -49,6 +52,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Toulouse'],
 		salary_min: 48000,
 		salary_max: 55000,
+		salary_period: 'an',
 		decision: 'shortlisted',
 		current_score: score(4, 74, { salary_score: 45 })
 	}),
@@ -57,6 +61,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		locations: ['Paris', 'Lyon'],
 		salary_min: 60000,
 		salary_max: 70000,
+		salary_period: 'an',
 		application_id: 11,
 		current_score: score(5, 69, { salary_score: 85 })
 	}),
@@ -66,6 +71,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'sur site',
 		salary_min: null,
 		salary_max: null,
+		salary_period: 'an',
 		current_score: score(6, 63, { salary_score: null })
 	}),
 	offer(7, 'Développeur full-stack', {
@@ -75,6 +81,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'remote',
 		salary_min: 45000,
 		salary_max: 52000,
+		salary_period: 'an',
 		current_score: score(7, 57, { salary_score: 35 })
 	}),
 	offer(8, 'Lead developer PHP', {
@@ -83,6 +90,7 @@ const offers: Schemas['ScoredOffer'][] = [
 		remote: 'sur site',
 		salary_min: 50000,
 		salary_max: 56000,
+		salary_period: 'an',
 		decision: 'dismissed',
 		current_score: score(8, 38, { salary_score: 40 })
 	}),
@@ -134,6 +142,8 @@ const summary = (
 	salary_score: null,
 	salary_min: null,
 	salary_max: null,
+	salary_period: 'an',
+	url: null,
 	...extra
 });
 
@@ -229,6 +239,20 @@ const plumeView: Schemas['ApplicationView'] = {
 
 const draft = readJson('draft.json') as Schemas['DraftView'];
 const letter = readJson('letter.json') as Schemas['LetterView'];
+const blocks: Schemas['LetterBlock'][] = [
+	[
+		'Accroche énergie',
+		'Depuis quatre ans, je fiabilise des pipelines qui suivent des parcs solaires.'
+	],
+	['Migration Airflow', 'J’ai migré 90 traitements nocturnes vers des DAG documentés et testés.'],
+	['Travail d’équipe', 'J’aime tenir le lien entre les analystes, l’exploitation et le produit.'],
+	['Fin classique', 'Je serais heureux d’en parler avec vous lors d’un entretien.']
+].map(([name, text], index) => ({
+	id: index + 1,
+	name,
+	text,
+	updated_at: '2026-12-23T10:00:00Z'
+}));
 
 const message = (
 	id: number,
@@ -349,7 +373,19 @@ const sent: Schemas['ActionView'] = {
 /** Every API path the screens ask for, answered from the data above. */
 function answer(method: string, path: string): unknown {
 	const routes: [RegExp, () => unknown][] = [
+		// The fictional account, on a local server: mail and « Suivi de l'IA » on.
+		[
+			/^\/api\/me$/,
+			(): Schemas['Me'] => ({
+				id: 1,
+				username: 'alex',
+				mail_enabled: true,
+				observability: true,
+				cv_preview: true
+			})
+		],
 		[/^\/api\/cv\/fr(\/convert)?$/, () => cvDocument()],
+		[/^\/api\/letter-blocks$/, () => blocks],
 		[/^\/api\/offers$/, () => offers],
 		[/^\/api\/offers\/stale$/, () => ({ count: 0 })],
 		[/^\/api\/applications$/, () => applications],
@@ -372,6 +408,15 @@ function answer(method: string, path: string): unknown {
 		],
 		[/^\/api\/cv\/drafts\/7$/, () => draft],
 		[/^\/api\/letters\/3$/, () => letter],
+		[
+			/^\/api\/letters\/3\/text$/,
+			() => ({
+				subject: 'Candidature — Ingénieur data plateforme',
+				body: ['Madame, Monsieur,', ...letter.paragraphs.map((p) => p.text), 'Alex Moreau'].join(
+					'\n\n'
+				)
+			})
+		],
 		[/^\/api\/mail\/status$/, () => mailbox],
 		[/^\/api\/mail\/messages$/, () => (method === 'GET' ? messages : [])],
 		[/^\/api\/actions$/, () => [action, sent]],
@@ -460,7 +505,9 @@ test('cv-text', async ({ page }) => {
 
 test('offers', async ({ page }) => {
 	await open(page, '/offres');
-	await expect(page.getByRole('link', { name: 'Ingénieur data plateforme' })).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: 'Ingénieur data plateforme', exact: true })
+	).toBeVisible();
 	// The table, not the paste box above it.
 	await shoot(page, 'offers', page.getByRole('heading', { name: /Offres reçues/ }));
 });
@@ -485,6 +532,7 @@ test('adapted-cv', async ({ page }) => {
 
 test('letter', async ({ page }) => {
 	await open(page, '/lettres/3');
+	await page.getByRole('button', { name: 'Aperçu du PDF' }).click();
 	await expect(page.locator('iframe')).toBeVisible();
 	await shoot(page, 'letter');
 });

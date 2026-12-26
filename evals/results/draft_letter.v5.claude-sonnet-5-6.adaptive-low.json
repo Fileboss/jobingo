@@ -1,0 +1,131 @@
+{
+  "summary": {
+    "suite": "draft_letter",
+    "metric": "lettres dont aucun emplacement n'est refusé ni vide",
+    "prompt_version": 5,
+    "setup": "claude-sonnet-5-6.adaptive-low",
+    "model": "claude-sonnet-5-6",
+    "thinking": "adaptive",
+    "effort": "low",
+    "score": 1.0,
+    "threshold": null,
+    "passed": null,
+    "detail": {
+      "cases": "8/8",
+      "refused_slots": 0,
+      "names_to_check": 0
+    },
+    "cases": 8,
+    "spend": {
+      "live_calls": 8,
+      "cached_calls": 0,
+      "input_tokens": 216,
+      "output_tokens": 5383,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 21710,
+      "cost_usd": "0.108536",
+      "latency_p50_ms": 4689,
+      "latency_p95_ms": 5779
+    },
+    "stopped": null,
+    "run_at": "2026-12-23T12:13:31+00:00"
+  },
+  "rows": [
+    {
+      "id": "let-01",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre poste d'ingénieur data plateforme senior chez Plume Énergie rejoint mon parcours d'ingénieur backend, où j'ai notamment migré des traitements ETL vers Airflow et travaillé avec Python et PostgreSQL.",
+        "adequation": "Chez Nordlys, j'ai migré 120 tâches ETL de cron vers Airflow et réduit de 40 % le coût mensuel de l'entrepôt de données. J'y ai également conçu une API de facturation traitant 2 millions d'appels par jour, mis en place l'astreinte et les alertes de production, et encadré trois développeurs juniors. Auparavant, chez Batiflux, j'ai migré une base de MySQL vers PostgreSQL et porté la couverture de la suite de tests de 20 à 85 %. Ces expériences me permettent d'aborder une plateforme de données en tenant compte à la fois de sa fiabilité, de son coût et de la qualité de son code.",
+        "motivation": "Le suivi énergétique des collectivités donne à la plateforme de données une utilité concrète, à laquelle je souhaite contribuer. Avec un produit utilisé par 300 collectivités, la fiabilité des traitements me paraît un enjeu central. J'aimerais y travailler au sein de l'équipe plateforme dirigée par la CTO, en lien avec une équipe produit de 25 ingénieurs."
+      }
+    },
+    {
+      "id": "let-02",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre poste de développeur backend Python chez Kiosque Numérique, centré sur l'API d'une plateforme de réservation avec Django et PostgreSQL, rejoint directement mon expérience de la conception de services backend.",
+        "adequation": "Chez Nordlys, comme ingénieur backend senior, j'ai conçu une API de facturation traitant 2 millions d'appels par jour, mis en place l'astreinte et les alertes de production, et encadré trois développeurs juniors. Auparavant, chez Batiflux, j'ai refondu le module de devis sous Django, migré la base de MySQL vers PostgreSQL et fait passer la couverture de la suite de tests de 20 à 85 %. J'y ai également intégré un service de paiement en ligne. Ces travaux m'ont appris à faire évoluer une application existante en veillant à sa fiabilité.",
+        "motivation": "Travailler sur l'API d'une plateforme de réservation m'attire parce que ce service backend est au cœur du produit. L'association de Django et de PostgreSQL correspond à l'environnement dans lequel je souhaite m'investir, et une équipe de huit développeurs me semble un cadre propice aux échanges techniques et aux décisions partagées."
+      }
+    },
+    {
+      "id": "let-03",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre poste de Staff Engineer ingestion chez Hexaflow, avec son rôle de référent technique, m'intéresse : j'ai mené des travaux sur des traitements de données en Python et encadré des développeurs juniors.",
+        "adequation": "Chez Nordlys, j'ai migré 120 tâches ETL de cron vers Airflow et réduit de 40 % le coût mensuel de l'entrepôt de données. J'y ai aussi conçu une API de facturation traitant 2 millions d'appels par jour, puis mis en place l'astreinte et les alertes de production. J'ai encadré trois développeurs juniors, une expérience sur laquelle je m'appuierais dans un rôle de référent technique. Auparavant, chez Batiflux, j'ai fait passer la couverture de la suite de tests de 20 à 85 % et migré la base de MySQL vers PostgreSQL.",
+        "motivation": "Construire un moteur d'ingestion de données à fort volume, en Go et Python, est le type de défi technique que je recherche. La levée de fonds réalisée cette année et la taille de l'équipe ingestion, six ingénieurs, me donnent envie d'y contribuer comme référent technique, au plus près des choix de conception et de leur mise en production."
+      }
+    },
+    {
+      "id": "let-04",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre poste d'ingénieur backend Python chez Maison Verte m'intéresse : concevoir des API et les faire tourner en production sont au cœur de mon parcours, et je souhaite mettre cette expérience au service du pilotage de bornes de recharge.",
+        "adequation": "Chez Nordlys, comme ingénieur backend senior, j'ai conçu une API de facturation traitant 2 millions d'appels par jour et mis en place l'astreinte et les alertes de production. J'y ai aussi migré 120 tâches ETL de cron vers Airflow, réduit de 40 % le coût mensuel de l'entrepôt de données et encadré trois développeurs juniors. Auparavant, chez Batiflux, en tant que développeur Python, j'ai porté la couverture de la suite de tests de 20 à 85 %, intégré un service de paiement en ligne et migré la base de MySQL vers PostgreSQL. Je peux ainsi contribuer à la conception d'une API comme à sa fiabilité dans la durée. Kubernetes et Docker font également partie de mes compétences.",
+        "motivation": "Travailler sur une API de pilotage de bornes de recharge m'attire parce que le logiciel y commande des équipements concrets, dont le bon fonctionnement compte pour les personnes qui rechargent leur véhicule. L'association de Python et de Kubernetes correspond à l'environnement technique dans lequel je souhaite poursuivre mon travail. J'aimerais échanger avec vous sur les enjeux de fiabilité et d'évolution de cette API."
+      }
+    },
+    {
+      "id": "let-05",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre poste de Tech Lead backend chez Voltéo, avec l'encadrement de cinq développeurs Python sur une plateforme IoT, rejoint mon parcours d'ingénieur backend senior, où j'ai conçu des services en Python et accompagné des développeurs juniors.",
+        "adequation": "Chez Nordlys, j'ai encadré trois développeurs juniors et mis en place l'astreinte ainsi que les alertes de production. J'y ai aussi conçu une API de facturation traitant 2 millions d'appels par jour et migré 120 tâches ETL de cron vers Airflow, tout en réduisant de 40 % le coût mensuel de l'entrepôt de données. Auparavant, chez Batiflux, j'ai porté la couverture de la suite de tests de 20 à 85 % et migré la base de MySQL vers PostgreSQL. Ces expériences m'ont appris à conjuguer exigence technique, fiabilité en production et accompagnement d'une équipe.",
+        "motivation": "Voltéo équipe des bâtiments tertiaires en capteurs, et c'est sur la plateforme IoT que je souhaite m'investir. Prendre la responsabilité technique d'une équipe de cinq développeurs Python est pour moi l'occasion d'associer conception backend et encadrement, au service d'un produit lié à des équipements concrets."
+      }
+    },
+    {
+      "id": "let-06",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre poste de premier ingénieur plateforme data chez Lumen Analytics, autour d'Airflow, dbt, PostgreSQL et AWS, prolonge directement mon expérience d'ingénieur backend senior et de développeur Python.",
+        "adequation": "Chez Nordlys, j'ai migré 120 tâches ETL de cron vers Airflow et réduit de 40 % le coût mensuel de l'entrepôt de données. J'y ai aussi conçu une API de facturation traitant 2 millions d'appels par jour, mis en place l'astreinte et les alertes de production, et encadré trois développeurs juniors. Auparavant, chez Batiflux, j'ai migré une base de MySQL vers PostgreSQL et porté la couverture de tests de 20 à 85 %. Ma certification AWS Solutions Architect Associate complète cette expérience, qui couvre à la fois les traitements de données, leur coût et leur exploitation au quotidien.",
+        "motivation": "Rejoindre une start-up de 12 personnes pour construire la plateforme data m'attire, car les choix posés au début engagent durablement la suite. Je souhaite prendre la responsabilité de cette construction avec Airflow, dbt, PostgreSQL et AWS, et contribuer à en faire une base fiable pour l'équipe."
+      }
+    },
+    {
+      "id": "let-07",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre plateforme de données pour les réseaux de transport m'attire par son caractère concret. Ingestion, orchestration, base relationnelle : ce sont des sujets proches de ceux que j'ai pratiqués en développement backend, et j'aimerais les mettre au service d'Ondine Mobilités.",
+        "adequation": "Chez Nordlys, j'ai migré 120 tâches ETL de cron vers Airflow et réduit de 40 % le coût mensuel de l'entrepôt de données. J'y ai aussi conçu une API de facturation traitant 2 millions d'appels par jour, puis mis en place l'astreinte et les alertes de production. Ces travaux m'ont appris à penser l'exploitation dès la conception. Auparavant, chez Batiflux, j'ai mené la migration d'une base MySQL vers PostgreSQL et porté la couverture des tests de 20 à 85 %. J'ai également encadré trois développeurs juniors, une expérience qui m'a donné le goût de transmettre et d'expliquer mes choix techniques.",
+        "motivation": "L'ingestion en temps réel des données de transport pose des questions de fiabilité que j'ai envie de traiter, parce que la qualité d'une plateforme se juge à ce qu'elle permet au quotidien. Rejoindre une équipe de dix ingénieurs me plaît aussi : la taille permet de partager les décisions et d'apprendre les uns des autres. Je serais heureux d'échanger avec vous sur vos priorités autour d'Airflow et de PostgreSQL."
+      }
+    },
+    {
+      "id": "let-08",
+      "passed": true,
+      "refused": [],
+      "empty": [],
+      "unsourced": [],
+      "texts": {
+        "accroche": "Votre recherche d'un lead développeur backend chez Atelier Kumo m'intéresse, car elle réunit ce que je souhaite faire : construire une API en Python, peser des choix d'architecture et accompagner une équipe.",
+        "adequation": "Chez Nordlys, comme ingénieur backend senior, j'ai conçu une API de facturation traitant 2 millions d'appels par jour et encadré trois développeurs juniors. J'y ai aussi mis en place l'astreinte et les alertes de production, parce qu'un service doit rester fiable une fois livré. Auparavant, chez Batiflux, j'ai refondu le module de devis sous Django et fait passer la couverture de la suite de tests de 20 à 85 %. Ces expériences m'ont appris à concevoir du code que d'autres peuvent reprendre et faire évoluer sans crainte.",
+        "motivation": "Une application de gestion de chantiers répond à des besoins très concrets, et j'ai envie de contribuer à son API. Le poste associe encadrement de trois développeurs, revue de code et choix d'architecture : c'est à cet équilibre entre technique et transmission que je veux consacrer la suite de mon parcours. Je serais heureux d'en discuter avec vous."
+      }
+    }
+  ]
+}

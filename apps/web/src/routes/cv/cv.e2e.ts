@@ -41,6 +41,26 @@ test('a new account sees an inviting empty state, then can write', async ({ page
 	await expect(save(page)).toBeDisabled();
 });
 
+test('the tabs of the empty binder never overlap, even in a wide font', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await open(page, null);
+	await expect(page.getByRole('heading', { name: 'Un classeur neuf' })).toBeVisible();
+	// A font far wider than the app's, as on a machine that falls back to another one.
+	await page.addStyleTag({
+		content: '* { font-family: Verdana, sans-serif !important; letter-spacing: 0.08em; }'
+	});
+
+	const tabs = await page
+		.locator('[data-divider]')
+		.evaluateAll((items) =>
+			items.map((item) => item.getBoundingClientRect()).map(({ left, right }) => ({ left, right }))
+		);
+	expect(tabs).toHaveLength(6);
+	for (let index = 1; index < tabs.length; index++) {
+		expect(tabs[index].left, `tab ${index + 1}`).toBeGreaterThanOrEqual(tabs[index - 1].right);
+	}
+});
+
 test('the page says so when the API is down, and offers a retry', async ({ page }) => {
 	const api = new FakeCvApi();
 	api.failing = true;
@@ -176,4 +196,162 @@ test('every ruled field keeps its text on the rules, a kept block in monospace t
 		.evaluateAll((areas) => areas.map((area) => getComputedStyle(area).lineHeight));
 	expect(heights.length).toBeGreaterThan(3);
 	expect(new Set(heights)).toEqual(new Set(['32px']));
+});
+
+test('keywords are bubbles: a comma closes one, and one may hold several words', async ({
+	page
+}) => {
+	await open(page);
+	const sent: string[][] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'PUT' && request.url().endsWith('/api/cv/fr'))
+			sent.push(request.postDataJSON().draft.fields.experiences[0].tags);
+	});
+	const keywords = page.getByRole('textbox', { name: /^Mots-clés de/ });
+
+	await keywords.pressSequentially('Gestion de projet, Agile,');
+	await expect(
+		page.getByRole('button', { name: 'Retirer le mot-clé : Gestion de projet' })
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Retirer le mot-clé : Agile' })).toBeVisible();
+	await expect(keywords).toHaveValue('');
+
+	// Backspace in an empty field brings the last bubble back, to correct it.
+	await keywords.press('Backspace');
+	await expect(keywords).toHaveValue('Agile');
+	await keywords.fill('');
+	await keywords.pressSequentially('Scrum');
+	await page.getByRole('button', { name: 'Retirer le mot-clé : Gestion de projet' }).click();
+
+	// What is still being typed is saved too.
+	await keywords.pressSequentially(', Conduite du changement');
+	await save(page).click();
+	await expect.poll(() => sent.at(-1)).toEqual(['Scrum', 'Conduite du changement']);
+});
+
+test('no field of the form scrolls, with a short name or one that wraps', async ({ page }) => {
+	const api = new FakeCvApi();
+	api.store(
+		fictionalCv.replace(
+			'## Compétences',
+			'### Studio Plume et les Images du Nord — Productrice — 2020 – 2021\n\n- Un film\n\n## Compétences'
+		)
+	);
+	await api.install(page);
+	await page.goto('/cv');
+	await expect(page.getByRole('textbox', { name: 'Entreprise' })).toHaveCount(2);
+	const scrolling = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.querySelectorAll('main textarea')]
+			.filter((field) => field.scrollHeight > field.clientHeight)
+			.map((field) => `${field.ariaLabel}: ${field.scrollHeight} > ${field.clientHeight}`);
+	});
+	expect(scrolling).toEqual([]);
+});
+
+test('long texts wrap inside their cards, on a phone and on a wide screen', async ({ page }) => {
+	const api = new FakeCvApi();
+	api.store(fictionalCv);
+	const fields = api.document.fields;
+	fields.resume =
+		'Mon site : https://exemple.fr/un/chemin/tres/long/sans/aucune/espace/' + 'a'.repeat(60);
+	fields.experiences[0] = {
+		...fields.experiences[0],
+		company: 'Groupe Hospitalier Universitaire Nord-Ouest',
+		role: 'Responsable de la transformation numérique et de l’accompagnement au changement',
+		start: 'septembre 2019',
+		end: 'aujourd’hui',
+		tags: ['conduite du changement et accompagnement des équipes', 'x'.repeat(50)],
+		bullets: ['Pilotage ' + 'y'.repeat(150)]
+	};
+	await api.install(page);
+
+	for (const width of [360, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/cv');
+		await expect(resume(page)).toHaveValue(/exemple\.fr/);
+		const overflow = await page.evaluate(() => {
+			const found: string[] = [];
+			const page = document.documentElement;
+			if (page.scrollWidth > page.clientWidth) found.push(`page ${page.scrollWidth}px wide`);
+			for (const field of document.querySelectorAll<HTMLElement>('main textarea, main input')) {
+				if (field.scrollWidth > field.clientWidth + 1) found.push(field.ariaLabel ?? '?');
+			}
+			return found;
+		});
+		expect(overflow, `at ${width}px`).toEqual([]);
+	}
+	// A line break pasted in a one-line field becomes a space.
+	await page.getByRole('textbox', { name: 'Entreprise' }).fill('Nordlys\nOslo');
+	await expect(page.getByRole('textbox', { name: 'Entreprise' })).toHaveValue('Nordlys Oslo');
+});
+
+test('every field shows where the keyboard is, in both modes', async ({ page }) => {
+	await open(page);
+	// @tailwindcss/forms makes a focused field's outline transparent: each field brings its own mark.
+	const marked = (field: ReturnType<Page['getByRole']>) =>
+		field.evaluate((element) => {
+			const style = getComputedStyle(element);
+			const outline =
+				style.outlineStyle !== 'none' &&
+				parseFloat(style.outlineWidth) > 0 &&
+				!/rgba\(.*,\s*0\)|transparent/.test(style.outlineColor);
+			// A shadow counts when one of its layers has a colour and a size: a ring of 0 does not.
+			const shadow = style.boxShadow
+				.split(/,(?![^(]*\))/)
+				.some(
+					(layer) =>
+						!/rgba\([^)]*,\s*0\)|transparent/.test(layer) &&
+						/(^|\s)-?[1-9][\d.]*px/.test(layer.replace(/rgba?\([^)]*\)/g, ''))
+				);
+			return outline || shadow;
+		});
+	const fields = [
+		resume(page),
+		page.getByRole('textbox', { name: /^Poste de/ }),
+		page.getByRole('textbox', { name: /^Mots-clés de/ })
+	];
+	for (const field of fields) {
+		await field.focus();
+		expect(await marked(field)).toBe(true);
+	}
+
+	await textMode(page).click();
+	await textEditor(page).focus();
+	expect(await marked(textEditor(page))).toBe(true);
+});
+
+test('the interface shows its own fonts, whatever the system has', async ({ page }) => {
+	await open(page);
+	await textMode(page).click();
+	await expect(textEditor(page)).toBeVisible();
+	const loaded = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.fonts]
+			.filter((font) => font.status === 'loaded')
+			.map((font) => font.family.replace(/"/g, ''));
+	});
+	expect(loaded).toContain('Ysabeau Variable');
+	expect(loaded).toContain('JetBrains Mono Variable');
+});
+
+test('the first Tab offers to skip the navigation, straight to the one main area', async ({
+	page
+}) => {
+	await open(page);
+	await expect(resume(page)).toBeVisible();
+	await expect(page.getByRole('main')).toHaveCount(1);
+
+	await page.keyboard.press('Tab');
+	const skip = page.getByRole('link', { name: 'Aller au contenu' });
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeInViewport();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('main')).toBeFocused();
+	// The next Tab goes into the page, past the navigation.
+	await page.keyboard.press('Tab');
+	const inMain = await page.evaluate(() =>
+		document.querySelector('main')?.contains(document.activeElement)
+	);
+	expect(inMain).toBe(true);
 });

@@ -5,7 +5,6 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [Keep Python and FastAPI on the server](2026-11-05-keep-python-backend.md): when choosing the server language, or considering rewriting backend code from the POC
 - [SvelteKit web client, no desktop app](2026-11-05-sveltekit-web-client.md): when choosing client technology or suggesting a desktop client
 - [PostgreSQL from the start](2026-11-05-postgresql.md): when considering the database, or a simpler store for convenience
-- [Multi-account model, one account, no login](2026-11-05-one-account-no-login.md): when working on accounts, authentication, sign-up or hosting
 - [A public portfolio demo, not a SaaS](2026-11-05-portfolio-demo-goal.md): when weighing a feature, its polish or its scope against the project's goal
 - [English in code and docs, French in the UI](2026-11-05-language-convention.md): when choosing the language of any text in the repository
 - [One CV template, `panneau-lateral`](2026-11-05-one-cv-template.md): when working on CV rendering or tempted to add or port another template
@@ -40,3 +39,28 @@ Settled by the user. Follow them instead of asking again. Format and rules: `doc
 - [A « Langues » section, always on the page](2026-11-12-languages-section-always-on.md): when working on the CV sections, what the model selects, what the side panel keeps, or how languages appear on a CV
 - [Keep select_cv_content v14 with no cap on experiences, at 13/14](2026-11-12-keep-v14-without-experience-cap.md): when weighing select_cv_content against 14/14, or tempted to bring back a cap on experiences
 - [The Offres and Candidatures tables sort, search and filter as in the POC](2026-11-13-sortable-filterable-tables.md): when changing the order, sort, search or filters of the Offres or Candidatures tables, or what they show by default
+- [A private hosted release, with accounts created from the command line](2026-11-22-private-release-invited-accounts.md): when working on accounts, authentication, sign-up, password handling or hosting
+- [No mail in the hosted release](2026-11-22-no-mail-in-the-hosted-release.md): when working on reading or sending mail, the Échanges screen, the approval queue, or what the hosted release offers
+- [One Anthropic key for all accounts, paid by the user](2026-11-22-one-api-key-for-all-accounts.md): when configuring the Anthropic key, the cost caps, or what each account may spend on the model
+- [The server, the domain and backups live in the user's infrastructure repository](2026-11-22-hosting-lives-outside-this-repo.md): when working on deployment, the server, the domain, TLS, the reverse proxy or backups
+- [What the release does for people who are not developers](2026-11-22-release-scope-for-invited-users.md): when weighing onboarding, help, mobile layouts, feedback tools or error messages for the hosted release
+- [The user writes their own scoring criteria, from presets per profile](2026-12-03-free-scoring-criteria.md): when changing which criteria rate an offer, their weights, the scoring presets, the minimum salary filter, or making the app fit a profile that is not a developer's
+- [Unsaved input stays as it was when the user changes screens](2026-12-03-keep-unsaved-input-across-screens.md): when a screen has a form the user can leave without saving, or a change touches how the app treats unsaved input on navigation, reload or logout
+- [Offers can be dropped as files: txt, md, doc, docx, odt and pdf](2026-12-03-offers-dropped-as-files.md): when working on how offers enter the app, the Offres screen's paste field, or which file formats the app reads
+- [Keywords are bubbles in the form, and quoted in the text when they have several words](2026-12-03-keywords-as-bubbles-quoted-in-text.md): when working on CV keywords (tags) in the form or the text format, or on a field that holds a list of terms the user types
+- [Each release is a version tag with a changelog entry](2026-12-03-versioned-releases-with-a-changelog.md): when preparing a release, publishing the image, or naming what a release holds
+- [« Suivi de l'IA » can be reserved to named accounts](2026-12-03-observability-for-named-accounts.md): when deciding who sees the observability page, adding a screen meant for the administrator, or configuring the hosted accounts
+- [The README presents the app quickly; the details live in `docs/features.md`](2026-12-07-short-readme-details-apart.md): when writing or extending the README, or adding a feature, a screenshot or a figure to what presents the project
+- [Keep the tests as few as possible, without losing what they check](2026-12-07-lean-unit-tests.md): when adding tests, or tempted to add a small unit test next to one that already checks the same behaviour
+- [An offer is deleted with its application, after an explicit confirmation](2026-12-23-delete-an-offer-with-its-application.md): when deleting an offer, correcting what the extraction read from one, or deciding what happens to the application that follows an offer
+- [Letters are built from the user's own named blocks](2026-12-23-letters-are-built-from-blocks.md): when working on cover letters, the blocks they are built from, what the model reads or writes in a letter, or where the user's own letter texts are entered
+- [The PDF preview beside an adapted CV can be switched off](2026-12-23-cv-pdf-preview-is-optional.md): when working on the adaptation screen, its PDF preview, or what the app does while the user edits an adapted CV
+- [The place filter takes a radius, 30 km by default](2026-12-23-place-filter-with-a-radius.md): when working on the place filter of the objectives, or on how places are compared
+- [Release notes are GitHub releases, made from the changelog](2026-12-23-github-releases-from-the-changelog.md): when preparing a release, writing the changelog, or tempted to show release notes in the app
+- [The letter workshop shows blocks beside the letter, with the PDF closed by default](2026-12-23-letter-workshop-layout.md): when working on the letter workshop's screen, or on where the letter's PDF shows
+- [During the 0.4 work, each finished ticket is committed without asking](2026-12-23-commit-each-finished-ticket.md): when finishing a ticket of `docs/briefs/testers-feedback-0.4.md`
+- [The writing tasks run on Sonnet 5.6](2026-12-23-writing-tasks-on-sonnet-5-6.md): when choosing or changing the model of the writing tasks, its thinking or effort, or reading eval scores made with Sonnet 5.5
+- [The eval cases `inj-09` and `ada-05` stay as they are](2026-12-23-keep-the-two-strict-eval-cases.md): when reading a failure of `inj-09` or `ada-05`, or tempted to loosen an eval case that a sensible answer fails
+- [Releases are made from main](2026-12-23-release-from-main.md): when publishing the hosted release's image, choosing the branch new work starts from or merges into, or tagging a version
+- [Letter blocks have their own screen, and a letter is composed from an offer](2026-12-23-letter-blocks-have-their-screen.md): when changing the main navigation, or working on where letter blocks are managed or where a letter is started
+- [The workshop shows the whole letter as text, to copy into an e-mail](2026-12-23-letter-as-text-to-copy.md): when working on the letter workshop's screen, on what a letter can be exported as, or on how a letter reaches an e-mail

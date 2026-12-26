@@ -69,7 +69,7 @@
 {:else if phase === 'unavailable'}
 	<div role="alert">
 		<p class="text-xl font-extrabold text-ink">Le serveur ne répond pas.</p>
-		<p class="mt-1 mb-4">L’appel n’a pas pu être lu. Vérifiez que l’API tourne, puis :</p>
+		<p class="mt-1 mb-4">L’appel n’a pas pu être lu. Vérifiez votre connexion à Internet, puis :</p>
 		<Button onclick={() => load(id)}>Réessayer</Button>
 	</div>
 {:else if call}
@@ -81,6 +81,7 @@
 		</h2>
 		<StatusMark status={call.status} />
 		<span class="text-ink-soft">{formatTimestamp(call.created_at)}</span>
+		{#if call.account}<span class="font-bold text-ink">Compte {call.account}</span>{/if}
 	</header>
 
 	<dl class="mb-8 grid grid-cols-2 gap-x-8 gap-y-3 tabular-nums sm:grid-cols-4 xl:grid-cols-7">

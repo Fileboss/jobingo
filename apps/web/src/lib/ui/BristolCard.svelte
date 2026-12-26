@@ -30,7 +30,7 @@
 		id={id ? `${id}-title` : undefined}
 		style:--tab={tab}
 		class={[
-			'w-fit rounded-t-md px-4 pt-0.5 text-lg font-extrabold md:ml-[calc(var(--tab)*7.25rem)]',
+			'w-fit rounded-t-md px-4 pt-0.5 text-lg font-extrabold lg:ml-[calc(var(--tab)*7.25rem)]',
 			backgrounds[colour]
 		]}
 	>

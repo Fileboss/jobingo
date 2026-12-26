@@ -49,6 +49,29 @@ def test_a_digest_gives_one_offer_per_position(client: TestClient, fake: FakeLLM
     assert all(o["llm_call_id"] == result["llm_call_id"] for o in listed)
 
 
+def test_the_address_given_by_the_user_goes_to_the_one_offer_of_the_text(
+    client: TestClient, fake: FakeLLMClient
+):
+    def intake(url: str, *offers: ExtractedOffer) -> Any:
+        if offers:
+            fake.queue("extract_offer", _offers(*offers))
+        return client.post("/api/offers/intake", json={"text": DIGEST, "url": url})
+
+    read = DATA.model_copy(update={"url": "https://agregateur.example/42"})
+    first = intake(" https://plume.example/offres/42 ", read).json()
+    assert first["offers"][0]["url"] == "https://plume.example/offres/42"
+    # It also replaces the one of a known offer, and the application shows it.
+    again = intake("https://plume.example/offres/43", DATA).json()
+    assert again["merged_ids"] == [first["offers"][0]["id"]]
+    applied = client.post(f"/api/offers/{again['merged_ids'][0]}/application").json()
+    assert applied["url"] == "https://plume.example/offres/43"
+
+    several = intake("https://plume.example/offres", DATA, LEAD).json()
+    assert several["url_ignored"] and not again["url_ignored"]
+    assert [o["url"] for o in several["offers"]] == ["https://plume.example/offres/43", None]
+    assert intake("javascript:alert(1)").status_code == 422
+
+
 def test_the_same_offer_again_is_completed_not_duplicated(client: TestClient, fake: FakeLLMClient):
     [first] = _intake(client, fake, _offers(DATA)).json()["offers"]
     richer = DATA.model_copy(

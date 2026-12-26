@@ -88,6 +88,10 @@ def _source(conn: Conn, user_id: int, message_id: int) -> dict[str, Any]:
     return row
 
 
+def _breaks_a_line(text: str) -> bool:
+    return any(char in text for char in "\r\n")
+
+
 def propose_email(
     conn: Conn, settings: Settings, user_id: int, proposal: EmailProposal
 ) -> ActionView:
@@ -102,6 +106,9 @@ def propose_email(
         raise InvalidAction("Aucun destinataire.")
     if not proposal.subject.strip() or not proposal.body.strip():
         raise InvalidAction("L'objet et le message ne peuvent pas être vides.")
+    # A header cannot hold a line break, and a model may copy one from a hostile mail.
+    if _breaks_a_line(proposal.subject):
+        raise InvalidAction("L'objet doit tenir sur une ligne.")
     # A gap the model left must not leave the machine, and this is the one place a
     # text becomes something that can be sent.
     gaps = find_placeholders(f"{proposal.subject}\n{proposal.body}")
@@ -130,6 +137,8 @@ def propose_email(
         raise InvalidAction("Une pièce jointe vient d'une candidature : rattachez-en une.")
 
     identity = load_identity(conn, user_id)
+    if _breaks_a_line(identity.name):
+        raise InvalidAction("Le nom de l'identité doit tenir sur une ligne : corrigez-le.")
     with conn.transaction():
         attachments: list[Attachment] = []
         for wanted in proposal.attachments:

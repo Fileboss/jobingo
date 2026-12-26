@@ -13,11 +13,17 @@
 	} from '#lib/applications/format.ts';
 	import StatusPill from '#lib/applications/StatusPill.svelte';
 	import Composer from '#lib/actions/Composer.svelte';
+	import { account } from '#lib/account/account.svelte.ts';
 	import { categoryLabels, senderName } from '#lib/mail/format.ts';
 	import { formatDateTime } from '#lib/observability/format.ts';
+	import { composeLetter } from '#lib/letters/compose.ts';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import TrashIcon from '#lib/ui/TrashIcon.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { composerKey, has, Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	const EVENT_TYPES = Object.keys(eventLabels) as EventType[];
 
@@ -59,16 +65,38 @@
 	let drafts = $state.raw<{ id: number; created_at: string }[]>([]);
 	let adapting = $state(false);
 	let cvFailure = $state<string | null>(null);
-	let writing_to = $state(false);
+	// A message left unsaved reopens, as the user left it.
+	let writing_to = $state(has(composerKey(Number(page.params.id), null)));
 	let writing = $state(false);
 	let letterFailure = $state<string | null>(null);
 
-	function adopt(data: ApplicationView) {
-		application = data;
+	// Three forms, each kept unsaved on its own: saving one never resets another.
+	const unsavedEvent = new Unsaved({
+		key: `candidature:${page.params.id}:evenement`,
+		read: () => ({ kind, day, note }),
+		write: (kept) => ({ kind, day, note } = kept)
+	});
+	unsavedEvent.loaded();
+	const unsavedNotes = new Unsaved({
+		key: `candidature:${page.params.id}:notes`,
+		read: () => notes,
+		write: (kept) => (notes = kept)
+	});
+	const unsavedContact = new Unsaved({
+		key: `candidature:${page.params.id}:contact`,
+		read: () => ({ contactName, contactEmail, contactPhone }),
+		write: (kept) => ({ contactName, contactEmail, contactPhone } = kept)
+	});
+
+	function fillContact(data: ApplicationView) {
 		contactName = data.contact.name ?? '';
 		contactEmail = data.contact.email ?? '';
 		contactPhone = data.contact.phone ?? '';
-		notes = data.company_notes;
+	}
+
+	/** The application as the server returned it. The form fields are filled once, on load. */
+	function adopt(data: ApplicationView) {
+		application = data;
 	}
 
 	async function load() {
@@ -82,6 +110,10 @@
 			}
 			if (!data) throw new Error('no application');
 			adopt(data);
+			fillContact(data);
+			notes = data.company_notes;
+			unsavedContact.loaded();
+			unsavedNotes.loaded();
 			phase = 'ready';
 		} catch {
 			phase = 'unavailable';
@@ -141,6 +173,7 @@
 			}
 			adopt(data);
 			note = '';
+			unsavedEvent.saved();
 		} catch {
 			failure = 'Le serveur ne répond pas. Réessayez.';
 		}
@@ -166,16 +199,20 @@
 			return;
 		}
 		adopt(data);
+		fillContact(data);
+		unsavedContact.saved();
 		contactSaved = true;
 	}
 
 	async function saveNotes(event: SubmitEvent) {
 		event.preventDefault();
 		notesSaved = false;
+		const sent = notes;
 		const { response } = await api.PUT('/api/applications/{application_id}/company-notes', {
 			params: { path: { application_id: id } },
-			body: { notes }
+			body: { notes: sent }
 		});
+		if (response.ok) unsavedNotes.saved(sent);
 		notesSaved = response.ok;
 	}
 
@@ -196,6 +233,15 @@
 			letterFailure = 'Le serveur ne répond pas. Réessayez.';
 		} finally {
 			writing = false;
+		}
+	}
+
+	async function compose() {
+		letterFailure = null;
+		try {
+			await composeLetter(id);
+		} catch {
+			letterFailure = 'La lettre n’a pas pu être créée. Réessayez.';
 		}
 	}
 
@@ -271,16 +317,7 @@
 				title="Supprimer"
 				class="grid w-9 shrink-0 cursor-pointer place-items-center rounded-sm text-ink-soft hover:bg-paper hover:text-alert"
 			>
-				<svg viewBox="0 0 16 16" class="size-4" aria-hidden="true">
-					<path
-						d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<TrashIcon />
 			</button>
 		{/if}
 	</li>
@@ -317,8 +354,9 @@
 			{#if application.offer_id}
 				· <a
 					href={resolve('/offres/[id]', { id: String(application.offer_id) })}
-					class="text-base text-ink">Voir l’offre et ses CV adaptés</a
+					class="text-base text-ink">Voir l’offre dans Jobingo</a
 				>
+				<OfferLink url={application.url} title={application.title} class="ml-2 text-base" />
 			{/if}
 		</p>
 		{#if application.follow_up_on}
@@ -351,10 +389,14 @@
 					class="mb-5 grid gap-3 bg-paper px-4 py-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
 					onsubmit={addEvent}
 				>
+					{#if unsavedEvent.restored && unsavedEvent.dirty}
+						<RestoredNotice class="sm:col-span-2" blank ondiscard={() => unsavedEvent.discard()} />
+					{/if}
 					<label class="grid gap-1">
 						<span class="text-sm font-bold">Événement</span>
 						<select
 							bind:value={kind}
+							name="event"
 							class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
 						>
 							{#each EVENT_TYPES as value (value)}<option {value}>{eventLabels[value]}</option
@@ -366,6 +408,7 @@
 						<input
 							type="date"
 							bind:value={day}
+							name="date"
 							required
 							class="rounded-sm border-ink/40 tabular-nums focus:border-ink focus:ring-ink"
 						/>
@@ -374,6 +417,8 @@
 						<span class="text-sm font-bold">Commentaire</span>
 						<input
 							bind:value={note}
+							name="comment"
+							autocomplete="off"
 							maxlength="2000"
 							placeholder="Facultatif"
 							class="rounded-sm border-ink/40 focus:border-ink focus:ring-ink"
@@ -484,9 +529,13 @@
 					{:else}
 						<p class="mb-2 text-sm">Aucune lettre pour l’instant.</p>
 					{/if}
-					<Button onclick={writeLetter} disabled={writing}>
-						{letters.length ? 'Rédiger une autre lettre' : 'Rédiger une lettre'}
-					</Button>
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+						<Button onclick={compose} disabled={writing}>Composer une lettre</Button>
+						<Button variant="quiet" onclick={writeLetter} disabled={writing}>
+							Rédiger une lettre avec l’IA
+						</Button>
+						<a href={resolve('/blocs')} class="text-sm font-bold text-ink">Gérer mes blocs</a>
+					</div>
 					{#if writing}
 						<p role="status" class="mt-2 text-sm">
 							Le modèle rédige les trois passages, une dizaine de secondes…
@@ -498,49 +547,54 @@
 						</p>
 					{/if}
 					<p class="mt-3 text-sm">
-						Appuyée sur le CV adapté à l’offre s’il existe, sinon sur tout votre CV, et sur vos
-						notes ci-dessous.
+						Composez-la avec vos blocs, ou partez de trois passages rédigés par l’IA, appuyés sur le
+						CV adapté s’il existe, sinon sur tout votre CV, et sur vos notes ci-dessous.
 					</p>
 				</BristolCard>
 
-				<BristolCard title="Échanges" colour="yellow">
-					<div class="mb-3">
-						<Button onclick={() => (writing_to = true)} disabled={writing_to}>
-							Écrire au contact
-						</Button>
-					</div>
-					{#if application.messages.length}
-						<ul class="grid gap-2">
-							{#each application.messages as message (message.id)}
-								<li>
-									<a
-										href={resolve('/echanges/recus/[id]', { id: String(message.id) })}
-										class="block font-bold break-words text-ink"
-										>{message.subject || '(sans objet)'}</a
-									>
-									<span class="text-sm"
-										>{senderName(message.from_addr)} · {formatDateTime(
-											message.received_at
-										)}{#if message.category}
-											· {categoryLabels[message.category]}{/if}</span
-									>
-								</li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="text-sm">
-							Aucun message rattaché. Un message reçu est rattaché par le fil, l’adresse du contact
-							ou le nom de l’entreprise.
-						</p>
-					{/if}
-				</BristolCard>
+				<!-- Without mail, nothing is read or sent: the card would only stay empty. -->
+				{#if account.mailEnabled}<BristolCard title="Échanges" colour="yellow">
+						<div class="mb-3">
+							<Button onclick={() => (writing_to = true)} disabled={writing_to}>
+								Écrire au contact
+							</Button>
+						</div>
+						{#if application.messages.length}
+							<ul class="grid gap-2">
+								{#each application.messages as message (message.id)}
+									<li>
+										<a
+											href={resolve('/echanges/recus/[id]', { id: String(message.id) })}
+											class="block font-bold break-words text-ink"
+											>{message.subject || '(sans objet)'}</a
+										>
+										<span class="text-sm"
+											>{senderName(message.from_addr)} · {formatDateTime(
+												message.received_at
+											)}{#if message.category}
+												· {categoryLabels[message.category]}{/if}</span
+										>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="text-sm">
+								Aucun message rattaché. Un message reçu est rattaché par le fil, l’adresse du
+								contact ou le nom de l’entreprise.
+							</p>
+						{/if}
+					</BristolCard>{/if}
 
 				<BristolCard title="Notes sur l’entreprise" colour="lilac">
 					<form class="grid gap-2" onsubmit={saveNotes}>
+						{#if unsavedNotes.restored && unsavedNotes.dirty}
+							<RestoredNotice ondiscard={() => unsavedNotes.discard()} />
+						{/if}
 						<label class="grid gap-1">
 							<span class="sr-only">Notes sur l’entreprise</span>
 							<textarea
 								bind:value={notes}
+								name="notes"
 								rows="4"
 								maxlength="10000"
 								placeholder="Ce que vous savez de l’équipe, du produit, d’une rencontre…"
@@ -558,10 +612,15 @@
 
 				<BristolCard title="Contact" colour="blue">
 					<form class="grid gap-3" onsubmit={saveContact}>
+						{#if unsavedContact.restored && unsavedContact.dirty}
+							<RestoredNotice ondiscard={() => unsavedContact.discard()} />
+						{/if}
 						<label class="grid gap-1">
 							<span class="text-sm font-bold">Nom</span>
 							<input
 								bind:value={contactName}
+								name="contact-name"
+								autocomplete="off"
 								maxlength="200"
 								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 							/>
@@ -571,6 +630,9 @@
 							<input
 								bind:value={contactEmail}
 								type="email"
+								name="contact-email"
+								autocomplete="off"
+								spellcheck="false"
 								maxlength="254"
 								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 							/>
@@ -579,6 +641,9 @@
 							<span class="text-sm font-bold">Téléphone</span>
 							<input
 								bind:value={contactPhone}
+								type="tel"
+								name="contact-phone"
+								autocomplete="off"
 								maxlength="50"
 								class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
 							/>

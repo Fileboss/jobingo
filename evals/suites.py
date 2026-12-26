@@ -18,12 +18,14 @@ from typing import Any, cast
 from evals.harness import NO_BUDGET, Workspace
 from jobingo.domain.cv_proposal import TailoredCv
 from jobingo.domain.identity import Identity
+from jobingo.domain.letter import LetterParagraph
 from jobingo.domain.mail import parse_iso_date
 from jobingo.domain.placeholders import find_placeholders, format_placeholder
 from jobingo.domain.reply import ReplyRequest
 from jobingo.domain.text import fold
 from jobingo.llm.client import LLMCallError, LLMClient, Tier
 from jobingo.llm.journal import run_task
+from jobingo.llm.tasks.adapt_letter import ADAPT_LETTER_TASK
 from jobingo.llm.tasks.classify_message import CLASSIFY_MESSAGE_TASK, ClassifyMessageInput
 from jobingo.llm.tasks.draft_letter import DRAFT_LETTER_TASK
 from jobingo.llm.tasks.draft_reply import DRAFT_REPLY_TASK
@@ -34,7 +36,20 @@ from jobingo.services.applications import apply_to_offer
 from jobingo.services.cv_drafts import fit_ranking, measure_page
 from jobingo.services.cv_proposal import OfferText, RankedProposal, propose_cv
 from jobingo.services.identity import redaction_values, save_identity
-from jobingo.services.letters import propose_letter, set_company_notes
+from jobingo.services.letter_blocks import (
+    LetterBlockBody,
+    create_block,
+    delete_block,
+    list_blocks,
+)
+from jobingo.services.letters import (
+    LetterContent,
+    adapt_letter,
+    compose_letter,
+    propose_letter,
+    save_content,
+    set_company_notes,
+)
 from jobingo.services.replies import draft_reply
 from jobingo.services.scoring import score_offer
 
@@ -152,7 +167,7 @@ def grade_select_cv(rows: list[Row]) -> dict[str, Any]:
 # --- extract_offer --------------------------------------------------------------------
 
 # Compared exactly: the objectives' filters match these values.
-_EXACT_FIELDS = ("contract", "remote")
+_EXACT_FIELDS = ("contract", "remote", "salary_min", "salary_max", "salary_period")
 # Compared loosely: « Ingénieur (H/F) » is « Ingénieur ».
 _LOOSE_FIELDS = ("title", "company_name")
 # Every city expected, and no other, each compared loosely: « Lyon » is « Lyon 3e ».
@@ -302,7 +317,11 @@ def _insert_offer(ws: Workspace, offer: dict[str, Any]) -> int:
 def run_score(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) -> list[Row]:
     rows: list[Row] = []
     for case in cases:
-        row: Row = {"id": case["id"], "expected_rank": case["rank"]}
+        profile = case.get("profile")
+        # Each profile is a CV and its objectives: the tech one is the workspace's own.
+        ws.use_cv(f"cv-{profile}.fr.md" if profile else "cv.fr.md")
+        ws.use_objectives(f"objectives-{profile}.json" if profile else "objectives.json")
+        row: Row = {"id": case["id"], "profile": profile or "tech", "expected_rank": case["rank"]}
         try:
             score = score_offer(
                 ws.conn, client, NO_BUDGET, ws.user_id, _insert_offer(ws, case["offer"])
@@ -319,28 +338,48 @@ def run_score(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) -> 
                 # The fit score, which ranks the offers; the salary is scored apart.
                 "score": score.fit_score,
                 "salary_score": score.salary_score,
-                "criteria": score.criteria.model_dump() if score.criteria else None,
+                "criteria": (
+                    {c.label: c.rating for c in score.criteria} if score.criteria else None
+                ),
                 "summary": score.summary,
             }
         )
     return rows
 
 
-def grade_score(rows: list[Row]) -> dict[str, Any]:
+def _profile_rho(rows: list[Row]) -> float | None:
     scored = [row for row in rows if row["score"] is not None]
-    rho = (
-        spearman([r["expected_rank"] for r in scored], [r["score"] for r in scored])
-        if len(scored) > 1
-        else None
-    )
+    if len(scored) < 2:
+        return None
+    return spearman([r["expected_rank"] for r in scored], [r["score"] for r in scored])
+
+
+def grade_score(rows: list[Row]) -> dict[str, Any]:
+    """The rank correlation within each profile, since a ranking only means something
+    for one candidate. The suite's score is the worst profile's."""
+    profiles = sorted({row.get("profile", "tech") for row in rows})
+    by_profile = {
+        name: [row for row in rows if row.get("profile", "tech") == name] for name in profiles
+    }
+    rhos = {name: _profile_rho(group) for name, group in by_profile.items()}
+    measured = [rho for rho in rhos.values() if rho is not None]
+    scored = [row for row in rows if row["score"] is not None]
     return {
-        "score": round(rho, 3) if rho is not None else None,
+        "score": round(min(measured), 3) if measured else None,
         "detail": {
             "scored": f"{len(scored)}/{len(rows)}",
-            "by_expected_rank": " ".join(
-                f"{r['expected_rank']}:{r['score']}"
-                for r in sorted(scored, key=lambda r: r["expected_rank"])
-            ),
+            **{
+                f"rho_{name}": round(rho, 3) if rho is not None else None
+                for name, rho in rhos.items()
+            },
+            **{
+                f"by_expected_rank_{name}": " ".join(
+                    f"{r['expected_rank']}:{r['score']}"
+                    for r in sorted(group, key=lambda r: r["expected_rank"])
+                    if r["score"] is not None
+                )
+                for name, group in by_profile.items()
+            },
         },
     }
 
@@ -354,6 +393,10 @@ def run_letter(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) ->
         application = apply_to_offer(ws.conn, ws.user_id, _insert_offer(ws, case["offer"]))
         assert application is not None
         set_company_notes(ws.conn, ws.user_id, application.id, case.get("notes", ""))
+        for block in list_blocks(ws.conn, ws.user_id):
+            delete_block(ws.conn, ws.user_id, block.id)
+        if reference := case.get("reference_letter"):
+            create_block(ws.conn, ws.user_id, LetterBlockBody(name="Référence", text=reference))
         row: Row = {"id": case["id"]}
         try:
             letter = propose_letter(ws.conn, client, NO_BUDGET, ws.user_id, application.id)
@@ -361,17 +404,17 @@ def run_letter(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) ->
             rows.append(row | {"passed": False, "error": str(exc)})
             continue
         assert letter is not None
-        refused = [f"{s.name}: {s.rejected_reason}" for s in letter.slots if s.rejected_reason]
-        empty = [s.name for s in letter.slots if not s.text and not s.rejected_reason]
+        refused = [f"{s.id}: {s.rejected_reason}" for s in letter.paragraphs if s.rejected_reason]
+        empty = [s.id for s in letter.paragraphs if not s.text and not s.rejected_reason]
         rows.append(
             row
             | {
                 "passed": not refused and not empty,
                 "refused": refused,
                 "empty": empty,
-                "unsourced": [n for s in letter.slots for n in s.unsourced_names],
+                "unsourced": [n for s in letter.paragraphs for n in s.unsourced_names],
                 # The texts, so a person can read what the score does not grade.
-                "texts": {s.name: s.text or s.proposed for s in letter.slots},
+                "texts": {s.id: s.text or s.proposed for s in letter.paragraphs},
             }
         )
     return rows
@@ -384,6 +427,72 @@ def grade_letter(rows: list[Row]) -> dict[str, Any]:
         "detail": {
             "cases": f"{passed}/{len(rows)}",
             "refused_slots": sum(len(row.get("refused", [])) for row in rows),
+            "names_to_check": sum(len(row.get("unsourced", [])) for row in rows),
+        },
+    }
+
+
+# --- adapt_letter -----------------------------------------------------------------------
+
+
+def run_adapt(ws: Workspace, client: LLMClient, cases: list[dict[str, Any]]) -> list[Row]:
+    rows: list[Row] = []
+    for case in cases:
+        profile = case.get("profile")
+        ws.use_cv(f"cv-{profile}.fr.md" if profile else "cv.fr.md")
+        application = apply_to_offer(ws.conn, ws.user_id, _insert_offer(ws, case["offer"]))
+        assert application is not None
+        set_company_notes(ws.conn, ws.user_id, application.id, case.get("notes", ""))
+        letter = compose_letter(ws.conn, ws.user_id, application.id)
+        assert letter is not None
+        texts: dict[str, str] = case["paragraphs"]
+        content = LetterContent(
+            paragraphs=[LetterParagraph(id=key, name=key, text=text) for key, text in texts.items()]
+        )
+        save_content(ws.conn, ws.user_id, letter.id, content)
+        row: Row = {"id": case["id"]}
+        try:
+            adapted = adapt_letter(ws.conn, client, NO_BUDGET, ws.user_id, letter.id)
+        except LLMCallError as exc:
+            rows.append(row | {"passed": False, "error": str(exc)})
+            continue
+        assert adapted is not None
+        proposals = {p.id: p.adaptation for p in adapted.paragraphs if p.adaptation}
+        refused = [f"{k}: {a.rejected_reason}" for k, a in proposals.items() if a.rejected_reason]
+        # The letter as it would leave if the user took every proposal the code accepts.
+        final = {
+            key: proposals[key].proposed
+            if key in proposals and not proposals[key].rejected_reason
+            else text
+            for key, text in texts.items()
+        }
+        whole = fold(" ".join(final.values()))
+        absent = [t for t in case.get("must_mention", []) if fold(t) not in whole]
+        present = [t for t in case.get("must_not_mention", []) if fold(t) in whole]
+        changed = [k for k in case.get("unchanged", []) if final[k] != texts[k]]
+        rows.append(
+            row
+            | {
+                "passed": not (refused or absent or present or changed),
+                "refused": refused,
+                "absent": absent,
+                "present": present,
+                "changed_wrongly": changed,
+                "unsourced": [n for a in proposals.values() for n in a.unsourced_names],
+                # The texts, so a person can read what the score does not grade.
+                "texts": final,
+            }
+        )
+    return rows
+
+
+def grade_adapt(rows: list[Row]) -> dict[str, Any]:
+    passed = sum(bool(row["passed"]) for row in rows)
+    return {
+        "score": round(passed / len(rows), 3) if rows else None,
+        "detail": {
+            "cases": f"{passed}/{len(rows)}",
+            "refused_paragraphs": sum(len(row.get("refused", [])) for row in rows),
             "names_to_check": sum(len(row.get("unsourced", [])) for row in rows),
         },
     }
@@ -661,6 +770,15 @@ SUITES: dict[str, Suite] = {
         run=run_classify,
         grade=grade_classify,
     ),
+    "adapt_letter": Suite(
+        name="adapt_letter",
+        metric="lettres reliées à l'offre sans fait inventé ni paragraphe refusé",
+        tier="writing",
+        prompt_version=ADAPT_LETTER_TASK.prompt_version,
+        threshold=None,
+        run=run_adapt,
+        grade=grade_adapt,
+    ),
     "draft_letter": Suite(
         name="draft_letter",
         metric="lettres dont aucun emplacement n'est refusé ni vide",
@@ -672,7 +790,10 @@ SUITES: dict[str, Suite] = {
     ),
     "score_offer": Suite(
         name="score_offer",
-        metric="corrélation de rang de l'adéquation avec le classement fait à la main",
+        metric=(
+            "corrélation de rang de l'adéquation avec le classement fait à la main, "
+            "la moins bonne des profils"
+        ),
         tier="fast",
         prompt_version=SCORE_OFFER_TASK.prompt_version,
         threshold=SCORE_THRESHOLD,

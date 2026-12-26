@@ -2,8 +2,10 @@
 cost, the budget is checked first, and the candidate's identity never reaches a prompt."""
 
 import logging
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from jinja2 import DictLoader
@@ -158,7 +160,7 @@ def test_failed_calls_count_against_the_cap(conn: Conn, user_id: int):
         run_task(conn, client, BUDGET, user_id, SORT, Mail(body="2"), redaction_values=[])
 
 
-def test_the_monthly_cap_counts_earlier_days_and_the_caps_are_per_user(conn: Conn, user_id: int):
+def test_the_monthly_cap_counts_earlier_days_and_covers_every_account(conn: Conn, user_id: int):
     client = FakeLLMClient(usage=Usage(output_tokens=20_000_000, attempts=1))
     client.queue("sort", Verdict(kind="offre"))
     run_task(conn, client, BUDGET, user_id, SORT, Mail(body="1"), redaction_values=[])
@@ -172,9 +174,10 @@ def test_the_monthly_cap_counts_earlier_days_and_the_caps_are_per_user(conn: Con
     with pytest.raises(LLMBudgetExceeded, match=expected):
         run_task(conn, client, BUDGET, user_id, SORT, Mail(body="2"), redaction_values=[])
 
+    # One key pays for all accounts: another account is stopped by the same cap.
     other = ensure_account(conn, "someone-else").id
-    client.queue("sort", Verdict(kind="offre"))
-    run_task(conn, client, BUDGET, other, SORT, Mail(body="3"), redaction_values=[])
+    with pytest.raises(LLMBudgetExceeded, match=expected):
+        run_task(conn, client, BUDGET, other, SORT, Mail(body="3"), redaction_values=[])
 
 
 def test_a_wrong_payload_type_is_refused(conn: Conn, user_id: int):
@@ -200,3 +203,23 @@ def test_the_log_event_points_to_the_call_and_holds_no_prompt(
     assert fields["status"] == "ok"
     assert "Contenu privé" not in caplog.text
     assert "Contenu privé" not in str(fields)
+
+
+def test_a_retry_is_logged_on_the_account_that_made_the_call(
+    conn: Conn, user_id: int, caplog: pytest.LogCaptureFixture
+):
+    """An event with no account shows on every account's log: a retry must not be one."""
+
+    class Retried(FakeLLMClient):
+        def run(self, task: Any, prompt: Any) -> Any:
+            return replace(super().run(task, prompt), retry_reason="invalid output: kind")
+
+    client = Retried()
+    client.queue("sort", Verdict(kind="offre"))
+    with caplog.at_level(logging.INFO, logger="jobingo"):
+        run_task(conn, client, BUDGET, user_id, SORT, Mail(body="x"), redaction_values=[])
+
+    events = [r.__dict__["fields"] for r in caplog.records if "fields" in r.__dict__]
+    assert all(fields.get("user_id") == user_id for fields in events)
+    [call] = [r.__dict__["fields"] for r in caplog.records if r.getMessage() == "llm.call"]
+    assert call["retry_reason"] == "invalid output: kind"

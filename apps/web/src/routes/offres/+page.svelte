@@ -11,6 +11,8 @@
 		standing,
 		type ScoredOffer
 	} from '#lib/offers/format.ts';
+	import DeleteOfferDialog from '#lib/offers/DeleteOfferDialog.svelte';
+	import OfferLink from '#lib/offers/OfferLink.svelte';
 	import ScoreBadge from '#lib/offers/ScoreBadge.svelte';
 	import SortHeader from '#lib/tables/SortHeader.svelte';
 	import TableControls from '#lib/tables/TableControls.svelte';
@@ -27,6 +29,10 @@
 	} from '#lib/tables/table.ts';
 	import BristolCard from '#lib/ui/BristolCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import TrashIcon from '#lib/ui/TrashIcon.svelte';
+	import RestoredNotice from '#lib/unsaved/RestoredNotice.svelte';
+	import { OFFER_FILE_TYPES, readOfferFile } from '#lib/offers/files.ts';
+	import { Unsaved } from '#lib/unsaved/unsaved.svelte.ts';
 
 	type Standing = ReturnType<typeof standing>;
 	const STATUS: Record<Standing, { label: string; colour: string }> = {
@@ -42,10 +48,68 @@
 	let rescoring = $state(false);
 	let unavailable = $state(false);
 	let text = $state('');
+	let link = $state('');
 	let sending = $state(false);
 	let failure = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let fresh = $state<Set<number>>(new Set());
+	const unsaved = new Unsaved({
+		key: 'offres:coller',
+		read: () => ({ text, link }),
+		write: (kept) => ({ text, link } = kept)
+	});
+	unsaved.loaded();
+
+	const MAX_CHARS = 50_000;
+	let dragging = $state(false);
+	let reading = $state<string | null>(null);
+	let fileProblems = $state<string[]>([]);
+	let picker = $state<HTMLInputElement>();
+
+	/** Each file's text goes into the field, after what is there, for the user to read
+	 * before extracting: nothing is sent to the model from here. */
+	async function readFiles(files: FileList | File[] | null | undefined) {
+		const list = [...(files ?? [])];
+		if (!list.length || reading) return;
+		fileProblems = [];
+		notice = null;
+		for (const file of list) {
+			reading = file.name;
+			const read = await readOfferFile(file);
+			if ('problem' in read) {
+				fileProblems = [...fileProblems, `${file.name} : ${read.problem}`];
+				continue;
+			}
+			const joined = text.trim() ? `${text.trimEnd()}\n\n---\n\n${read.text}` : read.text;
+			if (joined.length > MAX_CHARS) {
+				fileProblems = [
+					...fileProblems,
+					`${file.name} : le texte dépasserait 50 000 caractères. Extrayez d’abord ce qui est là.`
+				];
+				continue;
+			}
+			text = joined;
+		}
+		reading = null;
+	}
+
+	function ondrop(event: DragEvent) {
+		event.preventDefault();
+		dragging = false;
+		readFiles(event.dataTransfer?.files);
+	}
+
+	function ondragover(event: DragEvent) {
+		// Only files: a dragged piece of text is the textarea's own business.
+		if (!event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		dragging = true;
+	}
+
+	function ondragleave(event: DragEvent) {
+		// Leaving the window, not moving between elements of the page.
+		if (event.relatedTarget === null) dragging = false;
+	}
 
 	async function load() {
 		try {
@@ -153,14 +217,54 @@
 
 	onMount(load);
 
+	/** The offer waiting for a second click. */
+	let doomed = $state<number | null>(null);
+	/** One an application follows: the dialog says what goes with it. */
+	let followed = $state.raw<ScoredOffer | null>(null);
+
+	async function forget(offerId: number) {
+		offers = (offers ?? []).filter((offer) => offer.id !== offerId);
+		doomed = null;
+		followed = null;
+		const { data: count } = await api.GET('/api/offers/stale');
+		stale = count?.count ?? stale;
+	}
+
+	async function remove(offerId: number) {
+		failure = null;
+		try {
+			const { error, response } = await api.DELETE('/api/offers/{offer_id}', {
+				params: { path: { offer_id: offerId } }
+			});
+			if (!response.ok && response.status !== 404) {
+				failure = error && 'message' in error ? String(error.message) : 'La suppression a échoué.';
+				return;
+			}
+			await forget(offerId);
+		} catch {
+			failure = 'Le serveur ne répond pas. Réessayez.';
+		}
+	}
+
+	let linkField = $state<HTMLInputElement>();
+	let linkProblem = $derived(
+		link.trim() && !/^https?:\/\/\S+$/i.test(link.trim())
+			? 'Le lien doit commencer par http:// ou https://.'
+			: null
+	);
+
 	async function intake(event: SubmitEvent) {
 		event.preventDefault();
+		if (linkProblem) {
+			linkField?.focus();
+			return;
+		}
 		sending = true;
 		failure = null;
 		notice = null;
 		try {
 			const { data, error } = await api.POST('/api/offers/intake', {
-				body: { text: text.trim() }
+				body: { text: text.trim(), url: link.trim() || null }
 			});
 			if (!data) {
 				failure = error && 'message' in error ? error.message : 'L’extraction a échoué.';
@@ -174,10 +278,14 @@
 					: ''
 			].filter(Boolean);
 			notice = parts.join(', ');
+			if (data.url_ignored)
+				notice += '. Le texte contient plusieurs offres : le lien n’a été attaché à aucune';
 			if (data.scoring_error)
 				failure = `Offres gardées, mais ${data.unscored_ids.length} non notée${data.unscored_ids.length > 1 ? 's' : ''} : ${data.scoring_error}. Réessayez depuis la liste.`;
 			fresh = new Set(data.offers.map((offer) => offer.id));
 			text = '';
+			link = '';
+			unsaved.saved();
 			await load();
 		} catch {
 			failure = 'Le serveur ne répond pas. Le texte est gardé : réessayez.';
@@ -186,6 +294,8 @@
 		}
 	}
 </script>
+
+<svelte:window {ondrop} {ondragover} {ondragleave} />
 
 <svelte:head>
 	<title>Offres | Jobingo</title>
@@ -199,7 +309,13 @@
 	</p>
 
 	<BristolCard title="Coller des offres" colour="green">
-		<form class="grid gap-3" onsubmit={intake}>
+		<form
+			class={['grid gap-3 outline-offset-8', dragging && 'outline-3 outline-ink outline-dashed']}
+			onsubmit={intake}
+		>
+			{#if unsaved.restored && unsaved.dirty}
+				<RestoredNotice blank ondiscard={() => unsaved.discard()} />
+			{/if}
 			<label class="grid gap-1">
 				<span class="sr-only">Texte des offres</span>
 				<textarea
@@ -209,6 +325,72 @@
 					placeholder="Le texte de l’annonce, d’une alerte ou d’un e-mail, tel quel."
 					class="rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"></textarea>
 			</label>
+			<p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+				<span>
+					{dragging
+						? 'Déposez le fichier : son texte s’affichera ici.'
+						: 'Ou déposez un fichier sur la page'}
+					(.txt, .md, .docx, .odt, .pdf, et .doc
+					<span class="bg-postit px-1 font-bold">expérimental</span>) : son texte s’ajoute
+					ci-dessus, à relire avant d’extraire.
+				</span>
+				<button
+					type="button"
+					onclick={() => picker?.click()}
+					disabled={reading !== null}
+					class="cursor-pointer font-bold text-ink underline underline-offset-4 disabled:opacity-60"
+				>
+					Choisir un fichier
+				</button>
+				<input
+					bind:this={picker}
+					type="file"
+					multiple
+					accept={OFFER_FILE_TYPES}
+					aria-label="Choisir un fichier d’annonce"
+					class="sr-only"
+					tabindex="-1"
+					onchange={async (event) => {
+						const input = event.currentTarget;
+						await readFiles(input.files);
+						// The same file can then be chosen again.
+						input.value = '';
+					}}
+				/>
+			</p>
+			<div class="grid max-w-3xl gap-1">
+				<label class="grid gap-1">
+					<span class="font-bold"
+						>Lien de l’annonce <span class="font-medium">(facultatif)</span></span
+					>
+					<input
+						bind:this={linkField}
+						bind:value={link}
+						name="offer-url"
+						inputmode="url"
+						autocomplete="off"
+						spellcheck="false"
+						maxlength="2000"
+						placeholder="https://…"
+						aria-invalid={linkProblem ? true : undefined}
+						aria-describedby={linkProblem ? 'offres-lien-erreur' : undefined}
+						class="w-full min-w-0 rounded-sm border-ink/40 bg-paper focus:border-ink focus:ring-ink"
+					/>
+				</label>
+				{#if linkProblem}
+					<span id="offres-lien-erreur" role="alert" class="text-sm font-bold text-alert"
+						>{linkProblem}</span
+					>
+				{/if}
+			</div>
+			{#if reading}
+				<p role="status" class="text-ink-soft">Lecture de {reading}…</p>
+			{/if}
+			{#if fileProblems.length}
+				<div role="alert" class="bg-alert px-4 py-2 font-bold text-white">
+					{#each fileProblems as problem, index (index)}<p>{problem}</p>{/each}
+				</div>
+			{/if}
 			{#if failure}
 				<p role="alert" class="bg-alert px-4 py-2 font-bold text-white">{failure}</p>
 			{/if}
@@ -235,7 +417,7 @@
 				<p class="flex flex-wrap items-center gap-3 bg-postit px-3 py-1.5">
 					<span>
 						<span class="font-bold">{stale} offre{stale > 1 ? 's' : ''} à noter</span>
-						: jamais notée{stale > 1 ? 's' : ''}, ou objectifs et CV changés depuis.
+						: jamais notée{stale > 1 ? 's' : ''}, ou objectifs, CV ou offre changés depuis.
 					</span>
 					<Button variant="quiet" disabled={rescoring} onclick={rescore}>
 						{rescoring ? 'Notation…' : 'Noter maintenant'}
@@ -282,6 +464,7 @@
 								<SortHeader column="teletravail" label="Télétravail" {sort} {onsort} class="pr-4" />
 								<SortHeader column="salaire" label="Salaire" {sort} {onsort} class="pr-4" />
 								<SortHeader column="recue" label="Reçue" {sort} {onsort} class="pr-4" />
+								<th class="w-0 pr-2" aria-label="Actions"></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -327,6 +510,36 @@
 									<td class="py-2 pr-4 text-sm whitespace-nowrap text-ink-soft">
 										{formatDateTime(offer.created_at)}
 									</td>
+									<td class="py-1 pr-2 text-right whitespace-nowrap">
+										<OfferLink
+											url={offer.url}
+											title={offer.title}
+											label="Annonce"
+											class="mr-2 align-middle text-sm"
+										/>
+										{#if doomed === offer.id}
+											<span class="inline-flex items-center gap-1 bg-bristol-salmon px-2 py-0.5">
+												<span class="text-sm font-bold text-ink">Supprimer ?</span>
+												<Button variant="quiet" onclick={() => remove(offer.id)}>Oui</Button>
+												<Button variant="quiet" onclick={() => (doomed = null)}>Non</Button>
+											</span>
+										{:else}
+											<button
+												type="button"
+												onclick={() => {
+													if (offer.application_id != null) followed = offer;
+													else doomed = offer.id;
+												}}
+												aria-label="Supprimer l’offre : {offer.title}"
+												title={offer.application_id != null
+													? 'Supprimer l’offre et sa candidature'
+													: 'Supprimer l’offre'}
+												class="inline-grid size-8 cursor-pointer place-items-center rounded-sm align-middle text-ink-soft hover:bg-bristol-salmon/60 hover:text-alert"
+											>
+												<TrashIcon />
+											</button>
+										{/if}
+									</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -336,3 +549,12 @@
 		{/if}
 	</section>
 </div>
+
+{#if followed}
+	{@const { id } = followed}
+	<DeleteOfferDialog
+		offer={followed}
+		ondeleted={() => forget(id)}
+		onclose={() => (followed = null)}
+	/>
+{/if}

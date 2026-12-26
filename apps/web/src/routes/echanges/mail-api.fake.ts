@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { components } from '#lib/api/schema.d.ts';
 import { offer } from '../offres/offers-api.fake.ts';
+import { installMe } from '../me-api.fake.ts';
 
 type Schemas = components['schemas'];
 type Message = Schemas['Message'];
@@ -98,7 +99,9 @@ const application: Schemas['ApplicationSummary'] = {
 	fit_score: null,
 	salary_score: null,
 	salary_min: null,
-	salary_max: null
+	salary_max: null,
+	salary_period: null,
+	url: null
 };
 
 /** The mail API in memory, for Playwright, with a fictional mailbox. */
@@ -134,6 +137,7 @@ export class FakeMailApi {
 	];
 
 	async install(page: Page) {
+		await installMe(page);
 		await page.route('**/api/mail/status', (route) => route.fulfill({ json: this.status }));
 		await page.route(/\/api\/mail\/messages(\?.*)?$/, (route) => {
 			const hidden = new URL(route.request().url()).searchParams.get('hidden') === 'true';

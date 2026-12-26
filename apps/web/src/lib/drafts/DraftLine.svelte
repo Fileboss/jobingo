@@ -13,6 +13,17 @@
 	let changed = $derived(text !== item.original);
 	let fromModel = $derived(changed && text === item.proposed_rewrite && !item.rejected_reason);
 
+	let copied = $state<'yes' | 'failed' | null>(null);
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(text);
+			copied = 'yes';
+		} catch {
+			copied = 'failed';
+		}
+		setTimeout(() => (copied = null), 2000);
+	}
+
 	function edit() {
 		typed = text;
 		editing = true;
@@ -40,6 +51,17 @@
 			{/if}
 		</Tick>
 		{#if !editing}
+			{#if on}
+				<button
+					type="button"
+					onclick={copy}
+					aria-label="Copier : {text}"
+					class="shrink-0 cursor-pointer text-sm text-ink underline underline-offset-4"
+				>
+					{copied === 'yes' ? 'Copié' : copied === 'failed' ? 'Copie refusée' : 'Copier'}
+				</button>
+				<span class="sr-only" role="status">{copied === 'yes' ? 'Texte copié.' : ''}</span>
+			{/if}
 			<button
 				type="button"
 				onclick={edit}

@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from jobingo.domain.cv_draft import DraftChoices, DraftSummary, DraftView
 from jobingo.services import cv_drafts
+from jobingo.services.applications import get_application
 from jobingo.services.cv_page import CvRenderError, OptionUnavailableError
 from jobingo.services.cv_proposal import NothingToTailorError, PersonalDataInCvError
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
@@ -56,9 +57,14 @@ def adapt_cv(
     return draft
 
 
-@router.get("/applications/{application_id}/cv-drafts")
+@router.get(
+    "/applications/{application_id}/cv-drafts",
+    responses={404: {"description": "No such application"}},
+)
 def list_drafts(application_id: int, user: CurrentUser, conn: DbConn) -> list[DraftSummary]:
     """The application's adapted CVs, newest first."""
+    if get_application(conn, user.id, application_id) is None:
+        raise HTTPException(status_code=404, detail="Candidature introuvable")
     return cv_drafts.list_drafts(conn, user.id, application_id)
 
 

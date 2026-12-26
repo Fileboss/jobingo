@@ -1,12 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from jobingo.domain.offers import IntakeResult, OfferDecision, OfferIntake
+from jobingo.domain.applications import OfferFollower
+from jobingo.domain.offers import IntakeResult, OfferDecision, OfferEdit, OfferIntake
 from jobingo.domain.scoring import ScoredOffer, ScoringRun
-from jobingo.services import applications, offer_intake, offers, scoring
+from jobingo.hitl import offer_deletion
+from jobingo.services import applications, offer_files, offer_intake, offers, scoring
 from jobingo_api.deps import CurrentUser, DbConn, LlmBudget, LlmClient
 from jobingo_api.llm_errors import LLM_RESPONSES, llm_refusal, not_configured, refused
 from jobingo_api.schemas import Refused
@@ -55,7 +57,7 @@ def intake_offers(
     if client is None:
         return not_configured()
     try:
-        return offer_intake.intake_and_score(conn, client, budget, user.id, body.text)
+        return offer_intake.intake_and_score(conn, client, budget, user.id, body.text, body.url)
     except offers.NoOfferFoundError as error:
         return refused(422, str(error))
     except Exception as error:
@@ -63,6 +65,22 @@ def intake_offers(
         if answer is None:
             raise
         return answer
+
+
+@router.post(
+    "/file",
+    response_model=offer_files.OfferFileText,
+    responses={400: {"model": Refused, "description": "A file whose text cannot be read"}},
+)
+def read_offer_file(
+    upload: Annotated[offer_files.OfferFile, Body()], user: CurrentUser
+) -> offer_files.OfferFileText | JSONResponse:
+    """The text of an offer dropped as a file, for the user to read before extracting it.
+    No call: the text then goes through the intake like a pasted one."""
+    try:
+        return offer_files.read_offer_file(user.id, upload)
+    except offer_files.UnreadableFileError as error:
+        return refused(400, str(error))
 
 
 @router.get("")
@@ -123,3 +141,60 @@ def decide_on_offer(
     if not scoring.set_decision(conn, user.id, offer_id, body.decision):
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     return _scored(conn, user.id, offer_id)
+
+
+@router.put(
+    "/{offer_id}",
+    response_model=ScoredOffer,
+    responses={
+        404: {"description": "No such offer"},
+        409: {"model": Refused, "description": "Another offer has the same key"},
+    },
+)
+def edit_offer(
+    offer_id: int, body: Annotated[OfferEdit, Body()], user: CurrentUser, conn: DbConn
+) -> ScoredOffer | JSONResponse:
+    """The user's correction of what the extraction read. The score becomes stale and
+    is not redone: scoring again is the user's click."""
+    try:
+        edited = offers.edit_offer(conn, user.id, offer_id, body)
+    except offers.OfferConflictError as error:
+        return refused(409, str(error))
+    if edited is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return _scored(conn, user.id, offer_id)
+
+
+@router.get("/{offer_id}/applications", responses={404: {"description": "No such offer"}})
+def list_offer_applications(offer_id: int, user: CurrentUser, conn: DbConn) -> list[OfferFollower]:
+    """The applications that would go with the offer, for the user to confirm."""
+    if offers.get_offer(conn, user.id, offer_id) is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return offer_deletion.list_followers(conn, user.id, offer_id)
+
+
+@router.delete(
+    "/{offer_id}",
+    status_code=204,
+    responses={
+        404: {"description": "No such offer"},
+        409: {"model": Refused, "description": "An application the user did not confirm"},
+    },
+)
+def delete_offer(
+    offer_id: int,
+    user: CurrentUser,
+    conn: DbConn,
+    applications: Annotated[list[int] | None, Query()] = None,
+) -> Response:
+    """Erased with its scores, and with the applications named in `applications`: the ones
+    the user saw. An offer another application follows is refused."""
+    try:
+        deleted = offer_deletion.delete_with_followers(
+            conn, user.id, offer_id, set(applications or [])
+        )
+    except offers.OfferConflictError as error:
+        return refused(409, str(error))
+    if not deleted:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return Response(status_code=204)

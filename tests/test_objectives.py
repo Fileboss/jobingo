@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from jobingo.db import Conn
 from jobingo.domain.objectives import HardFilters, apply_hard_filters
 from jobingo.domain.offers import ExtractedOffer, Offer
 from jobingo.llm.fake import FakeLLMClient
@@ -25,6 +24,7 @@ def _offer(**fields: Any) -> Offer:
         "remote": "hybride",
         "salary_min": 55000,
         "salary_max": 62000,
+        "salary_period": "an",
         "url": None,
         "description_md": "API en Python.",
         "llm_call_id": None,
@@ -47,7 +47,7 @@ def test_no_filter_eliminates_nothing():
     [
         (HardFilters(contracts=["CDI"]), {"contract": "CDD"}, "contrat non retenu : CDD"),
         (HardFilters(remote=["remote"]), {}, "télétravail non retenu : hybride"),
-        (HardFilters(locations=["Paris"]), {}, "lieu non retenu : Lyon 3e"),
+        (HardFilters(locations=["Paris"]), {}, "lieu non retenu : Lyon 3e (à 391 km de Paris)"),
         (HardFilters(salary_min_eur=65000), {}, "salaire sous 65\u202f000 €"),
         (HardFilters(excluded_keywords=["python"]), {}, "mot-clé exclu : python"),
         (HardFilters(excluded_companies=["STRATUS "]), {}, "entreprise exclue : STRATUS"),
@@ -75,7 +75,47 @@ def test_an_offer_in_several_cities_passes_on_any_one_of_them():
     offer = _offer(locations=["Paris", "Toulouse"])
     assert apply_hard_filters(offer, HardFilters(locations=["Toulouse"])).passed
     result = apply_hard_filters(offer, HardFilters(locations=["Lyon"]))
-    assert result.eliminated_by == ["lieu non retenu : Paris, Toulouse"]
+    assert result.eliminated_by == ["lieu non retenu : Paris, Toulouse (à 360 km de Lyon)"]
+
+
+@pytest.mark.parametrize(
+    ("accepted", "city", "passes"),
+    [
+        ("Paris", "Bagneux", True),  # one of six towns of that name, and near enough
+        ("Paris", "Bagneux (36)", False),
+        ("Paris", "92220 Bagneux", True),
+        ("Paris", "Bagneux, Île-de-France", True),
+        ("Paris", "Saint-Ouen", True),  # Saint-Ouen-sur-Seine, not only the villages
+        ("Paris", "La Défense, Puteaux", True),
+        ("Paris", "Île-de-France", True),
+        ("Paris", "Saint-Quentin-en-Yvelines", True),  # not Saint-Quentin, in Aisne
+        ("Île-de-France", "St-Quentin-en-Yvelines (78)", True),
+        ("Paris", "Saint-Quentin", False),
+        ("Paris", "La Défense", True),
+        ("Paris", "Marne-la-Vallée", True),
+        ("Seine-et-Marne", "Marne-la-Vallée (77)", True),
+        ("Île-de-France", "Roissy CDG", True),
+        ("Nice", "Sophia Antipolis", True),
+        ("Paris", "Grand Est", False),  # not the village of Grand
+        ("Paris", "Orléans", False),
+        ("Toulouse", "Blagnac", True),
+        ("Lyon", "Villeurbanne Cedex 03", True),
+        ("Île-de-France", "Melun", True),
+        ("Île-de-France", "Lyon", False),
+        ("Bagneux (36)", "Paris 11e", False),
+        ("Berlin", "Berlin Mitte", True),  # abroad: compared as text
+        ("Paris", "Berlin", False),
+    ],
+)
+def test_a_place_accepts_what_is_around_it(accepted: str, city: str, passes: bool):
+    result = apply_hard_filters(_offer(locations=[city]), HardFilters(locations=[accepted]))
+    assert result.passed is passes, result.eliminated_by
+
+
+def test_an_exact_place_leaves_the_suburbs_out():
+    filters = HardFilters(locations=["Paris"], radius_km=0)
+    assert apply_hard_filters(_offer(locations=["Paris 11e"]), filters).passed
+    assert not apply_hard_filters(_offer(locations=["Bagneux"]), filters).passed
 
 
 def test_places_and_keywords_ignore_case_and_accents():
@@ -91,32 +131,55 @@ def test_the_top_of_the_salary_range_counts():
     assert not apply_hard_filters(only_low, HardFilters(salary_min_eur=60000)).passed
 
 
+def test_a_monthly_salary_is_compared_over_a_year():
+    monthly = _offer(salary_min=2100, salary_max=2300, salary_period="mois")
+    assert apply_hard_filters(monthly, HardFilters(salary_min_eur=27600)).passed
+    result = apply_hard_filters(monthly, HardFilters(salary_min_eur=28000))
+    assert result.eliminated_by == ["salaire sous 28\u202f000 €"]
+
+
 # --- Through the API ---------------------------------------------------------------------
 
 
 def test_never_saved_objectives_are_the_defaults(client: TestClient):
+    """The former three criteria, which suit a developer: the screen offers presets."""
     view = client.get("/api/objectives").json()
     assert view["updated_at"] is None
-    assert view["objectives"]["weights"] == {
-        "mission": 1,
-        "stack": 1,
-        "culture": 1,
-    }
+    assert [(c["label"], c["weight"]) for c in view["objectives"]["criteria"]] == [
+        ("Mission", 1),
+        ("Stack technique", 1),
+        ("Culture", 1),
+    ]
     assert view["offers"] == []
 
 
-def test_a_salary_weight_saved_before_the_two_scores_is_ignored(client: TestClient, conn: Conn):
-    """Saved objectives are carried forward: the salary has its own score now."""
-    client.get("/api/objectives")
-    user = conn.execute("SELECT id FROM users").fetchone()
-    assert user is not None
-    conn.execute(
-        "INSERT INTO objectives (user_id, hard_filters, weights, preferences)"
-        " VALUES (%s, '{}', %s, '')",
-        (user["id"], '{"mission": 2, "stack": 1, "salary": 4, "culture": 1}'),
-    )
-    weights = client.get("/api/objectives").json()["objectives"]["weights"]
-    assert weights == {"mission": 2, "stack": 1, "culture": 1}
+def test_the_users_own_criteria_are_kept_in_order(client: TestClient):
+    criteria = [
+        {"label": " Secteur ", "description": "culture et environnement", "weight": 1.5},
+        {"label": "Évolution", "description": "", "weight": 0},
+    ]
+    saved = client.put("/api/objectives", json={"criteria": criteria}).json()
+    assert saved["objectives"]["criteria"] == [
+        {"label": "Secteur", "description": "culture et environnement", "weight": 1.5},
+        {"label": "Évolution", "description": "", "weight": 0},
+    ]
+    assert client.get("/api/objectives").json()["objectives"] == saved["objectives"]
+
+
+def test_the_screen_shows_how_each_place_is_understood(client: TestClient):
+    names = ["Toulouse", "Montreuil", "Bretagne", "Atlantide"]
+    response = client.get("/api/objectives/places", params={"name": names, "radius_km": 30})
+    toulouse, montreuil, bretagne, unknown = response.json()
+    assert toulouse["towns"] == ["Toulouse (31)"] and "Colomiers" in toulouse["covers"]
+    assert montreuil["towns"][0] == "Montreuil (93)" and len(montreuil["towns"]) > 1
+    assert bretagne["whole_area"] and "Rennes" in bretagne["covers"]
+    assert (unknown["towns"], unknown["covered"]) == ([], 0)
+
+
+def test_a_minimum_salary_of_zero_is_kept(client: TestClient):
+    """For an internship: 0 € a year is a minimum, not an empty field."""
+    saved = client.put("/api/objectives", json={"hard_filters": {"salary_min_eur": 0}}).json()
+    assert saved["objectives"]["hard_filters"]["salary_min_eur"] == 0
 
 
 def test_saved_filters_show_which_offers_pass(client: TestClient):
@@ -138,7 +201,7 @@ def test_saved_filters_show_which_offers_pass(client: TestClient):
         "/api/objectives",
         json={
             "hard_filters": {"contracts": ["CDI"], "excluded_keywords": ["java"]},
-            "weights": {"mission": 2, "stack": 2, "culture": 0.5},
+            "criteria": [{"label": "Mission", "weight": 2}, {"label": "Culture", "weight": 0.5}],
             "preferences": "  Plateformes de données, en Python.  ",
         },
     ).json()
@@ -160,7 +223,11 @@ def test_saved_filters_show_which_offers_pass(client: TestClient):
     "body",
     [
         {"hard_filters": {"contracts": ["permanent"]}},
-        {"weights": {"mission": 9}},
+        {"criteria": [{"label": "Mission", "weight": 9}]},
+        {"criteria": []},
+        {"criteria": [{"label": f"Critère {i}"} for i in range(7)]},
+        {"criteria": [{"label": "Mission"}, {"label": "mission"}]},
+        {"criteria": [{"label": " "}]},
         {"hard_filters": {"salary_min_eur": -1}},
         {"preferences": "x" * 4001},
     ],

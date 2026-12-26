@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
@@ -41,6 +41,11 @@ class Budget:
 class LLMBudgetExceeded(Exception):
     """Raised before any call: nothing was sent."""
 
+    def __init__(self, period: Literal["day", "month"]) -> None:
+        self.period = period
+        word = "quotidien" if period == "day" else "mensuel"
+        super().__init__(f"plafond de coût {word} atteint")
+
 
 def render_prompt(
     task: Task[Any, Any], payload: BaseModel, redaction_values: Sequence[str]
@@ -61,24 +66,25 @@ def _local_midnight(day: date) -> datetime:
     return datetime.combine(day, time.min).astimezone()
 
 
-def spent_since(conn: Conn, user_id: int, since: datetime) -> Decimal:
+def spent_since(conn: Conn, since: datetime) -> Decimal:
+    """What every account spent together: one API key pays for all of them, so the caps
+    cover their sum (docs/decisions/2026-11-22-one-api-key-for-all-accounts.md)."""
     # Every status counts: a failed call was billed too, and a call that keeps
     # failing must still reach the cap.
     row = conn.execute(
-        "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM llm_calls"
-        " WHERE user_id = %s AND created_at >= %s",
-        (user_id, since),
+        "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM llm_calls WHERE created_at >= %s",
+        (since,),
     ).fetchone()
     assert row is not None
     return row["total"]
 
 
-def check_budget(conn: Conn, user_id: int, budget: Budget, today: date | None = None) -> None:
+def check_budget(conn: Conn, budget: Budget, today: date | None = None) -> None:
     today = today or date.today()
-    if spent_since(conn, user_id, _local_midnight(today)) >= budget.daily_usd:
-        raise LLMBudgetExceeded("plafond de coût quotidien atteint")
-    if spent_since(conn, user_id, _local_midnight(today.replace(day=1))) >= budget.monthly_usd:
-        raise LLMBudgetExceeded("plafond de coût mensuel atteint")
+    if spent_since(conn, _local_midnight(today)) >= budget.daily_usd:
+        raise LLMBudgetExceeded("day")
+    if spent_since(conn, _local_midnight(today.replace(day=1))) >= budget.monthly_usd:
+        raise LLMBudgetExceeded("month")
 
 
 def _record(
@@ -148,7 +154,7 @@ def run_task[OutT: BaseModel](
     if not isinstance(payload, task.input_model):
         raise TypeError(f"task {task.name!r} takes {task.input_model.__name__}")
     try:
-        check_budget(conn, user_id, budget)
+        check_budget(conn, budget)
     except LLMBudgetExceeded as exc:
         event(
             log,
@@ -223,5 +229,6 @@ def run_task[OutT: BaseModel](
         cache_read_tokens=result.usage.cache_read_tokens,
         cost_usd=str(cost),
         latency_ms=result.usage.latency_ms,
+        retry_reason=result.retry_reason,
     )
     return result.output, call_id

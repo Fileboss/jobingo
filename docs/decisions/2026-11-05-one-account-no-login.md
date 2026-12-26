@@ -1,10 +1,12 @@
 ---
 date: 2026-11-05
-status: active
+status: superseded
 applies_when: working on accounts, authentication, sign-up or hosting
 ---
 
 # Multi-account model, one account, no login
+
+Superseded by `2026-11-22-private-release-invited-accounts.md`.
 
 ## Question
 

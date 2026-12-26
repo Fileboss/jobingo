@@ -19,6 +19,8 @@
 	</span>
 	<div class="min-w-0">
 		<span class="font-mono text-sm font-bold text-ink">{event.name}</span>
+		{#if event.account}<span class="ml-2 text-sm font-bold text-ink-soft">{event.account}</span
+			>{/if}
 		{#if linkCall && event.llm_call_id !== null}
 			<a
 				href={resolve('/suivi/appels/[id]', { id: String(event.llm_call_id) })}

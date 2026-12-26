@@ -1,9 +1,13 @@
 import { api } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
+import { readBase64 } from '#lib/files.ts';
+import { drop, keep, take } from '#lib/unsaved/unsaved.svelte.ts';
 
 type Schemas = components['schemas'];
 export type IdentityDocument = Schemas['IdentityDocument'];
 export type IdentityFields = Schemas['Identity'];
+
+const UNSAVED_KEY = 'identite';
 
 const unreachable =
 	'Le serveur ne répond pas. Votre saisie est intacte, réessayez dans un instant.';
@@ -57,15 +61,6 @@ function toFields({ name, email, phone, address, website, linkedin, github }: Id
 	return { name, email, phone, address, website, linkedin, github };
 }
 
-function readBase64(file: File): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '');
-		reader.onerror = () => reject(reader.error);
-		reader.readAsDataURL(file);
-	});
-}
-
 /** The identity being edited. A photo is stored as soon as it is chosen, the fields on a save. */
 export class IdentityEditor {
 	status = $state<'loading' | 'ready' | 'unavailable'>('loading');
@@ -85,6 +80,8 @@ export class IdentityEditor {
 	saved = $state(false);
 	failure = $state<string | null>(null);
 	photoFailure = $state<string | null>(null);
+	/** The fields shown were left unsaved on an earlier visit. */
+	restored = $state(false);
 
 	#baseline = $state('');
 	draftKey = $derived(JSON.stringify(this.fields));
@@ -94,6 +91,20 @@ export class IdentityEditor {
 		this.fields = toFields(document);
 		this.#baseline = this.draftKey;
 		this.hasPhoto = document.has_photo;
+		this.restored = false;
+		drop(UNSAVED_KEY);
+	}
+
+	/** The screen goes: unsaved fields are kept for the next visit. */
+	leave() {
+		// Before the load ends, the empty form is not input.
+		if (this.status === 'ready' && this.dirty) keep(UNSAVED_KEY, $state.snapshot(this.fields));
+	}
+
+	/** Back to what is stored. */
+	async discard() {
+		drop(UNSAVED_KEY);
+		await this.load();
 	}
 
 	async load() {
@@ -101,7 +112,12 @@ export class IdentityEditor {
 		try {
 			const { data } = await api.GET('/api/identity');
 			if (!data) throw new Error('no identity');
+			const kept = take<IdentityFields>(UNSAVED_KEY);
 			this.#adopt(data);
+			if (kept && JSON.stringify(kept) !== this.draftKey) {
+				this.fields = kept;
+				this.restored = true;
+			}
 			this.status = 'ready';
 		} catch {
 			this.status = 'unavailable';
@@ -119,7 +135,10 @@ export class IdentityEditor {
 			if (!data) throw new Error('not saved');
 			// Typed during the save: the new input stays, as unsaved.
 			if (this.draftKey === sent) this.#adopt(data);
-			else this.#baseline = sent;
+			else {
+				this.#baseline = sent;
+				this.restored = false;
+			}
 			this.saved = true;
 		} catch {
 			this.failure = unreachable;

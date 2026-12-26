@@ -43,13 +43,20 @@ export function formatShare(part: number, whole: number): string {
 	return whole > 0 ? percent.format(part / whole) : '—';
 }
 
+const unit = (name: 'second' | 'millisecond', digits: number) =>
+	new Intl.NumberFormat('fr-FR', { style: 'unit', unit: name, maximumFractionDigits: digits });
+const wholeSeconds = unit('second', 0);
+const tenthSeconds = unit('second', 1);
+const milliseconds = unit('millisecond', 0);
+
+/** A duration: whole seconds from 10 s, one decimal from 1 s, milliseconds below. */
 export function formatMs(value: number | null | undefined): string {
 	if (value === null || value === undefined) return '—';
 	return value >= 10_000
-		? `${(value / 1000).toFixed(0)} s`
+		? wholeSeconds.format(value / 1000)
 		: value >= 1000
-			? `${(value / 1000).toFixed(1).replace('.', ',')} s`
-			: `${integer.format(value)} ms`;
+			? tenthSeconds.format(value / 1000)
+			: milliseconds.format(value);
 }
 
 const dateTime = new Intl.DateTimeFormat('fr-FR', {

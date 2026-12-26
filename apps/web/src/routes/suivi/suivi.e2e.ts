@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { evalRun, FakeObservabilityApi } from './observability-api.fake.ts';
+import { installMe } from '../me-api.fake.ts';
 
 async function open(page: Page, path: string, api = new FakeObservabilityApi()) {
 	await api.install(page);
@@ -117,4 +118,33 @@ test('a measured task shows its score, its setup and its failed cases', async ({
 	await expect(page.getByText('0,041 $ pour 8 cas')).toBeVisible();
 	await page.getByText('1 cas échoué').click();
 	await expect(page.getByText('skill-kubernetes')).toBeVisible();
+});
+
+test('an account the server leaves out does not see Suivi de l’IA', async ({ page }) => {
+	await installMe(page, true, false);
+	const asked: string[] = [];
+	await page.route('**/api/observability/**', (route) => {
+		asked.push(route.request().url());
+		return route.fulfill({ status: 403, json: { detail: 'refusé' } });
+	});
+	await page.goto('/suivi');
+
+	await expect(page.getByText('Le suivi de l’IA n’est pas ouvert à ce compte.')).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Sections du suivi' })).toBeHidden();
+	await expect(
+		page
+			.getByRole('navigation', { name: 'Navigation principale' })
+			.getByRole('link', { name: 'Offres' })
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Suivi de l’IA' })).toBeHidden();
+});
+
+test('a named account sees every account’s usage, each with its share', async ({ page }) => {
+	const api = new FakeObservabilityApi();
+	api.allAccounts = true;
+	await open(page, '/suivi', api);
+
+	await expect(page.getByText('Tous les comptes')).toBeVisible();
+	const accounts = page.getByRole('region', { name: 'Par compte' });
+	await expect(accounts.getByRole('row')).toHaveText([/Compte/, /sam\s*2/, /alex\s*1/]);
 });

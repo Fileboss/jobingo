@@ -15,14 +15,23 @@
 </script>
 
 <div>
-	<div aria-hidden="true" class="hidden md:block">
+	<!-- Each tab starts where the ones before it end: hidden copies of their labels hold the
+	     place, so the tabs never overlap, whatever the font's width. -->
+	<div aria-hidden="true" class="hidden lg:block">
 		{#each dividers as divider, index (divider.label)}
 			<div class={['-mb-1 h-16', index > 0 && '-mt-12']}>
-				<div
-					style:margin-left="{index * 7.25}rem"
-					class={['w-fit rounded-t-md px-4 pt-0.5 text-lg font-extrabold', divider.background]}
-				>
-					{divider.label}
+				<div class="flex gap-2">
+					{#each dividers.slice(0, index) as before (before.label)}
+						<span class="invisible px-4 pt-0.5 text-lg font-extrabold" data-spacer
+							>{before.label}</span
+						>
+					{/each}
+					<div
+						class={['rounded-t-md px-4 pt-0.5 text-lg font-extrabold', divider.background]}
+						data-divider
+					>
+						{divider.label}
+					</div>
 				</div>
 				<div class={['h-9', divider.background]}></div>
 			</div>

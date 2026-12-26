@@ -1,7 +1,7 @@
-"""An offer's scores: the model rates each criterion from 0 to 10, and code computes
-every score shown from those ratings and the user's weights, so a score is always
-reproducible and explainable. There are two, never mixed: how well the job fits, and
-the salary, which most offers do not state."""
+"""An offer's scores: the model rates each of the user's criteria from 0 to 10, and code
+computes every score shown from those ratings and the user's weights, so a score is
+always reproducible and explainable. There are two, never mixed: how well the job fits,
+and the salary, which most offers do not state."""
 
 import hashlib
 import json
@@ -9,15 +9,26 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from jobingo.domain.objectives import Objectives, Weights
+from jobingo.domain.objectives import Criterion, Objectives
 from jobingo.domain.offers import Offer
 
 
-class Criteria(BaseModel):
-    mission: float = Field(ge=0, le=10)
-    stack: float = Field(ge=0, le=10)
-    salary: float = Field(ge=0, le=10)
-    culture: float = Field(ge=0, le=10)
+class RatedCriterion(BaseModel):
+    """A criterion as it was when the offer was scored, with the model's rating: a score
+    keeps them, so it still explains itself once the objectives change."""
+
+    label: str
+    weight: float
+    # None: the model left it unrated, and it does not count in the fit.
+    rating: float | None = Field(default=None, ge=0, le=10)
+
+
+def rate(criteria: list[Criterion], ratings: list[float | None]) -> list[RatedCriterion]:
+    """The user's criteria, each with its rating, in the same order."""
+    return [
+        RatedCriterion(label=criterion.label, weight=criterion.weight, rating=rating)
+        for criterion, rating in zip(criteria, ratings, strict=True)
+    ]
 
 
 def _weighted(pairs: list[tuple[float, float]]) -> int:
@@ -27,25 +38,19 @@ def _weighted(pairs: list[tuple[float, float]]) -> int:
     return max(0, min(100, round(10 * sum(v * w for v, w in pairs) / total)))
 
 
-def fit_score(criteria: Criteria, weights: Weights) -> int:
-    """How well the job fits, on 0 to 100: the weighted average of the mission, stack
-    and culture ratings. It ranks the offers. The salary stays out: most offers state
-    none, and an unknown salary must not bury an offer that fits."""
-    return _weighted(
-        [
-            (criteria.mission, weights.mission),
-            (criteria.stack, weights.stack),
-            (criteria.culture, weights.culture),
-        ]
-    )
+def fit_score(criteria: list[RatedCriterion]) -> int:
+    """How well the job fits, on 0 to 100: the weighted average of the ratings of the
+    user's criteria. It ranks the offers. The salary stays out: most offers state none,
+    and an unknown salary must not bury an offer that fits."""
+    return _weighted([(c.rating, c.weight) for c in criteria if c.rating is not None])
 
 
-def salary_score(criteria: Criteria, offer: Offer) -> int | None:
+def salary_score(salary_rating: float, offer: Offer) -> int | None:
     """None when the offer states no salary: the rating is then a guess, and showing it
     as a score would hide that the salary is unknown."""
     if offer.salary_min is None and offer.salary_max is None:
         return None
-    return max(0, min(100, round(criteria.salary * 10)))
+    return max(0, min(100, round(salary_rating * 10)))
 
 
 def objectives_hash(objectives: Objectives) -> str:
@@ -61,13 +66,13 @@ class OfferScore(BaseModel):
     eliminated_by: list[str]
     unknown: list[str]
     # None when the filters eliminated the offer: no call was made.
-    criteria: Criteria | None
+    criteria: list[RatedCriterion] | None
+    salary_rating: float | None
     fit_score: int | None
     salary_score: int | None
     summary: str
     strengths: list[str]
     gaps: list[str]
-    weights: Weights
     llm_call_id: int | None
     created_at: datetime
     # The objectives or the CV changed since: scoring again may give another result.
